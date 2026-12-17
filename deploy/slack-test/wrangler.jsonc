@@ -1,0 +1,22 @@
+{
+  // A separate Worker for trying Tim in Slack. It has its own name, ledger and URL, so it
+  // cannot touch book.ivannovak.com. Set PUBLIC_ORIGIN to the workers.dev URL Wrangler prints
+  // on the first deploy, then deploy again. Secrets: see docs/slack.md and README.
+  "name": "askforatime-slack-test",
+  "main": "../../src/worker.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": {
+    "PUBLIC_ORIGIN": "https://askforatime-slack-test.SUBDOMAIN.workers.dev",
+    "OWNER_NAME": "Ivan Novak",
+    "MEETING_TITLE": "Ask for a time test with Ivan Novak",
+    "PRIVACY_URL": "",
+    "SURFACES": "api,mcp,a2a,slack",
+    "SLACK_OWNER_USER": "",
+    "THEME": "tim"
+  },
+  "durable_objects": { "bindings": [{ "name": "BOOKINGS", "class_name": "BookingCalendar" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BookingCalendar"] }]
+}
