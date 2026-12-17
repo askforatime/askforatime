@@ -1,0 +1,103 @@
+# Ask for a time
+
+`askforatime` is a calendar booking service for people and for the agents that act for them. It runs as one
+Cloudflare Worker with one SQLite-backed Durable Object, talks to Google Calendar, Gmail and
+Microsoft Graph directly, and needs no other service.
+
+It was extracted from `ivannovak/ivannovak-web` (`booking/cloudflare/`, commit `c752073`), where
+it serves book.ivannovak.com. That deploy keeps its original Worker name, Durable Object class
+and migration tag; see [docs/cutover.md](docs/cutover.md).
+
+## What it does
+
+Every capability is an **operation**, declared once in `src/operations/catalog/`. Each surface
+runs the same operations and only translates its own request and response.
+
+| Operation | Kind | Who | What it does |
+| --- | --- | --- | --- |
+| `service.describe` | read | anyone | Owner, event types, booking rules and the steps to book |
+| `event-types.list` | read | anyone | The meetings on offer |
+| `availability.list` | read | anyone | One week of open times and a signed offer, valid 15 minutes |
+| `bookings.create` | write | anyone | Book an offered time for a guest |
+| `bookings.get` | read | holder of the booking token | Status, time, meeting link, what happens next |
+| `bookings.reschedule` | write | holder of the booking token | Move to another offered time |
+| `bookings.cancel` | destructive | holder of the booking token | Cancel, or decline a pending request |
+| `bookings.confirm` | write | the guest, web only | Agree to a booking an agent asked for |
+| `bookings.list` | read | owner | Upcoming bookings and the channel each came through |
+| `passes.issue` | write | owner | Let one guest's agent book without the confirmation email |
+
+| Surface | Where | Notes |
+| --- | --- | --- |
+| Web | `/<event type>`, `/manage/<token>` | The only UI: a slot picker and a manage link |
+| REST | `GET` or `POST /api/v1/<operation>` | `GET /api/v1/openapi.json` is generated |
+| MCP | `POST /mcp` | Stateless streamable HTTP; tools are named `bookings_create` |
+| A2A | `POST /a2a` | `message/send` with `{"skill": "bookings.create", "input": {...}}` |
+| CLI | `node cli/askforatime.js <origin> <operation> --field value` | A client of REST; holds no logic. Reads `ASKFORATIME_OWNER_TOKEN` for owner operations |
+| Discovery | `/.well-known/ai-catalog.json`, `/.well-known/agent-card.json`, `/mcp/server-card`, `/llms.txt` | See [docs/decisions.md](docs/decisions.md) |
+
+There is no account system. A guest's authority over a booking is the signed token in its
+manage link. The owner's authority is `OWNER_TOKEN`, sent as a bearer token.
+
+## Booking as an agent
+
+```sh
+book=https://book.example.com
+curl "$book/api/v1/availability.list?event_type=intro&time_zone=Europe/Madrid"
+curl -X POST "$book/api/v1/bookings.create" -H 'Content-Type: application/json' -d '{
+  "event_type": "intro", "start": "<a start from the list>", "offer": "<the offer>",
+  "guest_email": "dana@example.com", "agent": "Dana’s assistant" }'
+```
+
+The answer has `status: "awaiting_confirmation"`. The time is held for two hours, Dana gets an
+email with her manage link, and nothing reaches the calendar until she opens it and confirms.
+An agent cannot take that step on any surface. If the owner has issued a pass for Dana's
+address (`passes.issue`), her agent sends it as `pass` and the booking is confirmed at once.
+`POLICY_JSON.bookings` changes these rules; see [policy.example.json](policy.example.json).
+
+## Deploy your own
+
+1. Copy `wrangler.jsonc`, set `name`, the route, `PUBLIC_ORIGIN`, `OWNER_NAME` and `MEETING_TITLE`.
+2. Write your policy from `policy.example.json`: event types, hours, limits, booking rules.
+3. Grant calendar access. Today this is a local step: `scripts/consent/owner_oauth.py` runs the
+   Google and Microsoft consent in your browser and keeps the grants in a private directory,
+   and `scripts/consent/prepare_secrets.py` turns them into a secrets file. An in-Worker
+   consent page is designed but not built; see "Not built yet".
+4. `wrangler secret bulk <file>` with these secrets, then `wrangler deploy`.
+
+| Secret | Contents |
+| --- | --- |
+| `BOOKING_KEY` | 32 random bytes, base64. Signs manage links and offers and encrypts stored grants. Never replace it: every issued link would stop working |
+| `OWNER_CONFIG_JSON` | Calendars to check for conflicts and the one Google calendar that receives bookings. Outlook mailboxes are optional |
+| `OAUTH_CLIENTS_JSON` | Google client ID and secret; Microsoft client and tenant ID if Outlook is used |
+| `OAUTH_GRANTS_JSON` | The grants from step 3 |
+| `POLICY_JSON` | Your policy |
+| `OWNER_TOKEN` | Optional. A long random string that unlocks the owner operations |
+
+`TRIAL_ACCESS_TOKEN` and `TRIAL_GUEST` put the whole host, machine surfaces included, behind a
+private trial. `SURFACES` lists the machine surfaces that are on (`api,mcp,a2a`); empty serves
+the pages alone.
+
+## Develop
+
+```sh
+node --test test/*.test.js        # Node 22.13 or later; SQLite and simulated providers
+npx wrangler deploy --dry-run --outdir .wrangler-check
+MINIFLARE_MODULE=<path> node --test test/workerd.test.cjs   # the provider adapter in workerd
+```
+
+`test/legacy.test.js` is the original Worker's 19 tests with only their import paths changed.
+`test/cutover.test.js` opens a ledger created by the original Worker and uses a manage link it
+issued. To add a capability, add one class to `src/operations/catalog/` and list it in
+`index.js`; `test/surfaces.test.js` fails if REST, MCP and A2A then disagree.
+
+- [docs/architecture.md](docs/architecture.md): how operations, the runner and surfaces fit
+- [docs/decisions.md](docs/decisions.md): agent identity, discovery, event types, Composio
+- [docs/cutover.md](docs/cutover.md): moving book.ivannovak.com to this repository
+
+## Not built yet
+
+- **Calendar consent in the Worker.** The third human surface. Consent still runs on the
+  owner's machine with the scripts above.
+- **An audit log** of operations by channel. Bookings record their channel and agent label only.
+- **Stored A2A tasks.** `tasks/get` answers "not found"; a caller reads the booking instead.
+- **Hosted, multi-tenant operation.** One deployment serves one owner.

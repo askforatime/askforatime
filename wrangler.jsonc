@@ -1,0 +1,20 @@
+{
+  // Template settings. Copy, set your host and name, then follow README "Deploy your own".
+  "name": "askforatime",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": {
+    "PUBLIC_ORIGIN": "https://book.example.com",
+    "OWNER_NAME": "Your Name",
+    "MEETING_TITLE": "Meeting with Your Name",
+    "PRIVACY_URL": "",
+    // Machine surfaces to switch on: any of api, mcp, a2a. Empty serves the booking pages only.
+    "SURFACES": "api,mcp,a2a"
+  },
+  "durable_objects": { "bindings": [{ "name": "BOOKINGS", "class_name": "BookingCalendar" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BookingCalendar"] }],
+  "routes": [{ "pattern": "book.example.com", "custom_domain": true }]
+}

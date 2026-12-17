@@ -1,0 +1,26 @@
+import { Kind, Operation } from '../operation.js';
+import { Field } from '../field.js';
+import { BookingPresenter } from './booking-presenter.js';
+
+/** `bookings.cancel`: cancel a booking, or decline one that awaits confirmation. */
+export class CancelBooking extends Operation {
+  get name() {
+    return 'bookings.cancel';
+  }
+  get description() {
+    return 'Cancels a booking and removes the meeting from the calendar, or releases a time that awaits confirmation. Safe to repeat.';
+  }
+  get kind() {
+    return Kind.Destructive;
+  }
+  input() {
+    return [Field.booking().required().describe('The booking token.')];
+  }
+  async handle({ booking }) {
+    await this.engine.cancel(booking);
+    return this.engine.row(booking.id);
+  }
+  present(row) {
+    return new BookingPresenter(this.engine).present(row);
+  }
+}

@@ -1,0 +1,23 @@
+{
+  // book.ivannovak.com. The Worker name, the Durable Object class and binding, and the
+  // migration tag are those of the Worker deployed from ivannovak-web: deploying this
+  // replaces that Worker's code and keeps its ledger, secrets and custom domain.
+  // Do not rename any of them. See docs/cutover.md.
+  "name": "ivannovak-booking",
+  "main": "../../src/worker.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": {
+    "PUBLIC_ORIGIN": "https://book.ivannovak.com",
+    "OWNER_NAME": "Ivan Novak",
+    "MEETING_TITLE": "Introductory call with Ivan Novak",
+    "PRIVACY_URL": "https://ivannovak.com/booking-info/privacy/",
+    // Cutover step 1 ships the pages alone. Step 3 sets "api,mcp,a2a".
+    "SURFACES": ""
+  },
+  "durable_objects": { "bindings": [{ "name": "BOOKINGS", "class_name": "BookingCalendar" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BookingCalendar"] }],
+  "routes": [{ "pattern": "book.ivannovak.com", "custom_domain": true }]
+}

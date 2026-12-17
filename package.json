@@ -1,0 +1,13 @@
+{
+  "name": "askforatime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Ask for a time: a calendar booking service for people and their agents: one set of operations as web, REST, MCP, A2A and CLI.",
+  "bin": { "askforatime": "cli/askforatime.js" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "check": "wrangler deploy --dry-run --outdir .wrangler-check"
+  },
+  "engines": { "node": ">=22.13" }
+}

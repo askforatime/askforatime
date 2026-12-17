@@ -1,0 +1,22 @@
+{
+  "owner_zone": "America/Chicago",
+  "defaults": {
+    "weekly_hours": {
+      "mon": [["13:00", "16:00"]],
+      "tue": [["13:00", "16:00"]],
+      "wed": [["13:00", "16:00"]],
+      "thu": [["13:00", "16:00"]],
+      "fri": [["13:00", "16:00"]]
+    },
+    "horizon_days": 30,
+    "notice_minutes": 1440,
+    "buffer_before_minutes": 0,
+    "buffer_after_minutes": 0,
+    "reminder_minutes": 1440
+  },
+  "event_types": {
+    "intro": { "minutes": 30, "step_minutes": 30, "daily_limit": 6, "title": "Introductory call" },
+    "working-session": { "minutes": 60, "step_minutes": 60, "daily_limit": 4, "title": "Working session" }
+  },
+  "bookings": { "web": "direct", "agents": "confirm", "hold_minutes": 120, "max_holds": 6 }
+}
