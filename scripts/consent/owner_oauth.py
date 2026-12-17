@@ -119,34 +119,78 @@ def callback(query, expected):
     return codes[0] if len(codes) == 1 else None
 
 
-TIM = {  # Tim, the Ask for a time character: arms and mouth per mood (src/surfaces/tim.js)
-    True: ('M30 52 L15 32 M90 52 L105 32', 'M47 68 Q60 86 73 68'),
-    False: ('M30 66 L14 56 M90 66 L106 56', 'M50 75 Q60 69 70 75'),
+FONTS = Path(__file__).resolve().parents[2] / 'assets' / 'fonts'
+NAVY = '#1F2340'
+TIM = {  # Tim, the Ask for a time character, as in src/surfaces/tim.js: mood, arms, mouth, label
+    True: ('booked', 'M30 52 L15 32 M90 52 L105 32', 'M47 68 Q60 86 73 68', 'Tim jumping with both arms up'),
+    False: ('gone', 'M30 66 L14 56 M90 66 L106 56', 'M50 75 Q60 69 70 75', 'Tim shrugging'),
 }
 
 
+def font_face(family, name, weights):
+    """The brand font inlined, since this page is served by the setup script, not the Worker."""
+    try:
+        data = base64.b64encode((FONTS / f'{name}.woff2').read_bytes()).decode()
+    except OSError:
+        return ''  # system fonts stand in
+    return (f"@font-face{{font-family:'{family}';src:url(data:font/woff2;base64,{data}) "
+            f"format('woff2');font-weight:{weights};font-display:swap}}")
+
+
 def consent_page(connected):
-    """The page the owner's browser lands on after calendar consent, in the Ask for a time brand."""
-    arms, mouth = TIM[connected]
-    say, line = (("All connected. Thanks!", "I can see when you're busy now. "
-                  "Head back to the setup terminal to finish.") if connected else
+    """The page the owner's browser lands on after calendar consent, styled like the
+    Worker's pages: the same card, type, eyebrow, Tim mood and footer lockup."""
+    mood, arms, mouth, label = TIM[connected]
+    say, line = (("All connected. Thanks!", "I can see when you're busy now. I never read what "
+                  "your meetings are about. Head back to the setup terminal to finish.")
+                 if connected else
                  ("Hmm, that didn't connect.", "Nothing was saved. "
                   "Head back to the setup terminal to try again."))
-    navy = '#1F2340'
-    tim = (f'<svg width="110" height="110" viewBox="0 0 120 120" role="img" aria-label="Tim">'
-           f'<path d="M50 96 L48 112 M70 96 L72 112 {arms}" fill="none" stroke="{navy}" '
-           f'stroke-width="5" stroke-linecap="round"/><circle cx="60" cy="62" r="36" fill="#FFC83D" '
-           f'stroke="{navy}" stroke-width="5"/><path d="M60 31 V36 M60 88 V93 M29 62 H34 M86 62 H91" '
-           f'fill="none" stroke="{navy}" stroke-width="3" stroke-linecap="round"/><circle cx="49" cy="57" r="4.5" fill="{navy}"/>'
-           f'<circle cx="71" cy="57" r="4.5" fill="{navy}"/><path d="{mouth}" fill="none" '
-           f'stroke="{navy}" stroke-width="4" stroke-linecap="round"/></svg>')
+    n = NAVY
+    stroke = f'fill="none" stroke="{n}" stroke-linecap="round"'
+    tim = (f'<svg class="tim t-{mood}" width="120" height="120" viewBox="0 0 120 120" role="img" '
+           f'aria-label="{label}"><ellipse class="shadow" cx="60" cy="114" rx="26" ry="3.5" '
+           f'fill="{n}" opacity=".14"/><g class="all">'
+           f'<path d="M50 96 L48 112 M70 96 L72 112" {stroke} stroke-width="5"/>'
+           f'<path class="arms" d="{arms}" {stroke} stroke-width="5"/>'
+           f'<circle cx="60" cy="62" r="36" fill="#FFC83D" stroke="{n}" stroke-width="5"/>'
+           f'<path d="M60 31 V36 M60 88 V93 M29 62 H34 M86 62 H91" {stroke} stroke-width="3"/>'
+           f'<g class="eyes"><circle cx="49" cy="57" r="4.5" fill="{n}"/>'
+           f'<circle cx="71" cy="57" r="4.5" fill="{n}"/></g>'
+           f'<path d="{mouth}" {stroke} stroke-width="4"/></g></svg>')
+    face = (f'<svg width="28" height="28" viewBox="20 22 80 80" aria-hidden="true"><circle cx="60" '
+            f'cy="62" r="36" fill="#FFC83D" stroke="{n}" stroke-width="5"/><circle cx="49" cy="57" '
+            f'r="5" fill="{n}"/><circle cx="71" cy="57" r="5" fill="{n}"/><path d="M49 70 Q60 81 '
+            f'71 70" {stroke} stroke-width="4.5"/></svg>')
+    style = (
+        font_face('Baloo 2', 'baloo-2', '400 800') + font_face('Nunito', 'nunito', '200 1000') +
+        f'html{{font:500 1.05rem/1.5 Nunito,system-ui,sans-serif;color:{n};background:#DFF1FF}}'
+        'body{margin:0}main{max-width:34rem;margin:4vh auto;padding:0 1rem}'
+        f'.card{{background:#fff;border:3px solid {n};border-radius:22px;padding:1.5rem 1.5rem 1.75rem}}'
+        '.tim{display:block;overflow:visible;margin:-.5rem 0 .25rem}'
+        '.eyebrow{margin:0;font-size:.75rem;font-weight:800;letter-spacing:.08em;'
+        'text-transform:uppercase;color:#454A6B}'
+        "h1{margin:.2rem 0 .6rem;font:800 2rem/1.1 'Baloo 2',sans-serif;letter-spacing:-.01em}"
+        'p{margin:.6rem 0}footer{display:flex;justify-content:flex-end;margin:1rem .25rem}'
+        f".brand{{display:inline-flex;align-items:center;gap:.4rem;font:800 1rem 'Baloo 2',sans-serif;color:{n}}}"
+        '.eyes{transform-box:fill-box;transform-origin:center;animation:blink 4s infinite}'
+        '.t-booked .all{animation:jump .42s cubic-bezier(.3,0,.5,1) 6 alternate}'
+        '.t-booked .shadow{transform-box:fill-box;transform-origin:center;'
+        'animation:shrink .42s cubic-bezier(.3,0,.5,1) 6 alternate}'
+        '.t-gone .all{transform-origin:60px 100px;animation:tilt 2.6s ease-in-out 2}'
+        '.t-gone .arms{animation:shrug 2.6s ease-in-out 2}'
+        '@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}'
+        '@keyframes jump{from{transform:translateY(2px)}to{transform:translateY(-16px)}}'
+        '@keyframes shrink{from{transform:scaleX(1)}to{transform:scaleX(.6)}}'
+        '@keyframes tilt{0%,100%{transform:rotate(0)}40%,70%{transform:rotate(-5deg)}}'
+        '@keyframes shrug{0%,100%{transform:translateY(5px)}40%,70%{transform:translateY(-3px)}}'
+        '@media (prefers-reduced-motion:reduce){.tim *{animation:none!important}}'
+        '@media (max-width:30rem){h1{font-size:1.65rem}.card{padding:1.25rem}}')
     return ('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" '
-            'content="width=device-width,initial-scale=1"><title>Calendar consent</title><style>'
-            f'html{{font:500 1.05rem/1.5 Nunito,system-ui,sans-serif;color:{navy};background:#DFF1FF}}'
-            'main{max-width:30rem;margin:10vh auto;padding:0 1rem}'
-            f'.card{{background:#fff;border:3px solid {navy};border-radius:22px;padding:1.5rem}}'
-            "h1{margin:.4rem 0;font:800 1.9rem/1.1 'Baloo 2',system-ui,sans-serif}"
-            f'</style><main><div class="card">{tim}<h1>{say}</h1><p>{line}</p></div></main></html>'
+            'content="width=device-width,initial-scale=1"><title>Calendar consent</title>'
+            f'<style>{style}</style><main><div class="card">{tim}'
+            f'<p class="eyebrow">Calendar consent</p><h1>{say}</h1><p>{line}</p></div>'
+            f'<footer><span class="brand">{face}ask for a time</span></footer></main></html>'
             ).encode()
 
 
@@ -167,7 +211,8 @@ def interactive_code(settings, provider, account):
             self.send_header('Cache-Control','no-store')
             self.send_header('Referrer-Policy','no-referrer')
             self.send_header('Content-Type','text/html; charset=utf-8')
-            self.send_header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'")
+            self.send_header('Content-Security-Policy',
+                             "default-src 'none'; style-src 'unsafe-inline'; font-src data:")
             self.end_headers()
             self.wfile.write(consent_page(bool(result.get('code'))))
 
