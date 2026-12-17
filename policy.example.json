@@ -18,5 +18,5 @@
     "intro": { "minutes": 30, "step_minutes": 30, "daily_limit": 6, "title": "Introductory call" },
     "working-session": { "minutes": 60, "step_minutes": 60, "daily_limit": 4, "title": "Working session" }
   },
-  "bookings": { "web": "direct", "agents": "confirm", "hold_minutes": 120, "max_holds": 6 }
+  "bookings": { "web": "direct", "slack": "direct", "agents": "confirm", "hold_minutes": 120, "max_holds": 6 }
 }

@@ -72,6 +72,10 @@ export class CreateBooking extends Operation {
   /** Whether the guest must confirm by email before the booking reaches the calendar. */
   async holds(input, actor) {
     const { rules } = this.engine.types;
+    if (actor.isPerson && actor.channel === 'slack') {
+      refuseUnless(rules.slack !== 'off', 403, 'This calendar takes bookings on its booking page.');
+      return rules.slack === 'confirm';
+    }
     if (actor.isPerson) return rules.web === 'confirm';
     refuseUnless(
       rules.agents !== 'off',

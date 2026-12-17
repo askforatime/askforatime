@@ -11,7 +11,8 @@
     "OWNER_NAME": "Your Name",
     "MEETING_TITLE": "Meeting with Your Name",
     "PRIVACY_URL": "",
-    // Machine surfaces to switch on: any of api, mcp, a2a. Empty serves the booking pages only.
+    // Machine surfaces to switch on: any of api, mcp, a2a, slack. Empty serves the booking pages only.
+    // slack also needs SLACK_OWNER_USER here and two secrets; see docs/slack.md.
     "SURFACES": "api,mcp,a2a",
     // "tim" draws the pages in the Ask for a time brand; "plain" keeps them unbranded.
     "THEME": "tim"

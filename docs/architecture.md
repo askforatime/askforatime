@@ -9,6 +9,7 @@ web form ─┐
 REST ─────┤
 MCP ──────┼─> OperationRunner ─> surface and caller ─> booking token ─> fields ─> handle() ─> present()
 A2A ──────┤                                                              └─> BookingEngine
+Slack ────┤
 CLI ─REST─┘
 ```
 
@@ -60,6 +61,11 @@ The runner refuses an input name the operation does not declare, on every surfac
 | REST | `GET` with a query string | `POST` with a JSON object | `{"error": {"code", "message", "fields"}}` with 4xx |
 | MCP | `tools/call` | `tools/call` | A tool result with `isError` |
 | A2A | `message/send` | `message/send` | A `rejected` or `failed` Task |
+| Slack | A command, mention or DM | A click on a time | A private message from Tim |
+
+The runner takes observers, called after each write that succeeds. Tim's DMs are one
+(`SlackNotifier`), so a booking made on any surface can be announced in Slack without the
+surface knowing.
 
 `Refusal` is the only error a surface shows. Anything else is a fault and the caller gets a
 generic message. A JSON write needs `Content-Type: application/json`, which a page on another

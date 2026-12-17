@@ -12,34 +12,52 @@ import { RestSurface } from './surfaces/rest.js';
 import { McpSurface } from './surfaces/mcp.js';
 import { A2aSurface } from './surfaces/a2a.js';
 import { DiscoverySurface } from './surfaces/discovery.js';
+import { SlackSurface } from './surfaces/slack/slack-surface.js';
+import { SlackNotifier } from './surfaces/slack/slack-notifier.js';
+import { SlackApi } from './surfaces/slack/slack-api.js';
 import { refusalJson } from './surfaces/json.js';
 
 /**
  * One owner's Ask for a time service: the engine, its operations and the surfaces that expose them.
  * `SURFACES` names the machine surfaces that are on (`api,mcp,a2a` by default; empty for none).
+ * `slack` adds Tim, the Slack app; it needs `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN`.
+ *
+ * @param options.defer keeps work alive after the answer is sent (the Durable Object's waitUntil).
+ * @param options.fetch replaces the fetch that reaches Slack, for tests.
  */
 export class BookingApp {
   constructor(storage, env, options) {
     this.env = env;
     this.engine = new BookingEngine(storage, env, options);
-    const brand = new Branding(env),
-      registry = new OperationRegistry(OPERATIONS.map((Operation) => new Operation(this.engine))),
-      runner = new OperationRunner(this.engine),
-      parts = { engine: this.engine, env, brand, registry, runner };
-    this.registry = registry;
-    this.pages = new Pages(brand, env.THEME);
-    this.human = new HumanSurface({ ...parts, pages: this.pages });
     const enabled = new Set(
       (env.SURFACES ?? 'api,mcp,a2a')
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean),
     );
+    const defer = options?.defer ?? ((work) => work),
+      brand = new Branding(env),
+      slack =
+        enabled.has('slack') && env.SLACK_SIGNING_SECRET && env.SLACK_BOT_TOKEN
+          ? new SlackApi(env.SLACK_BOT_TOKEN, options?.fetch)
+          : undefined,
+      notifier = slack && new SlackNotifier({ engine: this.engine, slack, env, brand }),
+      registry = new OperationRegistry(OPERATIONS.map((Operation) => new Operation(this.engine))),
+      runner = new OperationRunner(this.engine, {
+        observers: notifier ? [notifier.observe] : [],
+        defer,
+      }),
+      parts = { engine: this.engine, env, brand, registry, runner };
+    this.registry = registry;
+    this.pages = new Pages(brand, env.THEME);
+    this.human = new HumanSurface({ ...parts, pages: this.pages });
+    this.slack = slack ? new SlackSurface({ ...parts, slack, defer }) : undefined;
+    const machine = ['api', 'mcp', 'a2a'].some((name) => enabled.has(name));
     this.machine = [
       enabled.has('api') && ['api', new RestSurface(parts)],
       enabled.has('mcp') && ['mcp', new McpSurface(parts)],
       enabled.has('a2a') && ['a2a', new A2aSurface(parts)],
-      enabled.size && ['discovery', (this.discovery = new DiscoverySurface({ ...parts, enabled }))],
+      machine && ['discovery', (this.discovery = new DiscoverySurface({ ...parts, enabled }))],
     ].filter(Boolean);
   }
   // The engine's read side, kept on the app for the ledger tests and for operators.
@@ -89,6 +107,12 @@ export class BookingApp {
     try {
       const url = new URL(request.url);
       refuseUnless(url.origin === this.env.PUBLIC_ORIGIN, 404, 'Page unavailable');
+      // Slack signs its requests, so they skip the bearer and trial checks, and Tim throttles by
+      // Slack user rather than by Slack's addresses.
+      if (this.slack?.handles(url)) {
+        machine = true;
+        return await this.slack.fetch(request, url);
+      }
       const [channel, surface] = this.machine.find(([, s]) => s.handles(url)) ?? [];
       machine = !!surface;
       refuseUnless(['GET', 'POST'].includes(request.method), 405, 'Unsupported method');

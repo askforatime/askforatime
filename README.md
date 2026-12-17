@@ -32,6 +32,7 @@ runs the same operations and only translates its own request and response.
 | REST | `GET` or `POST /api/v1/<operation>` | `GET /api/v1/openapi.json` is generated |
 | MCP | `POST /mcp` | Stateless streamable HTTP; tools are named `bookings_create` |
 | A2A | `POST /a2a` | `message/send` with `{"skill": "bookings.create", "input": {...}}` |
+| Slack | `POST /slack/commands`, `/slack/events`, `/slack/interactions` | Tim, a bot: `/askforatime @dana` offers three times as buttons. Off unless `SURFACES` has `slack`; see [docs/slack.md](docs/slack.md) |
 | CLI | `node cli/askforatime.js <origin> <operation> --field value` | A client of REST; holds no logic. Reads `ASKFORATIME_OWNER_TOKEN` for owner operations |
 | Discovery | `/.well-known/ai-catalog.json`, `/.well-known/agent-card.json`, `/mcp/server-card`, `/llms.txt` | See [docs/decisions.md](docs/decisions.md) |
 
@@ -102,6 +103,7 @@ issued. To add a capability, add one class to `src/operations/catalog/` and list
 - [docs/architecture.md](docs/architecture.md): how operations, the runner and surfaces fit
 - [docs/decisions.md](docs/decisions.md): agent identity, discovery, event types, Composio
 - [docs/cutover.md](docs/cutover.md): moving book.ivannovak.com to this repository
+- [docs/slack.md](docs/slack.md): Tim in Slack, its safety rules and how to install it
 
 ## Not built yet
 
