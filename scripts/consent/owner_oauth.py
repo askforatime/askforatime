@@ -119,6 +119,37 @@ def callback(query, expected):
     return codes[0] if len(codes) == 1 else None
 
 
+TIM = {  # Tim, the Ask for a time character: arms and mouth per mood (src/surfaces/tim.js)
+    True: ('M30 52 L15 32 M90 52 L105 32', 'M47 68 Q60 86 73 68'),
+    False: ('M30 66 L14 56 M90 66 L106 56', 'M50 75 Q60 69 70 75'),
+}
+
+
+def consent_page(connected):
+    """The page the owner's browser lands on after calendar consent, in the Ask for a time brand."""
+    arms, mouth = TIM[connected]
+    say, line = (("All connected. Thanks!", "I can see when you're busy now. "
+                  "Head back to the setup terminal to finish.") if connected else
+                 ("Hmm, that didn't connect.", "Nothing was saved. "
+                  "Head back to the setup terminal to try again."))
+    navy = '#1F2340'
+    tim = (f'<svg width="110" height="110" viewBox="0 0 120 120" role="img" aria-label="Tim">'
+           f'<path d="M50 96 L48 112 M70 96 L72 112 {arms}" fill="none" stroke="{navy}" '
+           f'stroke-width="5" stroke-linecap="round"/><circle cx="60" cy="62" r="36" fill="#FFC83D" '
+           f'stroke="{navy}" stroke-width="5"/><path d="M60 31 V36 M60 88 V93 M29 62 H34 M86 62 H91" '
+           f'fill="none" stroke="{navy}" stroke-width="3" stroke-linecap="round"/><circle cx="49" cy="57" r="4.5" fill="{navy}"/>'
+           f'<circle cx="71" cy="57" r="4.5" fill="{navy}"/><path d="{mouth}" fill="none" '
+           f'stroke="{navy}" stroke-width="4" stroke-linecap="round"/></svg>')
+    return ('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" '
+            'content="width=device-width,initial-scale=1"><title>Calendar consent</title><style>'
+            f'html{{font:500 1.05rem/1.5 Nunito,system-ui,sans-serif;color:{navy};background:#DFF1FF}}'
+            'main{max-width:30rem;margin:10vh auto;padding:0 1rem}'
+            f'.card{{background:#fff;border:3px solid {navy};border-radius:22px;padding:1.5rem}}'
+            "h1{margin:.4rem 0;font:800 1.9rem/1.1 'Baloo 2',system-ui,sans-serif}"
+            f'</style><main><div class="card">{tim}<h1>{say}</h1><p>{line}</p></div></main></html>'
+            ).encode()
+
+
 def interactive_code(settings, provider, account):
     verifier, state = secrets.token_urlsafe(64), secrets.token_urlsafe(32)
     result = {}
@@ -135,9 +166,10 @@ def interactive_code(settings, provider, account):
             self.send_response(200 if result else 400)
             self.send_header('Cache-Control','no-store')
             self.send_header('Referrer-Policy','no-referrer')
-            self.send_header('Content-Type','text/plain; charset=utf-8')
+            self.send_header('Content-Type','text/html; charset=utf-8')
+            self.send_header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'")
             self.end_headers()
-            self.wfile.write(b'Return to the booking setup terminal.')
+            self.wfile.write(consent_page(bool(result.get('code'))))
 
     with HTTPServer(('127.0.0.1',0),Handler) as server:
         server.timeout = 1

@@ -15,7 +15,10 @@
     "MEETING_TITLE": "Introductory call with Ivan Novak",
     "PRIVACY_URL": "https://ivannovak.com/booking-info/privacy/",
     // Cutover step 1 ships the pages alone. Step 3 sets "api,mcp,a2a".
-    "SURFACES": ""
+    "SURFACES": "",
+    // The pages keep their current unbranded look through the cutover. Set "tim" to switch
+    // book.ivannovak.com to the Ask for a time brand.
+    "THEME": "plain"
   },
   "durable_objects": { "bindings": [{ "name": "BOOKINGS", "class_name": "BookingCalendar" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BookingCalendar"] }],

@@ -77,6 +77,15 @@ address (`passes.issue`), her agent sends it as `pass` and the booking is confir
 private trial. `SURFACES` lists the machine surfaces that are on (`api,mcp,a2a`); empty serves
 the pages alone.
 
+## The pages people see
+
+The slot picker, the manage link and the consent callback are drawn in the Ask for a time
+brand: Tim, a yellow clock, speaks for the calendar in the first person and changes mood
+with the page (waving, checking, pointing at times, jumping when booked, shrugging when a time
+is gone). His loops stop under `prefers-reduced-motion`. Baloo 2 and Nunito are served by the
+Worker itself from `src/surfaces/fonts.js` (SIL OFL, `assets/fonts/`), so no font host sees a
+guest's visit. `THEME=plain` keeps the original unbranded pages.
+
 ## Develop
 
 ```sh

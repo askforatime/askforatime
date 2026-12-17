@@ -42,6 +42,12 @@ export class HumanSurface {
   async fetch(request, url) {
     const { pages } = this;
     if (url.pathname === '/timezone.js' && request.method === 'GET') return pages.timezoneScript();
+    const font = /^\/fonts\/([a-z0-9-]+)\.woff2$/.exec(url.pathname)?.[1];
+    if (font && request.method === 'GET') {
+      const response = pages.font(font);
+      refuseUnless(response, 404, 'Page unavailable');
+      return response;
+    }
     if (url.pathname === '/' && request.method === 'GET') return this.index();
     let { type, token } = this.route(url),
       row;
@@ -85,6 +91,7 @@ export class HumanSurface {
           'That time is no longer available',
           '<p>Your original booking is still scheduled.</p>' + link(url.pathname, 'Manage booking'),
           409,
+          { mood: 'gone', say: 'Someone grabbed that time first.' },
         );
       }
     }
@@ -95,7 +102,9 @@ export class HumanSurface {
       .all()
       .map((t) => '<p>' + link('/' + t.slug, t.title) + '</p>')
       .join('');
-    return this.pages.page('Book a meeting', html);
+    return this.pages.page('Book a meeting', html, 200, {
+      say: "Hi, I'm Tim. Which meeting with " + this.pages.brand.owner + '?',
+    });
   }
   async picker(url, type, row) {
     const week = url.searchParams.get('week'),

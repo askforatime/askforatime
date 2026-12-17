@@ -1,3 +1,6 @@
+import { FONTS } from './fonts.js';
+import { face, style as timStyle, tim } from './tim.js';
+
 const esc = (v) =>
   String(v).replace(
     /[&<>"']/g,
@@ -9,7 +12,7 @@ const headers = {
   'Cache-Control': 'private, no-store',
   'Referrer-Policy': 'strict-origin',
   'Content-Security-Policy':
-    "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
   'X-Content-Type-Options': 'nosniff',
   'X-Robots-Tag': 'noindex',
 };
@@ -25,27 +28,78 @@ function timeFormat(zone) {
     timeZoneName: 'shortOffset',
   });
 }
-/** The three human surfaces as plain HTML: the slot picker, the manage page and their notices. */
+const plainStyle =
+  'html{font:1.08rem/1.55 system-ui;color:#171717;background:#fafafa}main{max-width:36rem;margin:5vh auto;padding:1.5rem}h1{font:normal 2.6rem/1.05 Georgia,serif}a{color:inherit}label,select,input,textarea,button{display:block;margin:.6rem 0}select,input,textarea,button{font:inherit;max-width:100%;padding:.55rem .8rem}button{background:#171717;color:white;border:0;cursor:pointer}hr{margin:2rem 0;border:0;border-top:1px solid #aaa}';
+
+/**
+ * The human surfaces as HTML: the slot picker, the manage page and their notices.
+ * `THEME=tim` (the default) draws them in the Ask for a time brand, with Tim speaking for
+ * the calendar; `THEME=plain` keeps the original unbranded pages.
+ */
 export class Pages {
-  constructor(brand) {
+  constructor(brand, theme = 'tim') {
     this.brand = brand;
+    this.branded = theme !== 'plain';
   }
-  page(title, body, status = 200) {
+  /** Markup only the branded pages show. */
+  tim(html) {
+    return this.branded ? html : '';
+  }
+  /**
+   * One page. `title` names it in the tab and, on branded pages, above Tim's line; `say` is
+   * what Tim says as the heading and `mood` how he looks. Plain pages use `title` alone.
+   */
+  page(title, body, status = 200, { mood = 'asking', say } = {}) {
     const { owner, privacyUrl } = this.brand;
-    return new Response(
-      '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
-        esc(title) +
-        ' · ' +
+    const privacy = privacyUrl ? link(privacyUrl, 'Booking privacy') : '';
+    const main = this.branded
+      ? '<div class="card">' +
+        tim(mood) +
+        '<p class="eyebrow">' +
         esc(owner) +
-        '</title><style>html{font:1.08rem/1.55 system-ui;color:#171717;background:#fafafa}main{max-width:36rem;margin:5vh auto;padding:1.5rem}h1{font:normal 2.6rem/1.05 Georgia,serif}a{color:inherit}label,select,input,textarea,button{display:block;margin:.6rem 0}select,input,textarea,button{font:inherit;max-width:100%;padding:.55rem .8rem}button{background:#171717;color:white;border:0;cursor:pointer}hr{margin:2rem 0;border:0;border-top:1px solid #aaa}</style><main><p>' +
+        (say ? ' · ' + esc(title) : '') +
+        '</p><h1>' +
+        esc(say ?? title) +
+        '</h1>' +
+        body +
+        '</div><footer><span>' +
+        privacy +
+        '</span><span class="brand">' +
+        face +
+        'ask for a time</span></footer>'
+      : '<p>' +
         esc(owner) +
         '</p><h1>' +
         esc(title) +
         '</h1>' +
         body +
-        (privacyUrl ? '<footer><p>' + link(privacyUrl, 'Booking privacy') + '</p></footer>' : '') +
+        (privacy ? '<footer><p>' + privacy + '</p></footer>' : '');
+    return new Response(
+      '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
+        esc(title) +
+        ' · ' +
+        esc(owner) +
+        '</title><style>' +
+        (this.branded ? timStyle : plainStyle) +
+        '</style><main>' +
+        main +
         '</main></html>',
       { status, headers },
+    );
+  }
+  /** The brand fonts, served from the Worker so no font host sees a guest's request. */
+  font(name) {
+    const data = FONTS[name];
+    if (!data) return null;
+    return new Response(
+      Uint8Array.from(atob(data), (c) => c.charCodeAt(0)),
+      {
+        headers: {
+          'Content-Type': 'font/woff2',
+          'Cache-Control': 'public, max-age=604800',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      },
     );
   }
   redirect(href) {
@@ -60,7 +114,7 @@ export class Pages {
     if (week < lastWeek)
       nav.push(link(paging + (week + 1) + '&zone=' + encodeURIComponent(zone), 'Next week'));
     const zoneForm =
-      '<form method="get">' +
+      '<form method="get" class="zone">' +
       (managed ? '<input type="hidden" name="reschedule" value="1">' : '') +
       '<label>Time zone <input name="zone" value="' +
       esc(zone) +
@@ -89,15 +143,26 @@ export class Pages {
         target +
         '</button></form>'
       : '<p>No available times this week.</p>';
+    const owner = this.brand.owner;
+    const say = slots.length
+      ? managed
+        ? "Let's find you a new time."
+        : 'I found some times with ' + owner + '.'
+      : owner + ' is booked up this week.';
     return this.page(
       target + ' · ' + minutes + ' minutes',
-      zoneForm +
+      (slots.length
+        ? this.tim("<p>Pick one and I'll sort out the rest.</p>")
+        : this.tim('<p>Try another week, or another time zone.</p>')) +
+        zoneForm +
         form +
         (detectZone ? '<script src="/timezone.js" defer></script>' : '') +
         '<p>' +
         nav.join(' · ') +
         '</p>' +
         (managed ? '<hr>' + link(path, 'Back to booking') : ''),
+      200,
+      { mood: slots.length ? 'found' : 'gone', say },
     );
   }
   management(row, path, zone, slug) {
@@ -105,49 +170,60 @@ export class Pages {
       return this.page(
         'Booking canceled',
         '<p>This meeting has been removed from the calendar.</p>',
+        200,
+        { mood: 'asking', say: "All done. It's off the calendar." },
       );
     if (row.state === 'conflict')
       return this.page(
         'This time is no longer available',
         link('/' + slug, 'Choose another time'),
         409,
+        { mood: 'gone', say: 'Oh no, someone just took that time.' },
       );
     if (row.state === 'expired')
       return this.page(
         'This request was not confirmed in time',
         '<p>The time was released.</p>' + link('/' + slug, 'Choose a time'),
         410,
+        { mood: 'gone', say: 'That request ran out of time.' },
       );
     if (row.state === 'held')
       return this.page(
         'Confirm your ' + row.minutes + '-minute meeting',
         '<p>' +
           esc(row.agent ? 'An assistant (' + row.agent + ')' : 'An assistant') +
-          ' asked to book this time for you. Nothing is scheduled until you confirm.</p><p>' +
+          ' asked to book this time for you. Nothing is scheduled until you confirm.</p><p class="when">' +
           esc(timeFormat(zone).format(row.start)) +
           '</p><form method="post" action="' +
           esc(path) +
           '"><input type="hidden" name="action" value="confirm"><button>Confirm this booking</button></form><form method="post" action="' +
           esc(path) +
-          '"><input type="hidden" name="action" value="cancel"><button>Decline</button></form>',
+          '"><input type="hidden" name="action" value="cancel"><button class="quiet">Decline</button></form>',
+        200,
+        { mood: 'asking', say: 'Is this time good for you?' },
       );
     if (row.state !== 'confirmed')
       return this.page(
         'Booking change in progress',
         '<p>' + link(path, 'Check booking status') + '</p>',
         202,
+        { mood: 'checking', say: "Hang on, I'm updating the calendar." },
       );
     return this.page(
       'Your ' + row.minutes + '-minute meeting',
-      '<p>' +
+      '<p class="when">' +
         esc(timeFormat(zone).format(row.start)) +
-        '</p><p>' +
+        '</p>' +
+        this.tim('<p>Something came up? No hard feelings. I can move it or call it off.</p>') +
+        '<p>' +
         link(row.meet, 'Join Google Meet') +
         '</p><p>' +
         link(path + '?reschedule=1', 'Reschedule') +
         '</p><form method="post" action="' +
         esc(path) +
-        '"><input type="hidden" name="action" value="cancel"><button>Cancel this booking</button></form>',
+        '"><input type="hidden" name="action" value="cancel"><button class="quiet">Cancel this booking</button></form>',
+      200,
+      { mood: 'booked', say: "You're booked!" },
     );
   }
 

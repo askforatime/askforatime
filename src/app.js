@@ -27,7 +27,7 @@ export class BookingApp {
       runner = new OperationRunner(this.engine),
       parts = { engine: this.engine, env, brand, registry, runner };
     this.registry = registry;
-    this.pages = new Pages(brand);
+    this.pages = new Pages(brand, env.THEME);
     this.human = new HumanSurface({ ...parts, pages: this.pages });
     const enabled = new Set(
       (env.SURFACES ?? 'api,mcp,a2a')
@@ -100,7 +100,10 @@ export class BookingApp {
       const owner = await this.matches('owner access', this.env.OWNER_TOKEN, this.bearer(request));
       if (!owner && !(await this.trialAccess(request))) {
         if (machine) throw new Refusal(401, 'This calendar is in a private trial.');
-        const locked = this.pages.page('Private booking trial', '', 401);
+        const locked = this.pages.page('Private booking trial', '', 401, {
+          mood: 'gone',
+          say: 'This calendar is still in a private trial.',
+        });
         locked.headers.set('WWW-Authenticate', 'Basic realm="Booking trial", charset="UTF-8"');
         return locked;
       }
@@ -117,11 +120,14 @@ export class BookingApp {
     } catch (error) {
       if (machine) return refusalJson(error);
       if (error instanceof Refusal)
-        return this.pages.page(error.message, '', error.status === 422 ? 400 : error.status);
+        return this.pages.page(error.message, '', error.status === 422 ? 400 : error.status, {
+          mood: 'gone',
+        });
       const response = this.pages.page(
         'Calendar temporarily unavailable',
         '<p>Please try again shortly.</p>',
         503,
+        { mood: 'checking', say: "I can't reach the calendar right now." },
       );
       if (diagnose)
         response.headers.set(
