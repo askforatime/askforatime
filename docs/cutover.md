@@ -42,7 +42,7 @@ it was not: this extraction is of `c752073`.
 4. **Check production.** Open `/30min` and `/60min`. Open a manage link from an existing
    booking. Then the original acceptance run: one real 30-minute and one real 60-minute
    booking, the invitations arriving, a reschedule, a cancellation, both events gone.
-5. **Switch on the machine surfaces** when you want them: set `SURFACES` to `api,mcp,a2a`, add
+5. **Switch on the machine surfaces** when you want them: set `SURFACES` to `api,mcp,a2a,poppy`, add
    an `OWNER_TOKEN` secret, deploy. Agent bookings are held for the guest's confirmation by
    default, so this step cannot put anything on your calendar that a person did not approve.
 6. **Remove `booking/cloudflare/` from `ivannovak-web`** once step 4 passed. Keep the

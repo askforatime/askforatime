@@ -12,11 +12,12 @@ import { RestSurface } from './surfaces/rest.js';
 import { McpSurface } from './surfaces/mcp.js';
 import { A2aSurface } from './surfaces/a2a.js';
 import { DiscoverySurface } from './surfaces/discovery.js';
+import { PoppySurface } from './surfaces/poppy.js';
 import { refusalJson } from './surfaces/json.js';
 
 /**
  * One owner's Ask for a time service: the engine, its operations and the surfaces that expose them.
- * `SURFACES` names the machine surfaces that are on (`api,mcp,a2a` by default; empty for none).
+ * `SURFACES` names the machine surfaces that are on (`api,mcp,a2a,poppy` by default; empty for none).
  */
 export class BookingApp {
   constructor(storage, env, options) {
@@ -30,7 +31,7 @@ export class BookingApp {
     this.pages = new Pages(brand, env.THEME);
     this.human = new HumanSurface({ ...parts, pages: this.pages });
     const enabled = new Set(
-      (env.SURFACES ?? 'api,mcp,a2a')
+      (env.SURFACES ?? 'api,mcp,a2a,poppy')
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean),
@@ -39,6 +40,10 @@ export class BookingApp {
       enabled.has('api') && ['api', new RestSurface(parts)],
       enabled.has('mcp') && ['mcp', new McpSurface(parts)],
       enabled.has('a2a') && ['a2a', new A2aSurface(parts)],
+      enabled.has('poppy') && [
+        'poppy',
+        new PoppySurface({ ...parts, enabled, fetcher: options?.fetcher }),
+      ],
       enabled.size && ['discovery', (this.discovery = new DiscoverySurface({ ...parts, enabled }))],
     ].filter(Boolean);
   }
@@ -85,11 +90,13 @@ export class BookingApp {
   }
   async fetch(request) {
     let diagnose = false,
-      machine = false;
+      machine = false,
+      surface;
     try {
       const url = new URL(request.url);
       refuseUnless(url.origin === this.env.PUBLIC_ORIGIN, 404, 'Page unavailable');
-      const [channel, surface] = this.machine.find(([, s]) => s.handles(url)) ?? [];
+      const [channel, found] = this.machine.find(([, s]) => s.handles(url)) ?? [];
+      surface = found;
       machine = !!surface;
       refuseUnless(['GET', 'POST'].includes(request.method), 405, 'Unsupported method');
       await this.engine.throttle(
@@ -118,7 +125,7 @@ export class BookingApp {
         response.headers.set('Link', this.discovery.link);
       return response;
     } catch (error) {
-      if (machine) return refusalJson(error);
+      if (machine) return surface.refusal ? surface.refusal(error) : refusalJson(error);
       if (error instanceof Refusal)
         return this.pages.page(error.message, '', error.status === 422 ? 400 : error.status, {
           mood: 'gone',

@@ -56,7 +56,7 @@ export class DiscoverySurface {
       '',
       '> This host books meetings on ' +
         this.brand.owner +
-        "'s calendar. People use the pages; agents use the same operations over MCP, A2A or REST.",
+        "'s calendar. People use the pages; agents use the same operations over MCP, A2A, REST or Poppy.",
       '',
       '## Event types',
       ...types.map(
@@ -81,6 +81,9 @@ export class DiscoverySurface {
         : []),
       ...(this.enabled.has('api')
         ? ['- REST, described by OpenAPI: ' + origin + '/api/v1/openapi.json']
+        : []),
+      ...(this.enabled.has('poppy')
+        ? ['- Personal Agent Protocol (Poppy) 1.0: ' + origin + '/.well-known/poppy.json']
         : []),
       '- Catalog of the above: ' + origin + '/.well-known/ai-catalog.json',
       '',

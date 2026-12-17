@@ -60,6 +60,7 @@ The runner refuses an input name the operation does not declare, on every surfac
 | REST | `GET` with a query string | `POST` with a JSON object | `{"error": {"code", "message", "fields"}}` with 4xx |
 | MCP | `tools/call` | `tools/call` | A tool result with `isError` |
 | A2A | `message/send` | `message/send` | A `rejected` or `failed` Task |
+| Poppy | A conversation message with `data.operation` | The same | A Company message whose `data.error` holds the refusal; protocol errors are `{"error": "<code>"}` |
 
 `Refusal` is the only error a surface shows. Anything else is a fault and the caller gets a
 generic message. A JSON write needs `Content-Type: application/json`, which a page on another

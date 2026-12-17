@@ -12,7 +12,7 @@
     "MEETING_TITLE": "Meeting with Your Name",
     "PRIVACY_URL": "",
     // Machine surfaces to switch on: any of api, mcp, a2a. Empty serves the booking pages only.
-    "SURFACES": "api,mcp,a2a",
+    "SURFACES": "api,mcp,a2a,poppy",
     // "tim" draws the pages in the Ask for a time brand; "plain" keeps them unbranded.
     "THEME": "tim"
   },
