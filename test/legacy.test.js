@@ -509,7 +509,9 @@ test('organizer calendar adapter verifies conference and guest, preserves event 
   assert.equal(gmail, 1);
 });
 
-const livePolicy = JSON.parse(readFileSync(new URL('../deploy/ivannovak/policy.json', import.meta.url)));
+const livePolicy = JSON.parse(
+  readFileSync(new URL('../deploy/ivannovak/policy.json', import.meta.url)),
+);
 test('discussion, additional attendees and guest time zone persist through reschedule; reminder fires once on the new schedule', async () => {
   const { app, advance, sent } = fixture(3, livePolicy);
   const a = await offers(app, '/60min?zone=America/New_York');

@@ -8,15 +8,15 @@ import { OperationRunner } from './operations/runner.js';
 import { OPERATIONS } from './operations/catalog/index.js';
 import { Pages } from './surfaces/pages.js';
 import { HumanSurface } from './surfaces/human.js';
-import { RestSurface } from './surfaces/rest.js';
-import { McpSurface } from './surfaces/mcp.js';
-import { A2aSurface } from './surfaces/a2a.js';
-import { DiscoverySurface } from './surfaces/discovery.js';
+import { enabledSurfaces } from './surfaces/catalog.js';
 import { refusalJson } from './surfaces/json.js';
 
 /**
  * One owner's Ask for a time service: the engine, its operations and the surfaces that expose them.
- * `SURFACES` names the machine surfaces that are on (`api,mcp,a2a` by default; empty for none).
+ * `SURFACES` names the machine surfaces that are on (`api,mcp,a2a` by default; empty for none);
+ * src/surfaces/catalog.js lists them and says what a surface must provide.
+ *
+ * @param options.surfaces replaces that catalog, for tests.
  */
 export class BookingApp {
   constructor(storage, env, options) {
@@ -29,18 +29,10 @@ export class BookingApp {
     this.registry = registry;
     this.pages = new Pages(brand, env.THEME);
     this.human = new HumanSurface({ ...parts, pages: this.pages });
-    const enabled = new Set(
-      (env.SURFACES ?? 'api,mcp,a2a')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-    );
-    this.machine = [
-      enabled.has('api') && ['api', new RestSurface(parts)],
-      enabled.has('mcp') && ['mcp', new McpSurface(parts)],
-      enabled.has('a2a') && ['a2a', new A2aSurface(parts)],
-      enabled.size && ['discovery', (this.discovery = new DiscoverySurface({ ...parts, enabled }))],
-    ].filter(Boolean);
+    ({ surfaces: this.machine, discovery: this.discovery } = enabledSurfaces(
+      { ...parts, options },
+      options?.surfaces,
+    ));
   }
   // The engine's read side, kept on the app for the ledger tests and for operators.
   rows(query, ...args) {
@@ -92,6 +84,8 @@ export class BookingApp {
       refuseUnless(url.origin === this.env.PUBLIC_ORIGIN, 404, 'Page unavailable');
       const [channel, surface] = this.machine.find(([, s]) => s.handles(url)) ?? [];
       machine = !!surface;
+      // A surface that proves its own requests answers before the token, trial and throttle.
+      if (surface?.verifiesRequests) return await surface.fetch(request, url);
       refuseUnless(['GET', 'POST'].includes(request.method), 405, 'Unsupported method');
       await this.engine.throttle(
         request.method,
