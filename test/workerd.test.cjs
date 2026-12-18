@@ -53,11 +53,13 @@ test(
       catch(error){return new Response(error.diagnostic??'unexpected',{status:503});}
     }};`;
     const core = join(__dirname, '..', 'src', 'core');
-    const modules = ['providers.js', 'schedule.js', 'guests.js', 'crypto.js', 'branding.js'].map((name) => ({
-      type: 'ESModule',
-      path: join(core, name),
-      contents: readFileSync(join(core, name), 'utf8'),
-    }));
+    const modules = ['providers.js', 'schedule.js', 'guests.js', 'crypto.js', 'branding.js'].map(
+      (name) => ({
+        type: 'ESModule',
+        path: join(core, name),
+        contents: readFileSync(join(core, name), 'utf8'),
+      }),
+    );
     let redirect = false,
       redirectFollowed = false,
       formCalls = 0;
