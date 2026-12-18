@@ -3,6 +3,12 @@
   "version": "0.2.0",
   "private": true,
   "license": "MIT",
+  "homepage": "https://askforatime.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/askforatime/askforatime.git"
+  },
+  "bugs": "https://github.com/askforatime/askforatime/issues",
   "type": "module",
   "description": "Ask for a time: a calendar booking service for people and their agents: one set of operations as web, REST, MCP, A2A and CLI.",
   "bin": {
