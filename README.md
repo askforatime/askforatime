@@ -80,6 +80,9 @@ conversation endpoint at `/poppy/conversations` (section 8 of the spec).
 
 ## Deploy your own
 
+The step-by-step walkthrough, with Google's console and troubleshooting, is
+[docs/guides/self-host.md](docs/guides/self-host.md). In short:
+
 1. Copy `wrangler.jsonc`, set `name`, the route, `PUBLIC_ORIGIN`, `OWNER_NAME` and `MEETING_TITLE`.
 2. Write your policy from `policy.example.json`: event types, hours, limits, booking rules.
 3. Grant calendar access. Today this is a local step: `scripts/consent/owner_oauth.py` runs the
@@ -132,6 +135,8 @@ issued. To add a capability, add one class to `src/operations/catalog/` and list
 - [docs/architecture.md](docs/architecture.md): how operations, the runner and surfaces fit
 - [docs/decisions.md](docs/decisions.md): agent identity, discovery, event types, Composio
 - [docs/cutover.md](docs/cutover.md): moving book.ivannovak.com to this repository
+- [docs/guides/](docs/guides/): the guides for owners and assistants, also published by `site/`
+  as askforatime.com (`node site/build.mjs`, deployed with `deploy/site/wrangler.jsonc`)
 
 ## Not built yet
 

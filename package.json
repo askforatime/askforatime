@@ -12,7 +12,9 @@
     "test:consent": "python3 -m unittest discover -s scripts/consent -p 'test_*.py'",
     "format": "prettier --write .",
     "lint": "prettier --check .",
-    "check": "wrangler deploy --dry-run --outdir .wrangler-check"
+    "check": "wrangler deploy --dry-run --outdir .wrangler-check",
+    "site": "node site/build.mjs",
+    "site:dev": "node site/build.mjs && wrangler dev -c deploy/site/wrangler.jsonc"
   },
   "engines": {
     "node": ">=22.13"

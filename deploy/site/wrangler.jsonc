@@ -1,0 +1,28 @@
+{
+  // askforatime.com: the homepage and guides, built by `node site/build.mjs` into site/dist.
+  // A static site with no code and no secrets, separate from every booking Worker. Build first:
+  //   node site/build.mjs
+  //   npx wrangler deploy -c deploy/site/wrangler.jsonc --env test   a test copy on workers.dev
+  //   npx wrangler deploy -c deploy/site/wrangler.jsonc --env=""      askforatime.com
+  "name": "askforatime-site",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "assets": {
+    "directory": "../../site/dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "routes": [
+    { "pattern": "askforatime.com", "custom_domain": true },
+    { "pattern": "www.askforatime.com", "custom_domain": true }
+  ],
+  "env": {
+    "test": {
+      "name": "askforatime-site-test",
+      "workers_dev": true,
+      "routes": []
+    }
+  }
+}

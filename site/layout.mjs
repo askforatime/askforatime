@@ -1,0 +1,95 @@
+import { face } from '../src/surfaces/tim.js';
+import { esc } from './markdown.mjs';
+
+export const ORIGIN = 'https://askforatime.com';
+export const REPO = 'https://github.com/ivannovak/askforatime';
+/** Where "Join the early list" goes until the hosted service takes sign-ups itself. */
+export const EARLY_LIST = 'mailto:hello@askforatime.com?subject=Early%20access';
+
+/** The guides, in reading order. Each is docs/guides/<slug>.md, served at /guides/<slug>/. */
+export const GUIDES = [
+  { slug: 'hosted', short: 'Let us host it' },
+  { slug: 'self-host', short: 'Run it yourself' },
+  { slug: 'connect-assistants', short: 'Connect your assistant' },
+  { slug: 'share-your-link', short: 'Share your link' },
+];
+
+const logo = (size = 36) =>
+  face.replace('width="28" height="28"', 'width="' + size + '" height="' + size + '"');
+
+export function header() {
+  return (
+    '<header class="site"><div class="wrap bar">' +
+    '<a class="logo" href="/">' +
+    logo() +
+    'ask for a time</a>' +
+    '<nav aria-label="Main"><a href="/#how">How it works</a><a href="/#agents">For assistants</a>' +
+    '<a href="/#ways">Pricing</a><a href="/guides/">Guides</a>' +
+    '<a class="btn small" href="/#ways">Get your link</a></nav>' +
+    '</div></header>'
+  );
+}
+
+export function footer() {
+  return (
+    '<footer class="site"><div class="wrap cols">' +
+    '<div><a class="logo" href="/">' +
+    logo(28) +
+    'ask for a time</a><p>Need a time? Ask Tim.</p></div>' +
+    '<nav aria-label="Guides"><h2>Get Tim</h2>' +
+    GUIDES.slice(0, 2)
+      .map((g) => '<a href="/guides/' + g.slug + '/">' + g.short + '</a>')
+      .join('') +
+    '<a href="/#ways">Pricing</a></nav>' +
+    '<nav aria-label="Use Tim"><h2>Use Tim</h2>' +
+    GUIDES.slice(2)
+      .map((g) => '<a href="/guides/' + g.slug + '/">' + g.short + '</a>')
+      .join('') +
+    '<a href="/llms.txt">llms.txt</a></nav>' +
+    '<nav aria-label="Project"><h2>Project</h2><a href="' +
+    REPO +
+    '" rel="noopener">Source code</a><a href="' +
+    EARLY_LIST +
+    '">Contact</a></nav>' +
+    '</div></footer>'
+  );
+}
+
+/** One page of the site. `body` is trusted HTML built by this module's callers. */
+export function page({ title, description, path, body, bodyClass = '' }) {
+  const full = title === 'Ask for a time' ? title : title + ' · Ask for a time';
+  return (
+    '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>' +
+    esc(full) +
+    '</title><meta name="description" content="' +
+    esc(description) +
+    '"><link rel="canonical" href="' +
+    ORIGIN +
+    path +
+    '"><meta property="og:title" content="' +
+    esc(full) +
+    '"><meta property="og:description" content="' +
+    esc(description) +
+    '"><meta property="og:url" content="' +
+    ORIGIN +
+    path +
+    '"><meta name="theme-color" content="#FFC83D">' +
+    '<link rel="icon" href="/favicon.svg" type="image/svg+xml">' +
+    '<link rel="alternate" type="text/plain" href="/llms.txt" title="For AI assistants">' +
+    '<link rel="preload" href="/fonts/baloo-2.woff2" as="font" type="font/woff2" crossorigin>' +
+    '<link rel="stylesheet" href="/site.css"></head><body' +
+    (bodyClass ? ' class="' + bodyClass + '"' : '') +
+    '><a class="skip" href="#main">Skip to content</a>' +
+    header() +
+    '<main id="main">' +
+    body +
+    '</main>' +
+    footer() +
+    '</body></html>\n'
+  );
+}
+
+export const favicon =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 22 80 80"><circle cx="60" cy="62" r="36" fill="#FFC83D" stroke="#1F2340" stroke-width="5"/><circle cx="49" cy="57" r="5" fill="#1F2340"/><circle cx="71" cy="57" r="5" fill="#1F2340"/><path d="M49 70 Q60 81 71 70" fill="none" stroke="#1F2340" stroke-width="4.5" stroke-linecap="round"/></svg>\n';
