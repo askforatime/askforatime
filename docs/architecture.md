@@ -68,13 +68,14 @@ The runner refuses an input name the operation does not declare, on every surfac
 
 ## What each surface translates
 
-|       | Reads                     | Writes                                                      | A refusal becomes                                    |
-| ----- | ------------------------- | ----------------------------------------------------------- | ---------------------------------------------------- |
-| Web   | `GET` page                | Same-origin form `POST`, then a redirect to the manage link | An HTML page with the message (a field error is 400) |
-| REST  | `GET` with a query string | `POST` with a JSON object                                   | `{"error": {"code", "message", "fields"}}` with 4xx  |
-| MCP   | `tools/call`              | `tools/call`                                                | A tool result with `isError`                         |
-| A2A   | `message/send`            | `message/send`                                              | A `rejected` or `failed` Task                        |
-| Slack | A command, mention or DM  | A click on a time                                           | A private message from Tim                           |
+|       | Reads                                        | Writes                                                      | A refusal becomes                                                                                 |
+| ----- | -------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Web   | `GET` page                                   | Same-origin form `POST`, then a redirect to the manage link | An HTML page with the message (a field error is 400)                                              |
+| REST  | `GET` with a query string                    | `POST` with a JSON object                                   | `{"error": {"code", "message", "fields"}}` with 4xx                                               |
+| MCP   | `tools/call`                                 | `tools/call`                                                | A tool result with `isError`                                                                      |
+| A2A   | `message/send`                               | `message/send`                                              | A `rejected` or `failed` Task                                                                     |
+| Poppy | A conversation message with `data.operation` | The same                                                    | A Company message whose `data.error` holds the refusal; protocol errors are `{"error": "<code>"}` |
+| Slack | A command, mention or DM                     | A click on a time                                           | A private message from Tim                                                                        |
 
 The runner takes observers (`runner.observe(fn)`), called after each write that succeeds. Tim's
 DMs are one (`SlackNotifier`, registered by Slack's entry in `src/surfaces/catalog.js`), so a

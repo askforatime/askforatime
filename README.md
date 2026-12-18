@@ -22,15 +22,16 @@ runs the same operations and only translates its own request and response.
 | `bookings.list`       | read        | owner                       | Upcoming bookings and the channel each came through         |
 | `passes.issue`        | write       | owner                       | Let one guest's agent book without the confirmation email   |
 
-| Surface   | Where                                                                                           | Notes                                                                                                                                 |
-| --------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Web       | `/<event type>`, `/manage/<token>`                                                              | The only UI: a slot picker and a manage link                                                                                          |
-| REST      | `GET` or `POST /api/v1/<operation>`                                                             | `GET /api/v1/openapi.json` is generated                                                                                               |
-| MCP       | `POST /mcp`                                                                                     | Stateless streamable HTTP; tools are named `bookings_create`                                                                          |
-| A2A       | `POST /a2a`                                                                                     | `message/send` with `{"skill": "bookings.create", "input": {...}}`                                                                    |
-| Slack     | `POST /slack/commands`, `/slack/events`, `/slack/interactions`                                  | Tim, a bot: `/askforatime @dana` offers three times as buttons. Off unless `SURFACES` has `slack`; see [docs/slack.md](docs/slack.md) |
-| CLI       | `node cli/askforatime.js <origin> <operation> --field value`                                    | A client of REST; holds no logic. Reads `ASKFORATIME_OWNER_TOKEN` for owner operations                                                |
-| Discovery | `/.well-known/ai-catalog.json`, `/.well-known/agent-card.json`, `/mcp/server-card`, `/llms.txt` | See [docs/decisions.md](docs/decisions.md)                                                                                            |
+| Surface   | Where                                                                                                                      | Notes                                                                                                                                                                   |
+| --------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web       | `/<event type>`, `/manage/<token>`                                                                                         | The only UI: a slot picker and a manage link                                                                                                                            |
+| REST      | `GET` or `POST /api/v1/<operation>`                                                                                        | `GET /api/v1/openapi.json` is generated                                                                                                                                 |
+| MCP       | `POST /mcp`                                                                                                                | Stateless streamable HTTP; tools are named `bookings_create`                                                                                                            |
+| A2A       | `POST /a2a`                                                                                                                | `message/send` with `{"skill": "bookings.create", "input": {...}}`                                                                                                      |
+| Poppy     | `/.well-known/poppy.json`, `/poppy/conversations`                                                                          | Personal Agent Protocol 1.0, signed out. A message's `data` is `{"operation": "bookings.create", "input": {...}}`; asking for a person returns times to meet. See below |
+| Slack     | `POST /slack/commands`, `/slack/events`, `/slack/interactions`                                                             | Tim, a bot: `/askforatime @dana` offers three times as buttons. Off unless `SURFACES` has `slack`; see [docs/slack.md](docs/slack.md)                                   |
+| CLI       | `node cli/askforatime.js <origin> <operation> --field value`                                                               | A client of REST; holds no logic. Reads `ASKFORATIME_OWNER_TOKEN` for owner operations                                                                                  |
+| Discovery | `/.well-known/ai-catalog.json`, `/.well-known/agent-card.json`, `/.well-known/poppy.json`, `/mcp/server-card`, `/llms.txt` | See [docs/decisions.md](docs/decisions.md)                                                                                                                              |
 
 There is no account system. A guest's authority over a booking is the signed token in its
 manage link. The owner's authority is `OWNER_TOKEN`, sent as a bearer token.
@@ -50,6 +51,32 @@ email with her manage link, and nothing reaches the calendar until she opens it 
 An agent cannot take that step on any surface. If the owner has issued a pass for Dana's
 address (`passes.issue`), her agent sends it as `pass` and the booking is confirmed at once.
 `POLICY_JSON.bookings` changes these rules; see [policy.example.json](policy.example.json).
+
+## Personal Agent Protocol (Poppy)
+
+[Poppy 1.0](https://personalagentprotocol.org/docs/1.0/spec) lets a person's agent find a
+company's agent from `/.well-known/poppy.json` and talk to it. This service publishes that file
+with its own domain as the organization, lists REST and MCP under `apis`, and runs a
+conversation endpoint at `/poppy/conversations` (section 8 of the spec).
+
+- **Signed out only.** There are no accounts, so there is no OAuth issuer and
+  `/.well-known/oauth-protected-resource` is a 404, which the spec reads as "no sign-in". Every
+  request still carries a `Poppy-Session` JWT, verified as section 5.3 says: the agent's client
+  metadata and keys are fetched without following redirects, the delegation is checked (`ES256`
+  or `PS384`), then the Session JWT (`ES256`, `aud` = `https://<host>`, `htm`/`htu`, `iat` within
+  a minute). A conversation belongs to the agent's `client_id` and User ID.
+- **The Company Agent is not a model.** It runs operations asked for in a message's `data`
+  (`{"operation": "availability.list", "input": {"event_type": "intro"}}`) and answers free text
+  with how to ask and the list of operations. `context.time_zone` fills in `time_zone` for
+  `availability.list`, and the agent's verified `client_name` fills in `agent` on a booking.
+  Bookings made here are held for the guest's email confirmation, as on every other machine surface.
+- **Handoff becomes a meeting.** `POST /poppy/conversations/<id>/handoff` looks for a person,
+  finds none, and answers with the soonest open times and a ready `bookings.create` input. This is
+  the gap Poppy leaves: its handoff assumes someone is free now.
+- **Also supported:** retries by request ID, `wait` on any `POST` or read, cursors, closing, and
+  Direct Conversations the User opens. Not supported: streaming (reads return JSON, which the
+  spec allows), `user_requested` (this agent never asks for the User), sign-in and extensions.
+  Conversations untouched for 30 days are deleted.
 
 ## Deploy your own
 
@@ -72,7 +99,7 @@ address (`passes.issue`), her agent sends it as `pass` and the booking is confir
 
 `TRIAL_ACCESS_TOKEN` and `TRIAL_GUEST` are optional. Together they put the whole host, machine
 surfaces included, behind a private trial in which bookings may invite only `TRIAL_GUEST`.
-`SURFACES` lists the machine surfaces that are on (`api,mcp,a2a`); empty serves the pages alone.
+`SURFACES` lists the machine surfaces that are on (`api,mcp,a2a,poppy`); empty serves the pages alone.
 
 ## The pages people see
 
