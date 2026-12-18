@@ -18,6 +18,7 @@ CLI ─REST─┘
 | --- | --- |
 | `src/core/engine.js` | `BookingEngine`: the ledger, offers, holds, the calendar state machine, mail, reminders. No HTTP |
 | `src/core/providers.js` | Google Calendar, Gmail and Microsoft Graph. The only code that leaves the Worker |
+| `src/core/states.js` | The booking states, which ones have calendar work outstanding, and how they move. `engine.advance()` runs one step per state |
 | `src/core/event-types.js` | `EventTypes`: event types and booking rules read from `POLICY_JSON` |
 | `src/operations/` | `Operation`, `Field`, `Actor`, `OperationRunner`, `OperationRegistry` |
 | `src/operations/catalog/` | One class per operation, and `BookingPresenter` |

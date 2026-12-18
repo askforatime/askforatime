@@ -4,11 +4,12 @@ import { Providers } from './providers.js';
 import { recipients, trialPermits } from './guests.js';
 import { EventTypes } from './event-types.js';
 import { Refusal, refuseUnless } from './refusal.js';
+import { CALENDAR_WORK, RELEASED, State, sqlList } from './states.js';
 
 const writeRejected = (error) => error.status >= 400 && error.status < 500 && error.status !== 408;
 const freshId = () => crypto.randomUUID().replaceAll('-', '');
-const statesPending = "('reserved','creating','moving','move_issued','cancelling','discarding')";
-const active = "state NOT IN ('cancelled','conflict','expired')";
+const statesPending = sqlList(CALENDAR_WORK);
+const active = 'state NOT IN ' + sqlList(RELEASED);
 const DAY = 86400000;
 
 /**
@@ -269,7 +270,7 @@ export class BookingEngine {
           guest,
           type.minutes,
           read.start,
-          hold ? 'held' : 'reserved',
+          hold ? State.Held : State.Reserved,
           JSON.stringify(additional),
           discussion,
           read.zone,
@@ -288,64 +289,73 @@ export class BookingEngine {
     return { id, outcome: await this.run(id) };
   }
   refuseExcessHolds(guest) {
-    const held = this.rows("SELECT guest FROM bookings WHERE state='held'");
+    const held = this.rows('SELECT guest FROM bookings WHERE state=?', State.Held);
     refuseUnless(
       held.length < this.types.rules.max_holds && held.filter((r) => r.guest === guest).length < 2,
       429,
       'Too many bookings are awaiting confirmation. Please try again later.',
     );
   }
+  /** Moves a booking to `state`, setting `changes` (column: value) in the same statement. */
+  setState(id, state, changes = {}) {
+    const columns = Object.keys(changes);
+    this.sql.exec(
+      'UPDATE bookings SET ' + ['state', ...columns].map((c) => c + '=?').join(',') + ' WHERE id=?',
+      state,
+      ...Object.values(changes),
+      id,
+    );
+  }
   /** The guest opened the manage link and agreed: the hold becomes an ordinary booking. */
   async confirm(row) {
     await this.wake();
     row = this.row(row.id);
-    if (row.state === 'held') {
+    if (row.state === State.Held) {
       refuseUnless(row.expires > this.now(), 409, 'This hold has lapsed. Choose a time again.');
       this.storage.transactionSync(() => {
-        this.sql.exec(
-          "UPDATE bookings SET state='reserved',expires=NULL,retry=0,attempts=0 WHERE id=?",
-          row.id,
-        );
+        this.setState(row.id, State.Reserved, { expires: null, retry: 0, attempts: 0 });
         this.sql.exec(
           "UPDATE mail SET state='expired' WHERE id=? AND revision=0 AND state='pending'",
           row.id,
         );
       });
-    } else refuseUnless(row.state !== 'expired', 409, 'This hold has lapsed. Choose a time again.');
+    } else
+      refuseUnless(row.state !== State.Expired, 409, 'This hold has lapsed. Choose a time again.');
     return this.run(row.id);
   }
   async cancel(row) {
     await this.wake();
     row = this.row(row.id);
-    if (row.state === 'held') {
-      this.sql.exec("UPDATE bookings SET state='cancelled',expires=NULL WHERE id=?", row.id);
+    if (row.state === State.Held) {
+      this.setState(row.id, State.Cancelled, { expires: null });
       this.sql.exec("UPDATE mail SET state='expired' WHERE id=? AND state='pending'", row.id);
       return;
     }
-    if (['cancelled', 'cancelling', 'expired'].includes(row.state)) return this.run(row.id);
-    refuseUnless(row.state === 'confirmed', 409, 'Booking change in progress');
-    this.sql.exec("UPDATE bookings SET state='cancelling',retry=0,attempts=0 WHERE id=?", row.id);
+    if ([State.Cancelled, State.Cancelling, State.Expired].includes(row.state))
+      return this.run(row.id);
+    refuseUnless(row.state === State.Confirmed, 409, 'Booking change in progress');
+    this.setState(row.id, State.Cancelling, { retry: 0, attempts: 0 });
     return this.run(row.id);
   }
   async move(row, { offer, start }) {
-    refuseUnless(row.state === 'confirmed', 409, 'Booking change in progress');
+    refuseUnless(row.state === State.Confirmed, 409, 'Booking change in progress');
     const type = this.types.forRow(row),
       read = await this.readOffer(offer, start, type, row);
     refuseUnless(read.start !== row.start, 400, 'Choose a different time');
     await this.wake();
     const current = this.row(row.id);
     refuseUnless(
-      current.state === 'confirmed' && current.revision === row.revision,
+      current.state === State.Confirmed && current.revision === row.revision,
       409,
       'Booking has changed',
     );
     refuseUnless(this.available(read.start, type.key, row.id), 409, 'Time is no longer available');
-    this.sql.exec(
-      "UPDATE bookings SET state='moving',target=?,target_zone=?,retry=0,attempts=0 WHERE id=?",
-      read.start,
-      read.zone,
-      row.id,
-    );
+    this.setState(row.id, State.Moving, {
+      target: read.start,
+      target_zone: read.zone,
+      retry: 0,
+      attempts: 0,
+    });
     return this.run(row.id);
   }
 
@@ -378,83 +388,118 @@ export class BookingEngine {
     const span = this.span(this.types.forRow(row), start);
     return !(await this.provider.busy(...span)).some((i) => overlaps(span, i));
   }
+  /**
+   * Takes the booking one step on: the calendar work its state calls for, then any mail due.
+   * Throws to be retried later; `run` schedules the retry.
+   */
   async advance(id) {
-    let row = this.row(id),
-      event;
+    const row = this.row(id);
     if (!trialPermits(this.env, recipients(row))) throw Error('Recipient outside release trial');
-    const manage = await this.manageUrl(id),
+    const manage = await this.manageUrl(id);
+    let event;
+    const step = {
+      [State.Reserved]: this.place,
+      [State.Creating]: this.place,
+      [State.Moving]: this.relocate,
+      [State.MoveIssued]: this.relocate,
+      [State.Discarding]: this.discardEvent,
+      [State.Cancelling]: this.removeEvent,
+    }[row.state];
+    if (step) {
+      const outcome = await step.call(this, row, manage);
+      if (outcome.stop) return outcome.result;
+      event = outcome.event;
+    }
+    await this.sendPendingMail(id, event, manage);
+  }
+  /** reserved, creating: create the organizer event, wait for its meeting, then invite the guests. */
+  async place(row, manage) {
+    const id = row.id,
       key = this.types.forRow(row).key;
-    if (['reserved', 'creating'].includes(row.state)) {
-      if (row.state === 'creating') event = await this.provider.get(id);
-      if (!event) {
-        if (!this.offered(row.start, key) || !(await this.clear(row, row.start))) {
-          // A stale provider read after an interrupted insert cannot release the hold.
-          if (row.state === 'creating') throw Error('Awaiting definitive organizer event');
-          this.sql.exec("UPDATE bookings SET state='conflict' WHERE id=?", id);
-          return;
-        }
-        this.sql.exec("UPDATE bookings SET state='creating' WHERE id=?", id);
-        try {
-          event = await this.provider.create(row);
-        } catch (error) {
-          if (row.state === 'reserved' && writeRejected(error))
-            this.sql.exec("UPDATE bookings SET state='reserved' WHERE id=?", id);
-          throw error;
-        }
+    let event;
+    if (row.state === State.Creating) event = await this.provider.get(id);
+    if (!event) {
+      if (!this.offered(row.start, key) || !(await this.clear(row, row.start))) {
+        // A stale provider read after an interrupted insert cannot release the hold.
+        if (row.state === State.Creating) throw Error('Awaiting definitive organizer event');
+        this.setState(id, State.Conflict);
+        return { stop: true };
       }
-      if (event?.id === id && event.status === 'cancelled') {
-        this.sql.exec("UPDATE bookings SET state='conflict' WHERE id=?", id);
-        return;
-      }
-      const expired = row.start <= this.now();
-      if (this.provider.discardable(row, event, expired)) {
-        this.sql.exec("UPDATE bookings SET state='discarding' WHERE id=?", id);
-        await this.provider.discard(row, event, expired);
-        this.sql.exec("UPDATE bookings SET state='conflict' WHERE id=?", id);
-        return;
-      }
-      if (expired) {
-        // A previous guest invitation may have succeeded before its response was lost.
-        if (!this.provider.check(row, event, row.start, { guest: true, manage }))
-          throw Error('Unverified past booking');
-      } else event = await this.provider.invite(row, event, manage);
-      if (!event) throw Error('Conference pending');
-      const meet = this.provider.check(row, event, row.start, { guest: true, manage });
-      if (!meet) throw Error('Meeting not ready');
-      this.finish(row, 'confirmed', row.start, meet);
-    } else if (['moving', 'move_issued'].includes(row.state)) {
-      event = await this.provider.get(id);
-      if (!event) throw Error('Event missing');
-      if (Date.parse(event.start.dateTime) !== row.target) {
-        if (!this.offered(row.target, key) || !(await this.clear(row, row.target))) {
-          if (row.state === 'move_issued') throw Error('Awaiting definitive event location');
-          this.sql.exec(
-            "UPDATE bookings SET state='confirmed',target=NULL,target_zone='',retry=0,attempts=0 WHERE id=?",
-            id,
-          );
-          return 'move_conflict';
-        }
-      }
-      this.sql.exec("UPDATE bookings SET state='move_issued' WHERE id=?", id);
+      this.setState(id, State.Creating);
       try {
-        event = await this.provider.move(row, event, manage);
+        event = await this.provider.create(row);
       } catch (error) {
-        if (row.state === 'moving' && writeRejected(error))
-          this.sql.exec("UPDATE bookings SET state='moving' WHERE id=?", id);
+        if (row.state === State.Reserved && writeRejected(error)) this.setState(id, State.Reserved);
         throw error;
       }
-      this.finish(row, 'rescheduled', row.target, row.meet);
-    } else if (row.state === 'discarding') {
-      event = await this.provider.get(id);
-      await this.provider.discard(row, event, row.start <= this.now());
-      this.sql.exec("UPDATE bookings SET state='conflict' WHERE id=?", id);
-      return;
-    } else if (row.state === 'cancelling') {
-      event = await this.provider.get(id);
-      await this.provider.cancel(row, event, manage);
-      this.finish(row, 'cancelled', row.start, row.meet);
     }
-    row = this.row(id);
+    if (event?.id === id && event.status === 'cancelled') {
+      this.setState(id, State.Conflict);
+      return { stop: true };
+    }
+    const expired = row.start <= this.now();
+    if (this.provider.discardable(row, event, expired)) {
+      this.setState(id, State.Discarding);
+      await this.provider.discard(row, event, expired);
+      this.setState(id, State.Conflict);
+      return { stop: true };
+    }
+    if (expired) {
+      // A previous guest invitation may have succeeded before its response was lost.
+      if (!this.provider.check(row, event, row.start, { guest: true, manage }))
+        throw Error('Unverified past booking');
+    } else event = await this.provider.invite(row, event, manage);
+    if (!event) throw Error('Conference pending');
+    const meet = this.provider.check(row, event, row.start, { guest: true, manage });
+    if (!meet) throw Error('Meeting not ready');
+    this.finish(row, 'confirmed', row.start, meet);
+    return { event };
+  }
+  /** moving, move_issued: move the event to `target`, or give up the move if that time is taken. */
+  async relocate(row, manage) {
+    const id = row.id,
+      key = this.types.forRow(row).key;
+    let event = await this.provider.get(id);
+    if (!event) throw Error('Event missing');
+    if (Date.parse(event.start.dateTime) !== row.target) {
+      if (!this.offered(row.target, key) || !(await this.clear(row, row.target))) {
+        if (row.state === State.MoveIssued) throw Error('Awaiting definitive event location');
+        this.setState(id, State.Confirmed, {
+          target: null,
+          target_zone: '',
+          retry: 0,
+          attempts: 0,
+        });
+        return { stop: true, result: 'move_conflict' };
+      }
+    }
+    this.setState(id, State.MoveIssued);
+    try {
+      event = await this.provider.move(row, event, manage);
+    } catch (error) {
+      if (row.state === State.Moving && writeRejected(error)) this.setState(id, State.Moving);
+      throw error;
+    }
+    this.finish(row, 'rescheduled', row.target, row.meet);
+    return { event };
+  }
+  /** discarding: remove an organizer event that never became a booking. */
+  async discardEvent(row) {
+    const event = await this.provider.get(row.id);
+    await this.provider.discard(row, event, row.start <= this.now());
+    this.setState(row.id, State.Conflict);
+    return { stop: true };
+  }
+  /** cancelling: remove the event and tell the guests. */
+  async removeEvent(row, manage) {
+    const event = await this.provider.get(row.id);
+    await this.provider.cancel(row, event, manage);
+    this.finish(row, 'cancelled', row.start, row.meet);
+    return { event };
+  }
+  /** Sends the mail due for the booking's current revision, at most once. */
+  async sendPendingMail(id, event, manage) {
+    const row = this.row(id);
     const pending = this.rows(
       "SELECT kind FROM mail WHERE id=? AND revision=? AND state='pending'",
       id,
@@ -496,7 +541,7 @@ export class BookingEngine {
     )[0];
     if (!reminder) return;
     const row = this.row(id);
-    if (row.state !== 'confirmed' || row.revision !== reminder.revision) return;
+    if (row.state !== State.Confirmed || row.revision !== reminder.revision) return;
     if (!trialPermits(this.env, recipients(row))) throw Error('Recipient outside release trial');
     if (row.start <= this.now()) {
       this.sql.exec(
@@ -521,9 +566,10 @@ export class BookingEngine {
       if (!this.provider.check(row, event, row.start, { guest: true, manage: url }))
         throw Error('Unverified reminder');
       const claimed = this.rows(
-        "UPDATE reminders SET state='sending' WHERE id=? AND revision=? AND state='pending' AND EXISTS(SELECT 1 FROM bookings b WHERE b.id=reminders.id AND b.revision=reminders.revision AND b.state='confirmed') RETURNING id",
+        "UPDATE reminders SET state='sending' WHERE id=? AND revision=? AND state='pending' AND EXISTS(SELECT 1 FROM bookings b WHERE b.id=reminders.id AND b.revision=reminders.revision AND b.state=?) RETURNING id",
         id,
         row.revision,
+        State.Confirmed,
       );
       if (!claimed.length) return;
       submitted = true;
@@ -558,7 +604,7 @@ export class BookingEngine {
         );
       this.sql.exec(
         "UPDATE bookings SET state=?,start=?,target=NULL,guest_zone=COALESCE(NULLIF(target_zone,''),guest_zone),target_zone='',meet=?,revision=revision+1,retry=0,attempts=0 WHERE id=?",
-        kind === 'cancelled' ? 'cancelled' : 'confirmed',
+        kind === 'cancelled' ? State.Cancelled : State.Confirmed,
         start,
         meet,
         row.id,
@@ -574,7 +620,9 @@ export class BookingEngine {
   async alarm() {
     // A hold nobody confirmed gives its time back.
     this.sql.exec(
-      "UPDATE bookings SET state='expired' WHERE state='held' AND expires<=?",
+      'UPDATE bookings SET state=? WHERE state=? AND expires<=?',
+      State.Expired,
+      State.Held,
       this.now(),
     );
     const work =
@@ -586,7 +634,8 @@ export class BookingEngine {
       this.now(),
     );
     const reminders = this.rows(
-      "SELECT r.id FROM reminders r JOIN bookings b ON b.id=r.id AND b.revision=r.revision WHERE b.state='confirmed' AND r.state='pending' AND r.due<=? AND b.retry<=? ORDER BY r.due LIMIT 4",
+      "SELECT r.id FROM reminders r JOIN bookings b ON b.id=r.id AND b.revision=r.revision WHERE b.state=? AND r.state='pending' AND r.due<=? AND b.retry<=? ORDER BY r.due LIMIT 4",
+      State.Confirmed,
       this.now(),
       this.now(),
     );
@@ -596,9 +645,11 @@ export class BookingEngine {
     await Promise.all([...ids].map((id) => this.run(id)));
     const { next } = this.rows('SELECT MIN(retry) AS next FROM bookings WHERE ' + work)[0];
     const notice = this.rows(
-      "SELECT MIN(MAX(r.due,b.retry)) AS due FROM reminders r JOIN bookings b ON b.id=r.id AND b.revision=r.revision WHERE b.state='confirmed' AND r.state='pending'",
+      "SELECT MIN(MAX(r.due,b.retry)) AS due FROM reminders r JOIN bookings b ON b.id=r.id AND b.revision=r.revision WHERE b.state=? AND r.state='pending'",
+      State.Confirmed,
     )[0].due;
-    const lapse = this.rows("SELECT MIN(expires) AS due FROM bookings WHERE state='held'")[0].due;
+    const lapse = this.rows('SELECT MIN(expires) AS due FROM bookings WHERE state=?', State.Held)[0]
+      .due;
     const alarms = [next, notice, lapse].filter((t) => t != null);
     if (alarms.length) await this.wake(Math.max(1000, Math.min(...alarms) - this.now()));
   }
