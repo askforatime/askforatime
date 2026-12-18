@@ -1,7 +1,8 @@
 import { keys, sign, url64, verify, bytes } from './crypto.js';
 import { dayKey, grid, interval, MIN, overlaps } from './schedule.js';
 import { Providers } from './providers.js';
-import { recipients, trialPermits } from './guests.js';
+import { recipients } from './guests.js';
+import { PrivateTrial } from './private-trial.js';
 import { EventTypes } from './event-types.js';
 import { Refusal, refuseUnless } from './refusal.js';
 
@@ -23,6 +24,7 @@ export class BookingEngine {
     this.now = clock;
     this.running = new Map();
     this.keys = keys(env.BOOKING_KEY);
+    this.trial = new PrivateTrial(env);
     this.types = new EventTypes(JSON.parse(env.POLICY_JSON));
     this.policies = this.types.policies;
     this.zone = this.types.zone;
@@ -238,9 +240,9 @@ export class BookingEngine {
     const read = await this.readOffer(offer, start, type);
     const emails = [guest, ...additional];
     refuseUnless(
-      trialPermits(this.env, emails),
+      this.trial.permits(emails),
       403,
-      'Bookings are currently limited to the release trial.',
+      'Bookings are currently limited to the private trial.',
     );
     for (const address of emails) await this.throttle('guest', address, 8);
     await this.wake();
@@ -381,7 +383,7 @@ export class BookingEngine {
   async advance(id) {
     let row = this.row(id),
       event;
-    if (!trialPermits(this.env, recipients(row))) throw Error('Recipient outside release trial');
+    if (!this.trial.permits(recipients(row))) throw Error('Recipient outside private trial');
     const manage = await this.manageUrl(id),
       key = this.types.forRow(row).key;
     if (['reserved', 'creating'].includes(row.state)) {
@@ -497,7 +499,7 @@ export class BookingEngine {
     if (!reminder) return;
     const row = this.row(id);
     if (row.state !== 'confirmed' || row.revision !== reminder.revision) return;
-    if (!trialPermits(this.env, recipients(row))) throw Error('Recipient outside release trial');
+    if (!this.trial.permits(recipients(row))) throw Error('Recipient outside private trial');
     if (row.start <= this.now()) {
       this.sql.exec(
         "UPDATE reminders SET state='expired' WHERE id=? AND revision=?",
