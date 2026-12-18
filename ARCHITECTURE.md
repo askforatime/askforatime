@@ -37,6 +37,7 @@ the same runner.
 | `src/app.js`              | Wires the above; host check, rate limit, the optional private trial (`src/core/private-trial.js`), routing                                                                                                                                                                                                                                                    |
 | `src/worker.js`           | The Durable Object and the Worker entry                                                                                                                                                                                                                                                                                                                       |
 | `cli/askforatime.js`      | The CLI, a client of REST                                                                                                                                                                                                                                                                                                                                     |
+| `site/`                   | askforatime.com: the homepage, and the guides in `docs/guides/` rendered to static pages by `build.mjs`. `worker.js` adds one form, the early list, which stores addresses in a Resend segment. Deployed apart from every booking Worker with `deploy/site/wrangler.jsonc`                                                                                    |
 
 ## An operation
 

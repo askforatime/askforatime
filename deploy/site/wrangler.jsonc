@@ -1,19 +1,31 @@
 {
-  // askforatime.com: the homepage and guides, built by `node site/build.mjs` into site/dist.
-  // A static site with no code and no secrets, separate from every booking Worker. Build first:
+  // askforatime.com: the homepage and guides, built by `node site/build.mjs` into site/dist,
+  // and site/worker.js, which handles the early-list form and serves everything else as static
+  // files. Separate from every booking Worker. Build first:
   //   node site/build.mjs
   //   npx wrangler deploy -c deploy/site/wrangler.jsonc --env test   a test copy on workers.dev
   //   npx wrangler deploy -c deploy/site/wrangler.jsonc --env=""      askforatime.com
+  // Secret, set once per environment: RESEND_API_KEY, a Resend key with full access.
+  //   npx wrangler secret put RESEND_API_KEY -c deploy/site/wrangler.jsonc --env test
   "name": "askforatime-site",
+  "main": "../../site/worker.js",
   "compatibility_date": "2026-09-01",
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": false },
   "assets": {
     "directory": "../../site/dist",
+    "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "404-page"
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/early-list"]
   },
+  // The Resend segment "Ask for a time early list".
+  "vars": { "RESEND_SEGMENT_ID": "773ed0ef-5358-469d-aeb7-e99ed0102429" },
+  // Five signups a minute per address, per Cloudflare location.
+  "ratelimits": [
+    { "name": "SIGNUPS", "namespace_id": "4201", "simple": { "limit": 5, "period": 60 } }
+  ],
   "routes": [
     { "pattern": "askforatime.com", "custom_domain": true },
     { "pattern": "www.askforatime.com", "custom_domain": true }
@@ -22,7 +34,12 @@
     "test": {
       "name": "askforatime-site-test",
       "workers_dev": true,
-      "routes": []
+      "routes": [],
+      // Bindings are not inherited by an environment, so the test copy repeats them.
+      "vars": { "RESEND_SEGMENT_ID": "773ed0ef-5358-469d-aeb7-e99ed0102429" },
+      "ratelimits": [
+        { "name": "SIGNUPS", "namespace_id": "4202", "simple": { "limit": 5, "period": 60 } }
+      ]
     }
   }
 }

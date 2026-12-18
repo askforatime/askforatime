@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { motion, tim } from '../src/surfaces/tim.js';
 import { esc, frontMatter, render } from './markdown.mjs';
-import { EARLY_LIST, GUIDES, ORIGIN, REPO, favicon, page } from './layout.mjs';
+import { EARLY_LIST, GUIDES, ORIGIN, REPO, favicon, page, signupForm } from './layout.mjs';
 import { home } from './home.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -132,6 +132,50 @@ function notFound() {
   });
 }
 
+/** The early list: the form, and the two pages the form's answer leads to. */
+function earlyList() {
+  const screen = (path, mood, title, text, extra = '') =>
+    page({
+      title,
+      description: 'Hear the day the hosted Ask for a time opens.',
+      path,
+      body:
+        '<section class="wrap block closing">' +
+        tim(mood, 140) +
+        '<div class="lead"><h1 class="small">' +
+        title +
+        '</h1><p class="big">' +
+        text +
+        '</p>' +
+        extra +
+        '</div></section>',
+    });
+  return {
+    'early-list/index.html': screen(
+      EARLY_LIST,
+      'asking',
+      'Join the early list',
+      'The hosted Ask for a time is opening soon: your own link at askforatime.com, $1 to try, then $20 a year. Leave your email and Tim will write once, the day it opens.',
+      signupForm('Count me in') +
+        '<p>Can\'t wait? <a href="/guides/self-host/">Run it yourself</a>, free.</p>',
+    ),
+    'early-list/thanks/index.html': screen(
+      EARLY_LIST + 'thanks/',
+      'booked',
+      'You’re on the list!',
+      'Tim will email you the day the hosted service opens. That’s the only email you’ll get.',
+      '<p class="actions"><a class="btn quiet" href="/">Back to the start</a></p>',
+    ),
+    'early-list/oops/index.html': screen(
+      EARLY_LIST + 'oops/',
+      'gone',
+      'That didn’t go through',
+      'Check the address and try again in a minute.',
+      signupForm('Try again'),
+    ),
+  };
+}
+
 /** The site for a model that reads text, pointing at each guide's Markdown. */
 function llms(all) {
   return [
@@ -148,7 +192,7 @@ function llms(all) {
     '',
     '## Source',
     '- [Repository](' + REPO + ')',
-    '- [Early access](' + EARLY_LIST + ')',
+    '- [Early list for the hosted service](' + ORIGIN + EARLY_LIST + ')',
     '',
   ].join('\n');
 }
@@ -156,7 +200,7 @@ function llms(all) {
 const HEADERS = `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Permissions-Policy: interest-cohort=()
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
@@ -179,6 +223,7 @@ export function files() {
       'favicon.svg': favicon,
       'llms.txt': llms(all),
       _headers: HEADERS,
+      ...earlyList(),
     };
   for (const g of all) {
     out['guides/' + g.slug + '/index.html'] = guidePage(g, all);
