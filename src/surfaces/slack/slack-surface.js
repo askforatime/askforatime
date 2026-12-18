@@ -47,6 +47,10 @@ export class SlackSurface {
     this.ownerMember = env.SLACK_OWNER_USER || '';
     this.face = env.SLACK_TIM_EMOJI || '';
   }
+  /** Slack signs every request, so the app's owner token, trial gate and throttle stand aside. */
+  get verifiesRequests() {
+    return true;
+  }
   handles(url) {
     return PATHS.includes(url.pathname);
   }

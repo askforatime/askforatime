@@ -22,7 +22,7 @@ CLI ─REST─┘
 | `src/core/event-types.js` | `EventTypes`: event types and booking rules read from `POLICY_JSON` |
 | `src/operations/` | `Operation`, `Field`, `Actor`, `OperationRunner`, `OperationRegistry` |
 | `src/operations/catalog/` | One class per operation, and `BookingPresenter` |
-| `src/surfaces/` | One class per surface. Each only translates. `tim.js` and `fonts.js` hold the page brand |
+| `src/surfaces/` | One class per surface. Each only translates. `catalog.js` lists the machine surfaces `SURFACES` can turn on and the contract a surface meets. `tim.js` and `fonts.js` hold the page brand |
 | `src/app.js` | Wires the above; host check, rate limit, trial gate, routing |
 | `src/worker.js` | The Durable Object and the Worker entry |
 | `cli/askforatime.js` | The CLI, a client of REST |
@@ -63,9 +63,10 @@ The runner refuses an input name the operation does not declare, on every surfac
 | A2A | `message/send` | `message/send` | A `rejected` or `failed` Task |
 | Slack | A command, mention or DM | A click on a time | A private message from Tim |
 
-The runner takes observers, called after each write that succeeds. Tim's DMs are one
-(`SlackNotifier`), so a booking made on any surface can be announced in Slack without the
-surface knowing.
+The runner takes observers (`runner.observe(fn)`), called after each write that succeeds. Tim's
+DMs are one (`SlackNotifier`, registered by Slack's entry in `src/surfaces/catalog.js`), so a
+booking made on any surface can be announced in Slack without the surface knowing. A failing
+observer never reaches the caller; it is logged with the operation name and error only.
 
 `Refusal` is the only error a surface shows. Anything else is a fault and the caller gets a
 generic message. A JSON write needs `Content-Type: application/json`, which a page on another

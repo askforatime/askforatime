@@ -270,7 +270,7 @@ test('an agent booking stays held: the guest gets a DM that links to the page, a
 
   // No Slack actor can take the web-only step, even one acting for themself.
   const confirm = s.app.registry.get('bookings.confirm');
-  const runner = s.app.slack.runner;
+  const runner = s.app.runner;
   await assert.rejects(runner.run(confirm, { booking: held.booking }, Actor.slackPerson()), {
     status: 403,
   });
