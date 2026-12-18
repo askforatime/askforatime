@@ -251,7 +251,7 @@ class OwnerBroker:
         self.directory = private_dir(directory)
         self.accounts = {('google',g['account']): any(c['calendar_id']==config['destination']
                          for c in g['calendars']) for g in config['google']}
-        self.accounts.update({('outlook',m['mailbox']):False for m in config['outlook']})
+        self.accounts.update({('outlook',m['mailbox']):False for m in config.get('outlook',[])})
         self.http, self.settings = http, settings
 
     @contextmanager

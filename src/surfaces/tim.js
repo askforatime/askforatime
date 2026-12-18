@@ -101,6 +101,26 @@ export const face =
   NAVY +
   '" stroke-width="4.5" stroke-linecap="round"/></svg>';
 
+/** Tim's mood loops, shared by the booking pages and the askforatime.com site. */
+export const motion =
+  '.eyes{transform-box:fill-box;transform-origin:center;animation:blink 4s infinite}' +
+  '.t-asking .armR{transform-origin:90px 52px;animation:wave .45s ease-in-out 6 alternate}' +
+  '.t-checking .eyes{animation:dart 2.4s ease-in-out infinite}' +
+  '.t-found .all{animation:hop .5s ease-in-out 6 alternate}.t-found .armR{animation:poke .5s ease-in-out 6 alternate}' +
+  '.t-booked .all{animation:jump .42s cubic-bezier(.3,0,.5,1) 6 alternate}' +
+  '.t-booked .shadow{transform-box:fill-box;transform-origin:center;animation:shrink .42s cubic-bezier(.3,0,.5,1) 6 alternate}' +
+  '.t-gone .all{transform-origin:60px 100px;animation:tilt 2.6s ease-in-out 2}.t-gone .armL,.t-gone .armR{animation:shrug 2.6s ease-in-out 2}' +
+  '@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}' +
+  '@keyframes wave{from{transform:rotate(-6deg)}to{transform:rotate(22deg)}}' +
+  '@keyframes dart{0%,10%{transform:translateX(-5px)}40%,60%{transform:translateX(5px)}90%,100%{transform:translateX(-5px)}}' +
+  '@keyframes hop{from{transform:translateY(0)}to{transform:translateY(-6px)}}' +
+  '@keyframes poke{from{transform:translateX(0)}to{transform:translateX(5px)}}' +
+  '@keyframes jump{from{transform:translateY(2px)}to{transform:translateY(-16px)}}' +
+  '@keyframes shrink{from{transform:scaleX(1)}to{transform:scaleX(.6)}}' +
+  '@keyframes tilt{0%,100%{transform:rotate(0)}40%,70%{transform:rotate(-5deg)}}' +
+  '@keyframes shrug{0%,100%{transform:translateY(5px)}40%,70%{transform:translateY(-3px)}}' +
+  '@media (prefers-reduced-motion:reduce){.tim *,button{animation:none!important;transition:none!important}}';
+
 /** The page style: brand colours, self-hosted Baloo 2 and Nunito, and Tim's loops. */
 export const style =
   "@font-face{font-family:'Baloo 2';src:url(/fonts/baloo-2.woff2) format('woff2');font-weight:400 800;font-display:swap}" +
@@ -122,21 +142,5 @@ export const style =
   '.nav{display:flex;justify-content:space-between;gap:1rem}hr{margin:1.5rem 0;border:0;border-top:2px dashed #9AA3C7}' +
   'footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.75rem;margin:1rem .25rem;font-size:.85rem;color:#454A6B}' +
   ".brand{display:inline-flex;align-items:center;gap:.4rem;font:800 1rem 'Baloo 2',sans-serif;color:#1F2340}" +
-  '.eyes{transform-box:fill-box;transform-origin:center;animation:blink 4s infinite}' +
-  '.t-asking .armR{transform-origin:90px 52px;animation:wave .45s ease-in-out 6 alternate}' +
-  '.t-checking .eyes{animation:dart 2.4s ease-in-out infinite}' +
-  '.t-found .all{animation:hop .5s ease-in-out 6 alternate}.t-found .armR{animation:poke .5s ease-in-out 6 alternate}' +
-  '.t-booked .all{animation:jump .42s cubic-bezier(.3,0,.5,1) 6 alternate}' +
-  '.t-booked .shadow{transform-box:fill-box;transform-origin:center;animation:shrink .42s cubic-bezier(.3,0,.5,1) 6 alternate}' +
-  '.t-gone .all{transform-origin:60px 100px;animation:tilt 2.6s ease-in-out 2}.t-gone .armL,.t-gone .armR{animation:shrug 2.6s ease-in-out 2}' +
-  '@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}' +
-  '@keyframes wave{from{transform:rotate(-6deg)}to{transform:rotate(22deg)}}' +
-  '@keyframes dart{0%,10%{transform:translateX(-5px)}40%,60%{transform:translateX(5px)}90%,100%{transform:translateX(-5px)}}' +
-  '@keyframes hop{from{transform:translateY(0)}to{transform:translateY(-6px)}}' +
-  '@keyframes poke{from{transform:translateX(0)}to{transform:translateX(5px)}}' +
-  '@keyframes jump{from{transform:translateY(2px)}to{transform:translateY(-16px)}}' +
-  '@keyframes shrink{from{transform:scaleX(1)}to{transform:scaleX(.6)}}' +
-  '@keyframes tilt{0%,100%{transform:rotate(0)}40%,70%{transform:rotate(-5deg)}}' +
-  '@keyframes shrug{0%,100%{transform:translateY(5px)}40%,70%{transform:translateY(-3px)}}' +
-  '@media (prefers-reduced-motion:reduce){.tim *,button{animation:none!important;transition:none!important}}' +
+  motion +
   '@media (max-width:30rem){h1{font-size:1.65rem}.card{padding:1.25rem}}';
