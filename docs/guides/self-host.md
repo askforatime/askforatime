@@ -24,14 +24,14 @@ setup takes about 45 minutes, most of it in Google's console. After that, update
 Outlook calendars can be checked for conflicts too. See [Add an Outlook calendar](#add-an-outlook-calendar).
 
 > Working with an AI coding assistant such as Claude Code? Open a terminal in an empty folder and
-> paste this: _"Clone https://github.com/ivannovak/askforatime and follow docs/guides/self-host.md
+> paste this: _"Clone https://github.com/askforatime/askforatime and follow docs/guides/self-host.md
 > with me. Stop and ask me whenever a step needs my browser or my accounts."_ It can run every
 > command below. You still click through Google's console yourself.
 
 ## 1. Get the code
 
 ```sh
-git clone https://github.com/ivannovak/askforatime.git
+git clone https://github.com/askforatime/askforatime.git
 cd askforatime
 node --test test/*.test.js
 npx wrangler login
@@ -264,7 +264,7 @@ Then send the updated secrets as in [Change your hours or reconnect a calendar](
 | Every page says _Page unavailable_                | `PUBLIC_ORIGIN` must match the address in your browser exactly                                             |
 | Guests get no email                               | The `destination` account must have granted `gmail.send`: reconnect it with `BOOKING_EMAIL_PROVIDER=gmail` |
 
-Still stuck? The [architecture notes](https://github.com/ivannovak/askforatime/blob/main/ARCHITECTURE.md) explain how the pieces fit.
+Still stuck? The [architecture notes](https://github.com/askforatime/askforatime/blob/main/ARCHITECTURE.md) explain how the pieces fit.
 
 ## Coming soon
 

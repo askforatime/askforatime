@@ -2,7 +2,7 @@ import { face } from '../src/surfaces/tim.js';
 import { esc } from './markdown.mjs';
 
 export const ORIGIN = 'https://askforatime.com';
-export const REPO = 'https://github.com/ivannovak/askforatime';
+export const REPO = 'https://github.com/askforatime/askforatime';
 /** Where "Join the early list" goes until the hosted service takes sign-ups itself. */
 export const EARLY_LIST = 'mailto:hello@askforatime.com?subject=Early%20access';
 
