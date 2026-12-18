@@ -1,8 +1,8 @@
-import { Refusal } from '../core/refusal.js';
-import { Conversations } from '../core/conversations.js';
-import { PoppyError, PoppyIdentity } from '../core/poppy-identity.js';
+import { Refusal } from '../../core/refusal.js';
+import { Conversations } from './conversations.js';
+import { PoppyError, PoppyIdentity } from './identity.js';
 import { CompanyAgent } from './company-agent.js';
-import { json, publicDocument, readBody } from './json.js';
+import { json, publicDocument, readBody } from '../json.js';
 
 const ENDPOINT = '/poppy/conversations';
 const ID = /^[A-Za-z0-9_-]{1,256}$/;

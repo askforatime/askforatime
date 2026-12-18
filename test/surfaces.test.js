@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { fixture, guest, origin, policy } from './support.js';
 import { AskForATimeCli } from '../cli/askforatime.js';
 import { EventTypes } from '../src/core/event-types.js';
+import { SURFACE_CATALOG } from '../src/surfaces/catalog.js';
 
 const rpc = (f, path, method, params) =>
   f
@@ -252,4 +253,37 @@ test('the CLI is a thin client of REST: it lists operations and runs one from op
   lines.length = 0;
   assert.equal(await cli.run([origin, 'availability.list', '--event_type', 'missing']), 1);
   assert.equal(JSON.parse(lines[0]).error.code, 'not_found');
+});
+
+test('an unknown name in SURFACES is a configuration error', () => {
+  assert.throws(() => fixture({ env: { SURFACES: 'api,smoke-signals' } }), /smoke-signals/);
+});
+
+test('a surface added to the catalog is served, and one that verifies its own requests skips the gates', async () => {
+  const seen = [];
+  const surfaces = [
+    ...SURFACE_CATALOG,
+    {
+      name: 'hook',
+      create: () => ({
+        verifiesRequests: true,
+        handles: (url) => url.pathname === '/hook',
+        fetch: (request, url, actor) => {
+          seen.push(actor);
+          return new Response('signed');
+        },
+      }),
+    },
+  ];
+  const f = fixture({
+    env: { SURFACES: 'api,hook', TRIAL_ACCESS_TOKEN: 'trial-secret', TRIAL_GUEST: guest },
+    surfaces,
+  });
+  const hook = await f.call('/hook', { method: 'POST' });
+  assert.equal(hook.status, 200);
+  assert.equal(hook.data, 'signed');
+  assert.deepEqual(seen, [undefined]);
+  assert.equal((await f.api('service.describe')).status, 401);
+  const off = fixture({ env: { SURFACES: 'api' }, surfaces });
+  assert.equal((await off.call('/hook', { method: 'POST' })).status, 404);
 });
