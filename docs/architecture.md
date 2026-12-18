@@ -21,7 +21,7 @@ CLI ─REST─┘
 | `src/core/event-types.js` | `EventTypes`: event types and booking rules read from `POLICY_JSON` |
 | `src/operations/` | `Operation`, `Field`, `Actor`, `OperationRunner`, `OperationRegistry` |
 | `src/operations/catalog/` | One class per operation, and `BookingPresenter` |
-| `src/surfaces/` | One class per surface. Each only translates. `tim.js` and `fonts.js` hold the page brand |
+| `src/surfaces/` | One class per surface. Each only translates. `catalog.js` lists the machine surfaces `SURFACES` can turn on and the contract a surface meets. `tim.js` and `fonts.js` hold the page brand |
 | `src/app.js` | Wires the above; host check, rate limit, trial gate, routing |
 | `src/worker.js` | The Durable Object and the Worker entry |
 | `cli/askforatime.js` | The CLI, a client of REST |

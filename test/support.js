@@ -93,7 +93,7 @@ export function fakeProvider() {
   };
   return { provider, events, sent };
 }
-export function fixture({ policies, env = {}, storage = store() } = {}) {
+export function fixture({ policies, env = {}, storage = store(), surfaces } = {}) {
   const settings = {
     PUBLIC_ORIGIN: origin,
     BOOKING_KEY: btoa('k'.repeat(32)),
@@ -103,7 +103,7 @@ export function fixture({ policies, env = {}, storage = store() } = {}) {
   };
   const { provider, events, sent } = fakeProvider();
   let now = monday;
-  const app = new BookingApp(storage, settings, { provider, clock: () => now });
+  const app = new BookingApp(storage, settings, { provider, clock: () => now, surfaces });
   const call = async (path, { method = 'GET', body, headers = {} } = {}) => {
     const response = await app.fetch(
       new Request(origin + path, {
