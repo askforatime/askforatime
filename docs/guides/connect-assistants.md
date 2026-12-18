@@ -162,7 +162,17 @@ So an assistant handed `https://book.example.com/intro` in an email can book it 
 [Run Tim yourself](self-host.md#7-prepare-your-secrets). Keep it private, like a password, and
 give it only to assistants that act for you.
 
-## Coming soon
+## Personal agents that speak Poppy
 
-- **Tim in Slack.** `/askforatime @someone` finds a time with a teammate without leaving Slack.
-- **Poppy**, the Personal Agent Protocol, so personal agents can book with each other.
+A link also speaks [Poppy](https://personalagentprotocol.org/docs/1.0/spec), the Personal
+Agent Protocol, when the owner lists `poppy` in `SURFACES`. A personal agent finds it at
+`/.well-known/poppy.json` and talks at `/poppy/conversations`. A message's `data` names an
+operation, such as `{"operation": "availability.list", "input": {"event_type": "intro"}}`. When
+the agent asks to hand off to a person, Tim answers with the soonest times to meet instead.
+Bookings made this way are held for the guest's confirmation, as on every other surface.
+
+## Tim in Slack
+
+On a link with `slack` in `SURFACES`, `/askforatime @dana` in Slack posts three times for Dana,
+and a click books it for her. The owner can also list bookings and issue passes from Slack.
+Setting up the Slack app is in [Tim in Slack](../slack.md).

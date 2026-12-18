@@ -119,6 +119,7 @@ Edit it to suit you. Each event type becomes a page: `intro` is served at `/intr
 | `event_types`                                   | Your meetings, by page name: `minutes`, `title`, an optional `description`, and any setting above | `"intro": { "minutes": 30, "title": "Intro call" }` |
 | `bookings.web`                                  | `direct` books at once. `confirm` asks people to confirm by email first                           | `"direct"`                                          |
 | `bookings.agents`                               | The same for AI assistants, plus `off` to turn them away                                          | `"confirm"`                                         |
+| `bookings.slack`                                | The same for clicks in Slack. It follows `bookings.web` unless set                                | `"direct"`                                          |
 | `bookings.hold_minutes`, `bookings.max_holds`   | How long an unconfirmed booking holds its time, and how many may wait at once                     | `120`, `6`                                          |
 
 Settings under `defaults` apply to every event type unless the event type sets its own.
@@ -169,15 +170,15 @@ mkdir -p deploy/me && cp wrangler.jsonc deploy/me/wrangler.jsonc
 
 In `deploy/me/wrangler.jsonc`, set `"main": "../../src/worker.js"`, then:
 
-| Setting         | Set it to                                                              |
-| --------------- | ---------------------------------------------------------------------- |
-| `name`          | A name for the Worker, such as `askforatime`                           |
-| `PUBLIC_ORIGIN` | Your link, such as `https://book.yourname.com`, with no trailing slash |
-| `OWNER_NAME`    | Your name, as guests see it                                            |
-| `MEETING_TITLE` | The invitation's title, such as `Meeting with Sam Lee`                 |
-| `PRIVACY_URL`   | Optional. A page that says what you keep about guests                  |
-| `routes`        | `[{ "pattern": "book.yourname.com", "custom_domain": true }]`          |
-| `SURFACES`      | `api,mcp,a2a` lets AI assistants book. Empty serves the pages alone    |
+| Setting         | Set it to                                                                                                              |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `name`          | A name for the Worker, such as `askforatime`                                                                           |
+| `PUBLIC_ORIGIN` | Your link, such as `https://book.yourname.com`, with no trailing slash                                                 |
+| `OWNER_NAME`    | Your name, as guests see it                                                                                            |
+| `MEETING_TITLE` | The invitation's title, such as `Meeting with Sam Lee`                                                                 |
+| `PRIVACY_URL`   | Optional. A page that says what you keep about guests                                                                  |
+| `routes`        | `[{ "pattern": "book.yourname.com", "custom_domain": true }]`                                                          |
+| `SURFACES`      | `api,mcp,a2a,poppy` lets AI assistants book. Add `slack` for [Tim in Slack](../slack.md). Empty serves the pages alone |
 
 No domain on Cloudflare? Set `"workers_dev": true`, remove `routes`, deploy once to learn your
 `https://<name>.<you>.workers.dev` address, put it in `PUBLIC_ORIGIN`, and deploy again.

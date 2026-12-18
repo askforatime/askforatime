@@ -76,7 +76,7 @@ test('the self-host guide names every policy setting and every secret the Worker
     fields = /SCHEDULE_FIELDS = \[([^\]]+)\]/.exec(read('src/core/event-types.js'))[1];
   for (const [, name] of fields.matchAll(/'([a-z_]+)'/g))
     assert.match(text, new RegExp('`' + name + '`'), 'self-host.md does not explain ' + name);
-  for (const rule of ['web', 'agents', 'hold_minutes', 'max_holds'])
+  for (const rule of ['web', 'agents', 'slack', 'hold_minutes', 'max_holds'])
     assert.ok(text.includes('bookings.' + rule), 'self-host.md does not explain bookings.' + rule);
   const made = [
     ...read('scripts/consent/prepare_secrets.py').matchAll(/'([A-Z_]+(?:_JSON|_KEY|_TOKEN))'/g),
