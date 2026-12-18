@@ -5,7 +5,7 @@ import { BookingApp } from './app.js';
 export class BookingCalendar extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.app = new BookingApp(ctx.storage, env);
+    this.app = new BookingApp(ctx.storage, env, { defer: (work) => ctx.waitUntil(work) });
   }
   fetch(request) {
     return this.app.fetch(request);

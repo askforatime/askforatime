@@ -2,6 +2,10 @@ import { RestSurface } from './rest.js';
 import { McpSurface } from './mcp.js';
 import { A2aSurface } from './a2a.js';
 import { DiscoverySurface } from './discovery.js';
+import { PoppySurface } from './poppy/poppy-surface.js';
+import { SlackApi } from './slack/slack-api.js';
+import { SlackNotifier } from './slack/slack-notifier.js';
+import { SlackSurface } from './slack/slack-surface.js';
 
 /**
  * Every machine surface `SURFACES` can turn on. Adding a surface is one entry here; the app,
@@ -15,15 +19,37 @@ import { DiscoverySurface } from './discovery.js';
  *
  * A surface is `{ handles(url), fetch(request, url, actor) }`. One that proves each request
  * itself, such as a signed webhook, sets `verifiesRequests`: the app then leaves out the owner
- * token, the private trial gate and the address throttle, and passes no actor.
+ * token, the private trial gate and the address throttle, and passes no actor. One whose
+ * protocol has its own error shape adds `refusal(error)`; otherwise a refusal the app raises
+ * on its behalf (trial gate, throttle) is answered as JSON.
+ *
+ * A surface that keeps state of its own owns tables named after it (`poppy_*`) in the same
+ * SQLite storage, and creates them itself with `CREATE TABLE IF NOT EXISTS`.
  */
 export const SURFACE_CATALOG = [
   { name: 'api', listed: true, create: (parts) => new RestSurface(parts) },
   { name: 'mcp', listed: true, create: (parts) => new McpSurface(parts) },
   { name: 'a2a', listed: true, create: (parts) => new A2aSurface(parts) },
+  {
+    name: 'poppy',
+    listed: true,
+    create: (parts) => new PoppySurface({ ...parts, fetcher: parts.options?.fetcher }),
+  },
+  {
+    // Tim in Slack. Off until both Slack secrets are set. Its notifier hears every write, on
+    // any surface, so the owner and workspace guests get a DM about it.
+    name: 'slack',
+    create: (parts) => {
+      const { env, engine, brand, runner, options } = parts;
+      if (!env.SLACK_SIGNING_SECRET || !env.SLACK_BOT_TOKEN) return undefined;
+      const slack = new SlackApi(env.SLACK_BOT_TOKEN, options?.fetch);
+      runner.observe(new SlackNotifier({ engine, slack, env, brand }).observe);
+      return new SlackSurface({ ...parts, slack, defer: runner.defer });
+    },
+  },
 ];
 
-export const DEFAULT_SURFACES = 'api,mcp,a2a';
+export const DEFAULT_SURFACES = 'api,mcp,a2a,poppy';
 
 /**
  * The surfaces on for these settings, in catalog order, each as `[name, surface]`, with

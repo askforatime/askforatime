@@ -14,9 +14,12 @@ import { markup } from './surfaces/html.js';
 
 /**
  * One owner's Ask for a time service: the engine, its operations and the surfaces that expose them.
- * `SURFACES` names the machine surfaces that are on (`api,mcp,a2a` by default; empty for none);
+ * `SURFACES` names the machine surfaces that are on (`api,mcp,a2a,poppy` by default; empty for none);
  * src/surfaces/catalog.js lists them and says what a surface must provide.
  *
+ * @param options.defer keeps work alive after the answer is sent (the Durable Object's waitUntil).
+ * @param options.fetch replaces the fetch that reaches Slack, for tests.
+ * @param options.fetcher replaces the fetch that reaches Poppy identity providers, for tests.
  * @param options.surfaces replaces that catalog, for tests.
  */
 export class BookingApp {
@@ -25,9 +28,10 @@ export class BookingApp {
     this.engine = new BookingEngine(storage, env, options);
     const brand = new Branding(env),
       registry = new OperationRegistry(OPERATIONS.map((Operation) => new Operation(this.engine))),
-      runner = new OperationRunner(this.engine),
+      runner = new OperationRunner(this.engine, { defer: options?.defer }),
       parts = { engine: this.engine, env, brand, registry, runner };
     this.registry = registry;
+    this.runner = runner;
     this.pages = new Pages(brand, env.THEME);
     this.human = new HumanSurface({ ...parts, pages: this.pages });
     ({ surfaces: this.machine, discovery: this.discovery } = enabledSurfaces(
@@ -79,11 +83,13 @@ export class BookingApp {
   }
   async fetch(request) {
     let diagnose = false,
-      machine = false;
+      machine = false,
+      surface;
     try {
       const url = new URL(request.url);
       refuseUnless(url.origin === this.env.PUBLIC_ORIGIN, 404, 'Page unavailable');
-      const [channel, surface] = this.machine.find(([, s]) => s.handles(url)) ?? [];
+      let channel;
+      [channel, surface] = this.machine.find(([, s]) => s.handles(url)) ?? [];
       machine = !!surface;
       // A surface that proves its own requests answers before the token, trial and throttle.
       if (surface?.verifiesRequests) return await surface.fetch(request, url);
@@ -114,7 +120,7 @@ export class BookingApp {
         response.headers.set('Link', this.discovery.link);
       return response;
     } catch (error) {
-      if (machine) return refusalJson(error);
+      if (machine) return surface.refusal ? surface.refusal(error) : refusalJson(error);
       if (error instanceof Refusal)
         return this.pages.page(error.message, '', error.status === 422 ? 400 : error.status, {
           mood: 'gone',

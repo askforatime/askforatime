@@ -71,6 +71,9 @@ export class EventTypes {
     if (!['direct', 'confirm'].includes(rules.web)) throw Error('Invalid bookings.web');
     if (!['direct', 'confirm', 'off'].includes(rules.agents))
       throw Error('Invalid bookings.agents');
+    // A Slack user books for their own Slack address. By default that is treated like the web.
+    rules.slack ??= rules.web;
+    if (!['direct', 'confirm', 'off'].includes(rules.slack)) throw Error('Invalid bookings.slack');
     for (const name of ['hold_minutes', 'max_holds'])
       if (!Number.isSafeInteger(rules[name]) || rules[name] < 1)
         throw Error('Invalid bookings.' + name);

@@ -1,0 +1,52 @@
+{
+  "_metadata": { "major_version": 1, "minor_version": 1 },
+  "display_information": {
+    "name": "Ask for a time",
+    "description": "Need a time? Ask Tim.",
+    "long_description": "Tim finds three open times on your calendar and offers them as buttons. One click books it: the person who clicks is invited at the address on their Slack profile. Type /askforatime for your own times, or /askforatime @someone to offer them times in a channel. Mention Tim in a thread or DM him. When an agent asks for a time for someone, Tim lets them know and they confirm on the booking page.",
+    "background_color": "#1f2340"
+  },
+  "features": {
+    "app_home": {
+      "home_tab_enabled": false,
+      "messages_tab_enabled": true,
+      "messages_tab_read_only_enabled": false
+    },
+    "bot_user": { "display_name": "Tim", "always_online": true },
+    "slash_commands": [
+      {
+        "command": "/askforatime",
+        "url": "https://book.example.com/slack/commands",
+        "description": "Tim finds three open times",
+        "usage_hint": "[@someone] [meeting] · help",
+        "should_escape": true
+      }
+    ]
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": [
+        "commands",
+        "chat:write",
+        "im:write",
+        "im:history",
+        "app_mentions:read",
+        "users:read",
+        "users:read.email"
+      ]
+    }
+  },
+  "settings": {
+    "event_subscriptions": {
+      "request_url": "https://book.example.com/slack/events",
+      "bot_events": ["app_mention", "message.im"]
+    },
+    "interactivity": {
+      "is_enabled": true,
+      "request_url": "https://book.example.com/slack/interactions"
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

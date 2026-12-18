@@ -158,3 +158,11 @@ evaluated either.
   secret, and changing it would break every manage link at book.ivannovak.com.
 - **An offer can be used once.** A second booking needs a second `availability.list`.
 - **A repeated `bookings.create`** with the same offer and input returns the same booking.
+- **Poppy conversations are signed out and deterministic.** A Company Agent backed by a model
+  would read free text, but it would also need a model key and would answer in words nobody
+  reviewed. The operations already say everything this calendar can do, so the agent runs them
+  from `data` and says so when asked in prose. A handoff answers with times to meet the owner,
+  because no one staffs a live desk; that is the behaviour proposed to the Poppy working group.
+- **Poppy `jwks_uri` must share the last two host labels with `client_id`.** The spec says "the
+  same domain"; this reading accepts `keys.agent.example` for `agent.example` and refuses other
+  sites. It is wrong for domains like `co.uk`, where it is too lenient, not too strict.
