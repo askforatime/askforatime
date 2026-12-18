@@ -1,5 +1,5 @@
 import { tim } from '../src/surfaces/tim.js';
-import { EARLY_LIST } from './layout.mjs';
+import { signupForm } from './layout.mjs';
 
 const step = (n, title, text) =>
   '<li class="card step"><span class="num" aria-hidden="true">' +
@@ -82,9 +82,8 @@ export function home() {
     '<p>Same Tim, nothing to set up. Pick a name, connect your calendar, and your link is live in two minutes. Try it for $1.</p>' +
     '<ul class="ticks"><li>askforatime.com/you</li><li>Google Calendar, with Outlook for busy times</li><li>Works with AI assistants</li><li>Nothing to install or update</li></ul>' +
     '<p class="soon">Opening soon</p>' +
-    '<p class="actions"><a class="btn" href="' +
-    EARLY_LIST +
-    '">Join the early list</a><a class="link" href="/guides/hosted/">How it works</a></p></div>' +
+    signupForm() +
+    '<p><a class="link" href="/guides/hosted/">How it will work</a></p></div>' +
     '<div class="card plan"><h3>Run it yourself</h3><p class="price">Free</p>' +
     '<p>The whole thing is an open template. Deploy it to your own Cloudflare account, on your own domain, and keep your data to yourself.</p>' +
     '<ul class="ticks"><li>Your own domain</li><li>Your data stays in your account</li><li>Works with AI assistants</li><li>About 45 minutes to set up</li></ul>' +

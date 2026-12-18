@@ -464,6 +464,48 @@ footer nav a {
   gap: 18px;
 }
 
+/* Early list */
+.signup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 520px;
+}
+.signup label {
+  font-weight: 800;
+}
+.signup .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.signup input {
+  flex: 1 1 220px;
+  min-height: 52px;
+  border: 3px solid var(--navy);
+  border-radius: 16px;
+  padding: 0 16px;
+  font:
+    600 17px Nunito,
+    sans-serif;
+  color: var(--navy);
+  background: #fff;
+}
+.signup .fine {
+  font-size: 14px;
+  color: var(--muted);
+}
+.hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+h1.small {
+  font-size: clamp(40px, 6vw, 64px);
+}
+
 /* Guides */
 .guide-head {
   background: var(--sky);

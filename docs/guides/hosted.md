@@ -9,7 +9,7 @@ mood: asking
 Same Tim, nothing to set up. You pick a name, connect your calendar, and your link is live in
 about two minutes. It costs $1 to try, then $20 a year.
 
-> The hosted service is opening soon. [Join the early list](mailto:hello@askforatime.com?subject=Early%20access)
+> The hosted service is opening soon. [Join the early list](https://askforatime.com/early-list/)
 > and we'll send you a link the day it opens. Want it today? [Run it yourself](self-host.md), free.
 
 ## How it will work

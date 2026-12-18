@@ -3,8 +3,20 @@ import { esc } from './markdown.mjs';
 
 export const ORIGIN = 'https://askforatime.com';
 export const REPO = 'https://github.com/ivannovak/askforatime';
-/** Where "Join the early list" goes until the hosted service takes sign-ups itself. */
-export const EARLY_LIST = 'mailto:hello@askforatime.com?subject=Early%20access';
+/** The early list for the hosted service: a page with the form, which site/worker.js handles. */
+export const EARLY_LIST = '/early-list/';
+
+/** The early-list form. It posts without script; `website` is a field only bots fill in. */
+export const signupForm = (button = 'Join the early list') =>
+  '<form class="signup" method="post" action="/early-list">' +
+  '<label for="email">Your email</label>' +
+  '<div class="row"><input id="email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com">' +
+  '<button class="btn" type="submit">' +
+  button +
+  '</button></div>' +
+  '<p class="hp" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></p>' +
+  '<p class="fine">One email when it opens. Nothing else, and you can leave any time.</p>' +
+  '</form>';
 
 /** The guides, in reading order. Each is docs/guides/<slug>.md, served at /guides/<slug>/. */
 export const GUIDES = [
@@ -50,7 +62,7 @@ export function footer() {
     REPO +
     '" rel="noopener">Source code</a><a href="' +
     EARLY_LIST +
-    '">Contact</a></nav>' +
+    '">Early list</a></nav>' +
     '</div></footer>'
   );
 }
