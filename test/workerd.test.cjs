@@ -53,7 +53,18 @@ test(
       catch(error){return new Response(error.diagnostic??'unexpected',{status:503});}
     }};`;
     const core = join(__dirname, '..', 'src', 'core');
-    const modules = ['providers.js', 'schedule.js', 'guests.js', 'crypto.js', 'branding.js'].map((name) => ({
+    const modules = [
+      'providers.js',
+      'providers/remote.js',
+      'providers/grants.js',
+      'providers/availability.js',
+      'providers/google-calendar.js',
+      'providers/mail.js',
+      'schedule.js',
+      'guests.js',
+      'crypto.js',
+      'branding.js',
+    ].map((name) => ({
       type: 'ESModule',
       path: join(core, name),
       contents: readFileSync(join(core, name), 'utf8'),

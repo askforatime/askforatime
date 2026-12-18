@@ -17,7 +17,7 @@ CLI ─REST─┘
 | Path | Holds |
 | --- | --- |
 | `src/core/engine.js` | `BookingEngine`: the ledger, offers, holds, the calendar state machine, mail, reminders. No HTTP |
-| `src/core/providers.js` | Google Calendar, Gmail and Microsoft Graph. The only code that leaves the Worker |
+| `src/core/providers.js` | The engine's view of the outside world, composed from `src/core/providers/`: `remote.js` (the one HTTP client and its safe error codes), `grants.js` (OAuth tokens), `availability.js` (busy times from Google and Outlook), `google-calendar.js` (the organizer calendar) and `mail.js` (message text and invitations). The only code that leaves the Worker |
 | `src/core/event-types.js` | `EventTypes`: event types and booking rules read from `POLICY_JSON` |
 | `src/operations/` | `Operation`, `Field`, `Actor`, `OperationRunner`, `OperationRegistry` |
 | `src/operations/catalog/` | One class per operation, and `BookingPresenter` |
