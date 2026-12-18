@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, origin } from './support.js';
-import { thumbprint } from '../src/core/poppy-identity.js';
+import { thumbprint } from '../src/surfaces/poppy/identity.js';
 
 const CLIENT = 'https://agent.example.test/agent.json';
 const JWKS = 'https://agent.example.test/jwks.json';

@@ -1,7 +1,7 @@
-import { Refusal } from '../core/refusal.js';
-import { RemoteError } from '../core/providers.js';
-import { OperationRegistry } from '../operations/registry.js';
-import { Actor } from '../operations/actor.js';
+import { Refusal } from '../../core/refusal.js';
+import { RemoteError } from '../../core/providers.js';
+import { OperationRegistry } from '../../operations/registry.js';
+import { Actor } from '../../operations/actor.js';
 
 /**
  * The Company Agent behind the Poppy conversation endpoint. It is not a language model: it runs

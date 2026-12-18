@@ -1,4 +1,4 @@
-import { PoppyError } from './poppy-identity.js';
+import { PoppyError } from './identity.js';
 
 const DAY = 86400000;
 const KEEP_DAYS = 30;
