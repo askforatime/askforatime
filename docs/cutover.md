@@ -7,14 +7,14 @@ running Worker and keeps its ledger and secrets.
 
 ## What stays the same
 
-| Thing | How it is kept | Checked by |
-| --- | --- | --- |
-| `/30min`, `/60min`, `/manage/<token>` | The legacy `POLICY_JSON` shape (`{"30": ..., "60": ...}`) still loads and yields those routes | `test/legacy.test.js`, the original 19 tests |
-| Manage links already in guests' inboxes | Same `BOOKING_KEY`, same key derivation label, same token format | `test/cutover.test.js`, with a token produced by the original code |
-| The ledger | Schema changes are additive; old rows resolve their event type from `minutes` | `test/cutover.test.js` |
-| Offers open in a browser during the deploy | The offer format is unchanged | `test/legacy.test.js` |
-| Wording of pages, invitations and mail | `OWNER_NAME`, `MEETING_TITLE` and `PRIVACY_URL` are set to the current text | Read `deploy/ivannovak/wrangler.jsonc` |
-| Secrets | None is added, removed or changed for step 1 | |
+| Thing                                      | How it is kept                                                                                | Checked by                                                         |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `/30min`, `/60min`, `/manage/<token>`      | The legacy `POLICY_JSON` shape (`{"30": ..., "60": ...}`) still loads and yields those routes | `test/legacy.test.js`, the original 19 tests                       |
+| Manage links already in guests' inboxes    | Same `BOOKING_KEY`, same key derivation label, same token format                              | `test/cutover.test.js`, with a token produced by the original code |
+| The ledger                                 | Schema changes are additive; old rows resolve their event type from `minutes`                 | `test/cutover.test.js`                                             |
+| Offers open in a browser during the deploy | The offer format is unchanged                                                                 | `test/legacy.test.js`                                              |
+| Wording of pages, invitations and mail     | `OWNER_NAME`, `MEETING_TITLE` and `PRIVACY_URL` are set to the current text                   | Read `deploy/ivannovak/wrangler.jsonc`                             |
+| Secrets                                    | None is added, removed or changed for step 1                                                  |                                                                    |
 
 ## What differs
 
