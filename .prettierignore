@@ -1,3 +1,5 @@
 src/surfaces/fonts.js
 package-lock.json
 site/dist/
+# Written by release-please
+CHANGELOG.md
