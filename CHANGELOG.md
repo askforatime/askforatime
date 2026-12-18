@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/ivannovak/askforatime/compare/v0.2.0...v0.3.0) (2026-12-18)
+
+
+### Features
+
+* **site:** collect the early list in Resend ([#16](https://github.com/ivannovak/askforatime/issues/16)) ([d208a67](https://github.com/ivannovak/askforatime/commit/d208a6768884701d5ca51adca7710ad5002e7b31))
+
 ## [0.2.0](https://github.com/ivannovak/askforatime/compare/v0.1.0...v0.2.0) (2026-12-18)
 
 
