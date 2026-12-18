@@ -69,20 +69,22 @@ export class CreateBooking extends Operation {
     });
     return this.engine.row(id);
   }
-  /** Whether the guest must confirm by email before the booking reaches the calendar. */
+  /**
+   * Whether the guest must confirm by email before the booking reaches the calendar. A person
+   * follows their channel's rule (`bookings.web`, `bookings.slack`); an agent follows
+   * `bookings.agents`, unless it presents a pass from the owner.
+   */
   async holds(input, actor) {
     const { rules } = this.engine.types;
-    if (actor.isPerson && actor.channel === 'slack') {
-      refuseUnless(rules.slack !== 'off', 403, 'This calendar takes bookings on its booking page.');
-      return rules.slack === 'confirm';
-    }
-    if (actor.isPerson) return rules.web === 'confirm';
+    const rule = actor.isPerson ? (rules[actor.channel] ?? rules.web) : rules.agents;
     refuseUnless(
-      rules.agents !== 'off',
+      rule !== 'off',
       403,
-      'This calendar takes bookings on its booking page only.',
+      actor.isPerson
+        ? 'This calendar takes bookings on its booking page.'
+        : 'This calendar takes bookings on its booking page only.',
     );
-    if (input.pass !== undefined) {
+    if (!actor.isPerson && input.pass !== undefined) {
       refuseUnless(
         await this.engine.passPermits(input.pass, input.guest_email),
         403,
@@ -90,7 +92,7 @@ export class CreateBooking extends Operation {
       );
       return false;
     }
-    return rules.agents === 'confirm';
+    return rule === 'confirm';
   }
   present(row) {
     return new BookingPresenter(this.engine).present(row);

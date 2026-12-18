@@ -54,12 +54,24 @@ export class OperationRunner {
     if (operation.kind !== Kind.Query) this.notify({ operation, result, actor });
     return result;
   }
+  /** Adds an observer; see the constructor. */
+  observe(observer) {
+    this.observers.push(observer);
+  }
   notify(event) {
     for (const observer of this.observers)
       this.defer(
         Promise.resolve()
           .then(() => observer(event))
-          .catch(() => {}),
+          // Never the caller's problem, but never silent: the operation and the error's name
+          // and message only, so no guest details reach the logs.
+          .catch((error) =>
+            console.error(
+              'Observer failed after ' + event.operation.name + ':',
+              error?.name ?? 'Error',
+              error?.message ?? '',
+            ),
+          ),
       );
   }
 }
