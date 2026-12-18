@@ -509,7 +509,9 @@ test('organizer calendar adapter verifies conference and guest, preserves event 
   assert.equal(gmail, 1);
 });
 
-const livePolicy = JSON.parse(readFileSync(new URL('../deploy/ivannovak/policy.json', import.meta.url)));
+const livePolicy = JSON.parse(
+  readFileSync(new URL('../deploy/ivannovak/policy.json', import.meta.url)),
+);
 test('published event policies match the confirmed Calendly schedules in local time', () => {
   for (const n of [30, 60]) {
     const p = livePolicy[n],

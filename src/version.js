@@ -1,2 +1,3 @@
 export const NAME = 'askforatime';
-export const VERSION = '0.1.0';
+// Set by the release PR from package.json. Do not edit by hand.
+export const VERSION = '0.1.0'; // x-release-please-version
