@@ -264,7 +264,7 @@ Then send the updated secrets as in [Change your hours or reconnect a calendar](
 | Every page says _Page unavailable_                | `PUBLIC_ORIGIN` must match the address in your browser exactly                                             |
 | Guests get no email                               | The `destination` account must have granted `gmail.send`: reconnect it with `BOOKING_EMAIL_PROVIDER=gmail` |
 
-Still stuck? The [architecture notes](../architecture.md) explain how the pieces fit.
+Still stuck? The [architecture notes](https://github.com/ivannovak/askforatime/blob/main/ARCHITECTURE.md) explain how the pieces fit.
 
 ## Coming soon
 

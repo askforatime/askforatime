@@ -132,7 +132,8 @@ its check of book.ivannovak.com's own schedules moved to `test/deploy-ivannovak.
 issued. To add a capability, add one class to `src/operations/catalog/` and list it in
 `index.js`; `test/surfaces.test.js` fails if REST, MCP and A2A then disagree.
 
-- [docs/architecture.md](docs/architecture.md): how operations, the runner and surfaces fit
+- [ARCHITECTURE.md](ARCHITECTURE.md): how operations, the runner and surfaces fit
+- [DESIGN.md](DESIGN.md): the principles and rules every change is held to
 - [docs/decisions.md](docs/decisions.md): agent identity, discovery, event types, Composio
 - [docs/cutover.md](docs/cutover.md): moving book.ivannovak.com to this repository
 - [docs/guides/](docs/guides/): the guides for owners and assistants, also published by `site/`
