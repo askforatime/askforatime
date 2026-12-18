@@ -1,12 +1,9 @@
 import { FONTS } from './fonts.js';
 import { face, style as timStyle, tim } from './tim.js';
 
-const esc = (v) =>
-  String(v).replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  );
-export const link = (href, label) => '<a href="' + esc(href) + '">' + esc(label) + '</a>';
+import { link, markup, raw } from './html.js';
+
+export { link };
 const headers = {
   'Content-Type': 'text/html; charset=utf-8',
   'Cache-Control': 'private, no-store',
@@ -42,8 +39,8 @@ export class Pages {
     this.branded = theme !== 'plain';
   }
   /** Markup only the branded pages show. */
-  tim(html) {
-    return this.branded ? html : '';
+  tim(content) {
+    return this.branded ? content : '';
   }
   /**
    * One page. `title` names it in the tab and, on branded pages, above Tim's line; `say` is
@@ -53,37 +50,12 @@ export class Pages {
     const { owner, privacyUrl } = this.brand;
     const privacy = privacyUrl ? link(privacyUrl, 'Booking privacy') : '';
     const main = this.branded
-      ? '<div class="card">' +
-        tim(mood) +
-        '<p class="eyebrow">' +
-        esc(owner) +
-        (say ? ' · ' + esc(title) : '') +
-        '</p><h1>' +
-        esc(say ?? title) +
-        '</h1>' +
-        body +
-        '</div><footer><span>' +
-        privacy +
-        '</span><span class="brand">' +
-        face +
-        'ask for a time</span></footer>'
-      : '<p>' +
-        esc(owner) +
-        '</p><h1>' +
-        esc(title) +
-        '</h1>' +
-        body +
-        (privacy ? '<footer><p>' + privacy + '</p></footer>' : '');
+      ? markup`<div class="card">${raw(tim(mood))}<p class="eyebrow">${owner}${say && markup` · ${title}`}</p><h1>${say ?? title}</h1>${body}</div><footer><span>${privacy}</span><span class="brand">${raw(face)}ask for a time</span></footer>`
+      : markup`<p>${owner}</p><h1>${title}</h1>${body}${privacy && markup`<footer><p>${privacy}</p></footer>`}`;
+    const style = raw(this.branded ? timStyle : plainStyle);
     return new Response(
-      '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
-        esc(title) +
-        ' · ' +
-        esc(owner) +
-        '</title><style>' +
-        (this.branded ? timStyle : plainStyle) +
-        '</style><main>' +
-        main +
-        '</main></html>',
+      markup`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · ${owner}</title><style>${style}</style><main>${main}</main></html>`
+        .text,
       { status, headers },
     );
   }
@@ -113,54 +85,26 @@ export class Pages {
       nav.push(link(paging + (week - 1) + '&zone=' + encodeURIComponent(zone), 'Previous week'));
     if (week < lastWeek)
       nav.push(link(paging + (week + 1) + '&zone=' + encodeURIComponent(zone), 'Next week'));
-    const zoneForm =
-      '<form method="get" class="zone">' +
-      (managed ? '<input type="hidden" name="reschedule" value="1">' : '') +
-      '<label>Time zone <input name="zone" value="' +
-      esc(zone) +
-      '" required maxlength="80" placeholder="' +
-      esc(this.brand.zone) +
-      '"></label><input type="hidden" name="week" value="' +
-      week +
-      '"><button>Show times</button></form>';
+    const zoneForm = markup`<form method="get" class="zone">${managed && markup`<input type="hidden" name="reschedule" value="1">`}<label>Time zone <input name="zone" value="${zone}" required maxlength="80" placeholder="${this.brand.zone}"></label><input type="hidden" name="week" value="${week}"><button>Show times</button></form>`;
     const target = managed ? 'Reschedule' : 'Book a meeting';
+    const guestFields = markup`<label>Your email <input type="email" name="email" required maxlength="254" autocomplete="email"></label><label>Additional guest emails (optional) <input type="email" name="additional" multiple maxlength="2048" placeholder="Separate addresses with commas"></label><label>What would you like to discuss? (optional) <textarea name="discussion" rows="3" maxlength="2000"></textarea></label>`;
+    const options = slots.map((t) => markup`<option value="${t}">${format.format(t)}</option>`);
     const form = slots.length
-      ? '<form method="post" action="' +
-        esc(path) +
-        '"><input type="hidden" name="offer" value="' +
-        esc(offer) +
-        '"><input type="hidden" name="action" value="' +
-        (managed ? 'move' : 'book') +
-        '"><label>Available times <select name="start" required>' +
-        slots
-          .map((t) => '<option value="' + t + '">' + esc(format.format(t)) + '</option>')
-          .join('') +
-        '</select></label>' +
-        (managed
-          ? ''
-          : '<label>Your email <input type="email" name="email" required maxlength="254" autocomplete="email"></label><label>Additional guest emails (optional) <input type="email" name="additional" multiple maxlength="2048" placeholder="Separate addresses with commas"></label><label>What would you like to discuss? (optional) <textarea name="discussion" rows="3" maxlength="2000"></textarea></label>') +
-        '<button>' +
-        target +
-        '</button></form>'
-      : '<p>No available times this week.</p>';
+      ? markup`<form method="post" action="${path}"><input type="hidden" name="offer" value="${offer}"><input type="hidden" name="action" value="${managed ? 'move' : 'book'}"><label>Available times <select name="start" required>${options}</select></label>${!managed && guestFields}<button>${target}</button></form>`
+      : markup`<p>No available times this week.</p>`;
     const owner = this.brand.owner;
     const say = slots.length
       ? managed
         ? "Let's find you a new time."
         : 'I found some times with ' + owner + '.'
       : owner + ' is booked up this week.';
+    const nudge = slots.length
+      ? markup`<p>Pick one and I'll sort out the rest.</p>`
+      : markup`<p>Try another week, or another time zone.</p>`;
+    const pager = nav.map((item, i) => (i ? markup` · ${item}` : item));
     return this.page(
       target + ' · ' + minutes + ' minutes',
-      (slots.length
-        ? this.tim("<p>Pick one and I'll sort out the rest.</p>")
-        : this.tim('<p>Try another week, or another time zone.</p>')) +
-        zoneForm +
-        form +
-        (detectZone ? '<script src="/timezone.js" defer></script>' : '') +
-        '<p>' +
-        nav.join(' · ') +
-        '</p>' +
-        (managed ? '<hr>' + link(path, 'Back to booking') : ''),
+      markup`${this.tim(nudge)}${zoneForm}${form}${detectZone && markup`<script src="/timezone.js" defer></script>`}<p>${pager}</p>${managed && markup`<hr>${link(path, 'Back to booking')}`}`,
       200,
       { mood: slots.length ? 'found' : 'gone', say },
     );
@@ -169,7 +113,7 @@ export class Pages {
     if (row.state === 'cancelled')
       return this.page(
         'Booking canceled',
-        '<p>This meeting has been removed from the calendar.</p>',
+        markup`<p>This meeting has been removed from the calendar.</p>`,
         200,
         { mood: 'asking', say: "All done. It's off the calendar." },
       );
@@ -183,45 +127,33 @@ export class Pages {
     if (row.state === 'expired')
       return this.page(
         'This request was not confirmed in time',
-        '<p>The time was released.</p>' + link('/' + slug, 'Choose a time'),
+        markup`<p>The time was released.</p>${link('/' + slug, 'Choose a time')}`,
         410,
         { mood: 'gone', say: 'That request ran out of time.' },
       );
-    if (row.state === 'held')
+    const when = timeFormat(zone).format(row.start);
+    if (row.state === 'held') {
+      const asker = row.agent ? 'An assistant (' + row.agent + ')' : 'An assistant';
       return this.page(
         'Confirm your ' + row.minutes + '-minute meeting',
-        '<p>' +
-          esc(row.agent ? 'An assistant (' + row.agent + ')' : 'An assistant') +
-          ' asked to book this time for you. Nothing is scheduled until you confirm.</p><p class="when">' +
-          esc(timeFormat(zone).format(row.start)) +
-          '</p><form method="post" action="' +
-          esc(path) +
-          '"><input type="hidden" name="action" value="confirm"><button>Confirm this booking</button></form><form method="post" action="' +
-          esc(path) +
-          '"><input type="hidden" name="action" value="cancel"><button class="quiet">Decline</button></form>',
+        markup`<p>${asker} asked to book this time for you. Nothing is scheduled until you confirm.</p><p class="when">${when}</p><form method="post" action="${path}"><input type="hidden" name="action" value="confirm"><button>Confirm this booking</button></form><form method="post" action="${path}"><input type="hidden" name="action" value="cancel"><button class="quiet">Decline</button></form>`,
         200,
         { mood: 'asking', say: 'Is this time good for you?' },
       );
+    }
     if (row.state !== 'confirmed')
       return this.page(
         'Booking change in progress',
-        '<p>' + link(path, 'Check booking status') + '</p>',
+        markup`<p>${link(path, 'Check booking status')}</p>`,
         202,
         { mood: 'checking', say: "Hang on, I'm updating the calendar." },
       );
+    const aside = this.tim(
+      markup`<p>Something came up? No hard feelings. I can move it or call it off.</p>`,
+    );
     return this.page(
       'Your ' + row.minutes + '-minute meeting',
-      '<p class="when">' +
-        esc(timeFormat(zone).format(row.start)) +
-        '</p>' +
-        this.tim('<p>Something came up? No hard feelings. I can move it or call it off.</p>') +
-        '<p>' +
-        link(row.meet, 'Join Google Meet') +
-        '</p><p>' +
-        link(path + '?reschedule=1', 'Reschedule') +
-        '</p><form method="post" action="' +
-        esc(path) +
-        '"><input type="hidden" name="action" value="cancel"><button class="quiet">Cancel this booking</button></form>',
+      markup`<p class="when">${when}</p>${aside}<p>${link(row.meet, 'Join Google Meet')}</p><p>${link(path + '?reschedule=1', 'Reschedule')}</p><form method="post" action="${path}"><input type="hidden" name="action" value="cancel"><button class="quiet">Cancel this booking</button></form>`,
       200,
       { mood: 'booked', say: "You're booked!" },
     );

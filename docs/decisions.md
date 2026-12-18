@@ -16,11 +16,11 @@ unconfirmed hold lapses after `hold_minutes` (120) and frees the time.
 For a guest the owner already trusts, `passes.issue` signs a pass bound to one guest address.
 An agent that presents it books at once.
 
-| Rule (`POLICY_JSON.bookings`) | Values | Default |
-| --- | --- | --- |
-| `agents` | `confirm`, `direct`, `off` | `confirm` |
-| `web` | `direct`, `confirm` | `direct` |
-| `hold_minutes`, `max_holds` | minutes; open holds in total | 120; 6 |
+| Rule (`POLICY_JSON.bookings`) | Values                       | Default   |
+| ----------------------------- | ---------------------------- | --------- |
+| `agents`                      | `confirm`, `direct`, `off`   | `confirm` |
+| `web`                         | `direct`, `confirm`          | `direct`  |
+| `hold_minutes`, `max_holds`   | minutes; open holds in total | 120; 6    |
 
 **Why**
 
@@ -44,25 +44,25 @@ proves nothing. A pass cannot be revoked before it expires and can be reused unt
 
 **Rejected**
 
-- *Trust a declared identity or user agent.* Free to forge.
-- *Verify the agent with Web Bot Auth and stop there.* It says which company's agent called,
+- _Trust a declared identity or user agent._ Free to forge.
+- _Verify the agent with Web Bot Auth and stop there._ It says which company's agent called,
   not for whom. Worth adding later as a rate-limit signal.
-- *Require an OIDC token for the guest's address.* Sound, and the natural next tier, but every
+- _Require an OIDC token for the guest's address._ Sound, and the natural next tier, but every
   agent would need a provider the service is configured to trust. Add it when a caller asks.
-- *Accounts for guests.* This is the UI the service exists to avoid.
+- _Accounts for guests._ This is the UI the service exists to avoid.
 
 ## 2. What is the discovery format at the booking host?
 
 **Recommendation: an AI Catalog at `/.well-known/ai-catalog.json` that points to one card per
 protocol, plus `/llms.txt`.** All of it is generated from the operation registry.
 
-| Document | Path | For |
-| --- | --- | --- |
-| AI Catalog | `/.well-known/ai-catalog.json` | An agent that knows only the host |
-| MCP Server Card | `/mcp/server-card` | MCP clients, before connecting |
-| A2A Agent Card | `/.well-known/agent-card.json` | A2A clients; one skill per operation with its input schema |
-| OpenAPI 3.1 | `/api/v1/openapi.json` | REST clients and the CLI |
-| `llms.txt` | `/llms.txt` | A model reading prose |
+| Document        | Path                           | For                                                        |
+| --------------- | ------------------------------ | ---------------------------------------------------------- |
+| AI Catalog      | `/.well-known/ai-catalog.json` | An agent that knows only the host                          |
+| MCP Server Card | `/mcp/server-card`             | MCP clients, before connecting                             |
+| A2A Agent Card  | `/.well-known/agent-card.json` | A2A clients; one skill per operation with its input schema |
+| OpenAPI 3.1     | `/api/v1/openapi.json`         | REST clients and the CLI                                   |
+| `llms.txt`      | `/llms.txt`                    | A model reading prose                                      |
 
 Each booking page also sends `Link: </.well-known/ai-catalog.json>; rel="service-desc"`.
 
@@ -91,8 +91,11 @@ describe a path); listing tools in the server card (the extension excludes them 
 operations take.
 
 ```json
-{ "owner_zone": "America/Chicago", "defaults": { "weekly_hours": { } },
-  "event_types": { "intro": { "minutes": 30 }, "working-session": { "minutes": 60 } } }
+{
+  "owner_zone": "America/Chicago",
+  "defaults": { "weekly_hours": {} },
+  "event_types": { "intro": { "minutes": 30 }, "working-session": { "minutes": 60 } }
+}
 ```
 
 The original shape, `{"30": {...}, "60": {...}}`, still loads and yields `/30min` and `/60min`.
@@ -133,15 +136,15 @@ The boundary to evaluate is already in the code: the engine calls ten methods on
 `cancel`, `mail`). The tests replace it with a fake. A `ComposioProviders` class is the whole
 experiment.
 
-| The engine relies on | Why | Check in Composio |
-| --- | --- | --- |
-| A caller-chosen, stable Google event ID | A lost create response is recovered by reading the same ID | Can the tool set the event `id`? |
-| ETags on update and delete | A move or cancel must not overwrite an external edit | Are `If-Match` and the returned ETag exposed? |
-| `conferenceData` with a caller-chosen request ID | One Meet link per booking across retries | Passed through unchanged? |
+| The engine relies on                                             | Why                                                                 | Check in Composio                               |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------- |
+| A caller-chosen, stable Google event ID                          | A lost create response is recovered by reading the same ID          | Can the tool set the event `id`?                |
+| ETags on update and delete                                       | A move or cancel must not overwrite an external edit                | Are `If-Match` and the returned ETag exposed?   |
+| `conferenceData` with a caller-chosen request ID                 | One Meet link per booking across retries                            | Passed through unchanged?                       |
 | Free/busy across several calendars, with partial failure visible | A calendar that did not answer must close availability, not open it | Are per-calendar errors returned, or flattened? |
-| Raw Gmail send with a deterministic `Message-ID` | No duplicate invitation after an ambiguous send | Is there a raw send, or only a composed one? |
-| Microsoft `calendarView` with paging | Outlook conflicts | Supported, with paging? |
-| Refresh-token rotation persisted before use | A rotated Microsoft token must survive a crash | Handled for us, and observable when it fails? |
+| Raw Gmail send with a deterministic `Message-ID`                 | No duplicate invitation after an ambiguous send                     | Is there a raw send, or only a composed one?    |
+| Microsoft `calendarView` with paging                             | Outlook conflicts                                                   | Supported, with paging?                         |
+| Refresh-token rotation persisted before use                      | A rotated Microsoft token must survive a crash                      | Handled for us, and observable when it fails?   |
 
 If any of the first five is missing, the answer is no without further work: those are the
 properties the 19 original tests exist to protect. If all pass, measure calls per booking and

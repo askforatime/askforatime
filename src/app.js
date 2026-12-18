@@ -10,11 +10,11 @@ import { Pages } from './surfaces/pages.js';
 import { HumanSurface } from './surfaces/human.js';
 import { enabledSurfaces } from './surfaces/catalog.js';
 import { refusalJson } from './surfaces/json.js';
+import { markup } from './surfaces/html.js';
 
 /**
  * One owner's Ask for a time service: the engine, its operations and the surfaces that expose them.
- * `SURFACES` names the machine surfaces that are on (`api,mcp,a2a,poppy` by default; empty for
- * none);
+ * `SURFACES` names the machine surfaces that are on (`api,mcp,a2a,poppy` by default; empty for none);
  * src/surfaces/catalog.js lists them and says what a surface must provide.
  *
  * @param options.fetcher replaces the fetch that reaches Poppy identity providers, for tests.
@@ -71,11 +71,12 @@ export class BookingApp {
       await this.engine.signature(purpose, expected),
     );
   }
+  /** Whether the request may pass the private trial: always, unless the trial is on. */
   async trialAccess(request) {
-    const expected = this.env.TRIAL_ACCESS_TOKEN;
-    if (!expected) return true;
-    if (!this.env.TRIAL_GUEST) throw Error('Missing trial guest');
-    return this.matches('trial access', expected, this.bearer(request));
+    const { trial } = this.engine;
+    if (!trial.on) return true;
+    if (!trial.hasGuest) throw Error('Missing trial guest');
+    return this.matches('trial access', trial.token, this.bearer(request));
   }
   async fetch(request) {
     let diagnose = false,
@@ -107,7 +108,7 @@ export class BookingApp {
       }
       if (surface) return await surface.fetch(request, url, new Actor(channel, { owner }));
       diagnose =
-        !!this.env.TRIAL_ACCESS_TOKEN &&
+        this.engine.trial.on &&
         request.method === 'GET' &&
         !!this.human.route(url).type &&
         request.headers.get('X-Booking-Diagnostic') === '1';
@@ -123,7 +124,7 @@ export class BookingApp {
         });
       const response = this.pages.page(
         'Calendar temporarily unavailable',
-        '<p>Please try again shortly.</p>',
+        markup`<p>Please try again shortly.</p>`,
         503,
         { mood: 'checking', say: "I can't reach the calendar right now." },
       );
