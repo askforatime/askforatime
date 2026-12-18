@@ -13,27 +13,27 @@ and migration tag; see [docs/cutover.md](docs/cutover.md).
 Every capability is an **operation**, declared once in `src/operations/catalog/`. Each surface
 runs the same operations and only translates its own request and response.
 
-| Operation | Kind | Who | What it does |
-| --- | --- | --- | --- |
-| `service.describe` | read | anyone | Owner, event types, booking rules and the steps to book |
-| `event-types.list` | read | anyone | The meetings on offer |
-| `availability.list` | read | anyone | One week of open times and a signed offer, valid 15 minutes |
-| `bookings.create` | write | anyone | Book an offered time for a guest |
-| `bookings.get` | read | holder of the booking token | Status, time, meeting link, what happens next |
-| `bookings.reschedule` | write | holder of the booking token | Move to another offered time |
-| `bookings.cancel` | destructive | holder of the booking token | Cancel, or decline a pending request |
-| `bookings.confirm` | write | the guest, web only | Agree to a booking an agent asked for |
-| `bookings.list` | read | owner | Upcoming bookings and the channel each came through |
-| `passes.issue` | write | owner | Let one guest's agent book without the confirmation email |
+| Operation             | Kind        | Who                         | What it does                                                |
+| --------------------- | ----------- | --------------------------- | ----------------------------------------------------------- |
+| `service.describe`    | read        | anyone                      | Owner, event types, booking rules and the steps to book     |
+| `event-types.list`    | read        | anyone                      | The meetings on offer                                       |
+| `availability.list`   | read        | anyone                      | One week of open times and a signed offer, valid 15 minutes |
+| `bookings.create`     | write       | anyone                      | Book an offered time for a guest                            |
+| `bookings.get`        | read        | holder of the booking token | Status, time, meeting link, what happens next               |
+| `bookings.reschedule` | write       | holder of the booking token | Move to another offered time                                |
+| `bookings.cancel`     | destructive | holder of the booking token | Cancel, or decline a pending request                        |
+| `bookings.confirm`    | write       | the guest, web only         | Agree to a booking an agent asked for                       |
+| `bookings.list`       | read        | owner                       | Upcoming bookings and the channel each came through         |
+| `passes.issue`        | write       | owner                       | Let one guest's agent book without the confirmation email   |
 
-| Surface | Where | Notes |
-| --- | --- | --- |
-| Web | `/<event type>`, `/manage/<token>` | The only UI: a slot picker and a manage link |
-| REST | `GET` or `POST /api/v1/<operation>` | `GET /api/v1/openapi.json` is generated |
-| MCP | `POST /mcp` | Stateless streamable HTTP; tools are named `bookings_create` |
-| A2A | `POST /a2a` | `message/send` with `{"skill": "bookings.create", "input": {...}}` |
-| CLI | `node cli/askforatime.js <origin> <operation> --field value` | A client of REST; holds no logic. Reads `ASKFORATIME_OWNER_TOKEN` for owner operations |
-| Discovery | `/.well-known/ai-catalog.json`, `/.well-known/agent-card.json`, `/mcp/server-card`, `/llms.txt` | See [docs/decisions.md](docs/decisions.md) |
+| Surface   | Where                                                                                           | Notes                                                                                  |
+| --------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Web       | `/<event type>`, `/manage/<token>`                                                              | The only UI: a slot picker and a manage link                                           |
+| REST      | `GET` or `POST /api/v1/<operation>`                                                             | `GET /api/v1/openapi.json` is generated                                                |
+| MCP       | `POST /mcp`                                                                                     | Stateless streamable HTTP; tools are named `bookings_create`                           |
+| A2A       | `POST /a2a`                                                                                     | `message/send` with `{"skill": "bookings.create", "input": {...}}`                     |
+| CLI       | `node cli/askforatime.js <origin> <operation> --field value`                                    | A client of REST; holds no logic. Reads `ASKFORATIME_OWNER_TOKEN` for owner operations |
+| Discovery | `/.well-known/ai-catalog.json`, `/.well-known/agent-card.json`, `/mcp/server-card`, `/llms.txt` | See [docs/decisions.md](docs/decisions.md)                                             |
 
 There is no account system. A guest's authority over a booking is the signed token in its
 manage link. The owner's authority is `OWNER_TOKEN`, sent as a bearer token.
@@ -64,14 +64,14 @@ address (`passes.issue`), her agent sends it as `pass` and the booking is confir
    consent page is designed but not built; see "Not built yet".
 4. `wrangler secret bulk <file>` with these secrets, then `wrangler deploy`.
 
-| Secret | Contents |
-| --- | --- |
-| `BOOKING_KEY` | 32 random bytes, base64. Signs manage links and offers and encrypts stored grants. Never replace it: every issued link would stop working |
-| `OWNER_CONFIG_JSON` | Calendars to check for conflicts and the one Google calendar that receives bookings. Outlook mailboxes are optional |
-| `OAUTH_CLIENTS_JSON` | Google client ID and secret; Microsoft client and tenant ID if Outlook is used |
-| `OAUTH_GRANTS_JSON` | The grants from step 3 |
-| `POLICY_JSON` | Your policy |
-| `OWNER_TOKEN` | Optional. A long random string that unlocks the owner operations |
+| Secret               | Contents                                                                                                                                  |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `BOOKING_KEY`        | 32 random bytes, base64. Signs manage links and offers and encrypts stored grants. Never replace it: every issued link would stop working |
+| `OWNER_CONFIG_JSON`  | Calendars to check for conflicts and the one Google calendar that receives bookings. Outlook mailboxes are optional                       |
+| `OAUTH_CLIENTS_JSON` | Google client ID and secret; Microsoft client and tenant ID if Outlook is used                                                            |
+| `OAUTH_GRANTS_JSON`  | The grants from step 3                                                                                                                    |
+| `POLICY_JSON`        | Your policy                                                                                                                               |
+| `OWNER_TOKEN`        | Optional. A long random string that unlocks the owner operations                                                                          |
 
 `TRIAL_ACCESS_TOKEN` and `TRIAL_GUEST` put the whole host, machine surfaces included, behind a
 private trial. `SURFACES` lists the machine surfaces that are on (`api,mcp,a2a`); empty serves
@@ -89,10 +89,15 @@ guest's visit. `THEME=plain` keeps the original unbranded pages.
 ## Develop
 
 ```sh
-node --test test/*.test.js        # Node 22.13 or later; SQLite and simulated providers
-npx wrangler deploy --dry-run --outdir .wrangler-check
-MINIFLARE_MODULE=<path> node --test test/workerd.test.cjs   # the provider adapter in workerd
+npm ci                  # Node 22.13 or later
+npm test                # SQLite and simulated providers, and the provider adapter in workerd
+npm run test:consent    # the local consent scripts (Python 3.9 or later)
+npm run lint            # Prettier; npm run format fixes it
+npm run check           # wrangler deploy --dry-run
 ```
+
+CI runs all four on every pull request. Versions and releases come from Conventional Commit
+pull request titles; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 `test/legacy.test.js` is the original Worker's 19 tests with only their import paths changed.
 `test/cutover.test.js` opens a ledger created by the original Worker and uses a manage link it
