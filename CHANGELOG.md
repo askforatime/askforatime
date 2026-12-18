@@ -1,24 +1,24 @@
 # Changelog
 
-## [0.2.0](https://github.com/ivannovak/askforatime/compare/v0.1.0...v0.2.0) (2026-12-18)
+## [0.2.0](https://github.com/askforatime/askforatime/compare/v0.1.0...v0.2.0) (2026-12-18)
 
 
 ### Features
 
-* **poppy:** speak the Personal Agent Protocol (Poppy) 1.0 ([#2](https://github.com/ivannovak/askforatime/issues/2)) ([8e047f9](https://github.com/ivannovak/askforatime/commit/8e047f9b9f450d3373fa20052db1e4281a3ad304))
-* **site:** add the askforatime.com homepage and setup guides ([#3](https://github.com/ivannovak/askforatime/issues/3)) ([df6fb25](https://github.com/ivannovak/askforatime/commit/df6fb254a32f0c817ce22ba2b29a2fcbe2d7be85))
-* **slack:** add Tim to Slack as a surface ([#1](https://github.com/ivannovak/askforatime/issues/1)) ([f312b7a](https://github.com/ivannovak/askforatime/commit/f312b7a0c53bf34039552a4e009a4efe43eaec7b))
+* **poppy:** speak the Personal Agent Protocol (Poppy) 1.0 ([#2](https://github.com/askforatime/askforatime/issues/2)) ([8e047f9](https://github.com/askforatime/askforatime/commit/8e047f9b9f450d3373fa20052db1e4281a3ad304))
+* **site:** add the askforatime.com homepage and setup guides ([#3](https://github.com/askforatime/askforatime/issues/3)) ([df6fb25](https://github.com/askforatime/askforatime/commit/df6fb254a32f0c817ce22ba2b29a2fcbe2d7be85))
+* **slack:** add Tim to Slack as a surface ([#1](https://github.com/askforatime/askforatime/issues/1)) ([f312b7a](https://github.com/askforatime/askforatime/commit/f312b7a0c53bf34039552a4e009a4efe43eaec7b))
 
 
 ### Refactoring
 
-* **engine:** name the booking states and give each its own step ([#7](https://github.com/ivannovak/askforatime/issues/7)) ([44b1eae](https://github.com/ivannovak/askforatime/commit/44b1eaefacbe8e7982109f1730bc8b4710f30051))
-* keep book.ivannovak.com specifics out of the template ([#8](https://github.com/ivannovak/askforatime/issues/8)) ([5c6b955](https://github.com/ivannovak/askforatime/commit/5c6b95591fb7b906f04b5abb83286c629684d71b))
-* **pages:** build the guest pages with an escaping template tag ([#9](https://github.com/ivannovak/askforatime/issues/9)) ([1bb9caf](https://github.com/ivannovak/askforatime/commit/1bb9caf9d09affd488dc1fada48315b64923586c))
-* **providers:** split providers.js into its parts ([#6](https://github.com/ivannovak/askforatime/issues/6)) ([ee932dc](https://github.com/ivannovak/askforatime/commit/ee932dc60ea5b36b2840b93650d58bdab477a2e2))
-* **surfaces:** let surfaces plug in through one catalog ([#4](https://github.com/ivannovak/askforatime/issues/4)) ([2185c93](https://github.com/ivannovak/askforatime/commit/2185c93746eff1334fe564643995684a6aa942c8))
+* **engine:** name the booking states and give each its own step ([#7](https://github.com/askforatime/askforatime/issues/7)) ([44b1eae](https://github.com/askforatime/askforatime/commit/44b1eaefacbe8e7982109f1730bc8b4710f30051))
+* keep book.ivannovak.com specifics out of the template ([#8](https://github.com/askforatime/askforatime/issues/8)) ([5c6b955](https://github.com/askforatime/askforatime/commit/5c6b95591fb7b906f04b5abb83286c629684d71b))
+* **pages:** build the guest pages with an escaping template tag ([#9](https://github.com/askforatime/askforatime/issues/9)) ([1bb9caf](https://github.com/askforatime/askforatime/commit/1bb9caf9d09affd488dc1fada48315b64923586c))
+* **providers:** split providers.js into its parts ([#6](https://github.com/askforatime/askforatime/issues/6)) ([ee932dc](https://github.com/askforatime/askforatime/commit/ee932dc60ea5b36b2840b93650d58bdab477a2e2))
+* **surfaces:** let surfaces plug in through one catalog ([#4](https://github.com/askforatime/askforatime/issues/4)) ([2185c93](https://github.com/askforatime/askforatime/commit/2185c93746eff1334fe564643995684a6aa942c8))
 
 
 ### Documentation
 
-* add ARCHITECTURE.md and DESIGN.md ([#13](https://github.com/ivannovak/askforatime/issues/13)) ([78f743b](https://github.com/ivannovak/askforatime/commit/78f743b1474a19bebfd0e0d0e4b9c888fc696e50))
+* add ARCHITECTURE.md and DESIGN.md ([#13](https://github.com/askforatime/askforatime/issues/13)) ([78f743b](https://github.com/askforatime/askforatime/commit/78f743b1474a19bebfd0e0d0e4b9c888fc696e50))
