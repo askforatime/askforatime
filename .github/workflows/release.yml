@@ -1,0 +1,24 @@
+name: Release
+
+# Reads the Conventional Commits on main since the last tag and keeps one release PR open that
+# bumps the version (package.json, src/version.js) and writes CHANGELOG.md. Merging that PR tags
+# vX.Y.Z and publishes a GitHub release. It deploys nothing.
+#
+# While the version is 0.x: feat bumps the minor, fix the patch, and a breaking change
+# (feat!: or a BREAKING CHANGE: footer) the minor. From 1.0.0 on, a breaking change bumps the major.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v5
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

@@ -96,7 +96,8 @@ npm run lint            # Prettier; npm run format fixes it
 npm run check           # wrangler deploy --dry-run
 ```
 
-CI runs all four on every pull request.
+CI runs all four on every pull request. Versions and releases come from Conventional Commit
+pull request titles; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 `test/legacy.test.js` is the original Worker's 19 tests with only their import paths changed.
 `test/cutover.test.js` opens a ledger created by the original Worker and uses a manage link it
