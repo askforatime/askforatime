@@ -45,6 +45,7 @@ export class SlackSurface {
     this.slack = slack;
     this.defer = defer;
     this.ownerMember = env.SLACK_OWNER_USER || '';
+    this.face = env.SLACK_TIM_EMOJI || '';
   }
   handles(url) {
     return PATHS.includes(url.pathname);
@@ -192,7 +193,8 @@ export class SlackSurface {
     const { members, word, type: named, days } = this.parse(text),
       isOwner = this.actor(user).owner,
       types = this.engine.types.all();
-    if (word === 'help') return reply(Tim.help({ owner: this.brand.owner, types, isOwner }));
+    if (word === 'help')
+      return reply(Tim.help({ owner: this.brand.owner, types, isOwner, face: this.face }));
     if (word === 'bookings') {
       if (!isOwner) return reply(Tim.ownerOnly(this.brand.owner));
       const { bookings } = await this.run('bookings.list', {}, user);
@@ -222,6 +224,10 @@ export class SlackSurface {
     const picks = await this.pick(type, zone, user);
     if (!picks.length)
       return reply(Tim.noTimes({ owner: this.brand.owner, type, page: this.page(type) }));
+    const others = named ? [] : types.slice(1),
+      page = this.page(type);
+    if (isOwner && forUser === user)
+      return reply(Tim.preview({ type, picks, zone, page, others, face: this.face }));
     const offer = Tim.offer({
       owner: this.brand.owner,
       type,
@@ -229,8 +235,9 @@ export class SlackSurface {
       zone,
       forUser,
       mention: forUser !== user,
-      page: this.page(type),
-      others: named ? [] : types.slice(1),
+      page,
+      others,
+      face: this.face,
     });
     return reply(offer, { visible: forUser !== user });
   }
@@ -239,18 +246,23 @@ export class SlackSurface {
    * keeps the week it was listed in, so a click can ask for that week again.
    */
   async pick(type, zone, user, count = 3) {
-    const slots = [];
-    for (let week = 0; week < 3 && slots.length < 12; week++) {
+    const day = (s) => new Date(s.start).toLocaleDateString('en-US', { timeZone: zone }),
+      slots = [],
+      seen = new Set();
+    // Read week after week until there are open times on enough different days.
+    for (let week = 0; week <= 8 && seen.size < count; week++) {
       const listed = await this.run(
         'availability.list',
         { event_type: type.slug, time_zone: zone, week },
         user,
       );
-      slots.push(...listed.slots.map((s) => ({ ...s, week })));
+      for (const slot of listed.slots) {
+        slots.push({ ...slot, week });
+        seen.add(day(slot));
+      }
       if (week >= listed.last_week) break;
     }
-    const day = (s) => new Date(s.start).toLocaleDateString('en-US', { timeZone: zone }),
-      picks = [],
+    const picks = [],
       days = new Set();
     for (const slot of slots)
       if (picks.length < count && !days.has(day(slot))) {
@@ -289,6 +301,7 @@ export class SlackSurface {
               forUser: user,
               page: this.page(type),
               fresh: true,
+              face: this.face,
             })
           : Tim.noTimes({ owner: this.brand.owner, type, page: this.page(type) })),
         replace_original: true,

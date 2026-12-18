@@ -400,3 +400,46 @@ test('bookings.slack in the policy can hold Slack bookings for email confirmatio
   assert.equal(off.app.rows('SELECT * FROM bookings').length, 0);
   assert.match(off.last('respond').text, /booking page/);
 });
+
+test('three times land on three days, even when each week has only one open day', async () => {
+  const mondays = {
+    30: { ...policy, weekly_hours: { mon: [['09:00', '16:00']] }, horizon_days: 60 },
+  };
+  const s = slackFixture({ policies: mondays });
+  await s.command('UDANA');
+  const offer = s.last('respond');
+  const days = s.buttons(offer).map((b) => new Date(JSON.parse(b.value).s).toDateString());
+  assert.equal(new Set(days).size, 3);
+  assert.ok(days.every((d) => d.startsWith('Mon')));
+  // A click on a time two weeks out still books it.
+  await s.click('UDANA', s.buttons(offer)[2]);
+  assert.equal(bookingFrom(s).state, 'confirmed');
+});
+
+test('the wording fits: one length, the owner sees times to share, and Tim’s face is optional', async () => {
+  const s = slackFixture();
+  await s.command('UDANA');
+  const plain = s.last('respond').blocks[0].text.text;
+  assert.match(plain, /^Here are three times I found to meet Ivan for a \*30-minute meeting\*\.$/);
+  assert.doesNotMatch(plain, /alarm_clock|\(30 min\)/);
+
+  await s.command('UOWNER');
+  const own = s.last('respond');
+  assert.match(own.blocks[0].text.text, /three open times you could share/);
+  assert.doesNotMatch(JSON.stringify(own), /meet Ivan|book_/);
+  assert.match(own.blocks[1].elements[0].text, /\/askforatime @someone/);
+
+  const named = slackFixture({
+    env: { SLACK_TIM_EMOJI: ':tim:' },
+    policies: {
+      owner_zone: policy.owner_zone,
+      defaults: { ...policy, owner_zone: undefined },
+      event_types: { intro: { minutes: 30, title: 'Introductory call' } },
+    },
+  });
+  await named.command('UDANA');
+  assert.match(
+    named.last('respond').blocks[0].text.text,
+    /^:tim: Here are three times .* \*Introductory call\* \(30 min\)\.$/,
+  );
+});

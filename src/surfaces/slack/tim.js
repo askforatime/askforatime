@@ -40,11 +40,18 @@ const button = (caption, extra) => ({
 });
 const message = (fallback, blocks, extra = {}) => ({ text: fallback, blocks, ...extra });
 const who = (member, email) => (member ? '<@' + member + '>' : esc(email));
-const meeting = (type) => '*' + esc(type.title) + '* (' + type.minutes + ' min)';
+// "30-minute meeting" already says how long it is; any other title gets the length after it.
+const meeting = (type) =>
+  '*' +
+  esc(type.title) +
+  '*' +
+  (type.title.includes(type.minutes + '-minute') ? '' : ' (' + type.minutes + ' min)');
+// Tim's face as a custom emoji (SLACK_TIM_EMOJI, such as :tim:), or nothing: the app icon is Tim.
+const lead = (face) => (face ? face + ' ' : '');
 
 export const Tim = {
   /** Three open times as buttons. `forUser` is the only person who may take one. */
-  offer({ owner, type, picks, zone, forUser, mention, page, others = [], fresh = false }) {
+  offer({ owner, type, picks, zone, forUser, mention, page, others = [], fresh = false, face }) {
     const hello = fresh
       ? 'Oops, that one just went. Here are fresh times'
       : mention
@@ -64,14 +71,33 @@ export const Tim = {
     );
     buttons.push(button('See every time', { action_id: 'open_page', url: page }));
     return message(hello + ' to meet ' + owner + '.', [
-      section(
-        ':alarm_clock: ' + hello + ' to meet ' + esc(owner) + ' for a ' + meeting(type) + '.',
-      ),
+      section(lead(face) + hello + ' to meet ' + esc(owner) + ' for a ' + meeting(type) + '.'),
       { type: 'actions', block_id: 'times', elements: buttons },
       context(
         'Shown in ' +
           esc(zone.replaceAll('_', ' ')) +
           ' time. One click and I’ll book it.' +
+          (others.length
+            ? ' Other meetings: ' + others.map((t) => '`' + t.slug + '`').join(', ') + '.'
+            : ''),
+      ),
+    ]);
+  },
+  /** The owner asked for their own times: a preview to share, since they can't book themself. */
+  preview({ type, picks, zone, page, others = [], face }) {
+    const times = picks.map((slot) => '• ' + esc(label(Date.parse(slot.start), zone))).join('\n');
+    return message('Your next open times.', [
+      section(
+        lead(face) +
+          'Here are three open times you could share for a ' +
+          meeting(type) +
+          ':\n' +
+          times,
+      ),
+      context(
+        'To offer them, type `/askforatime @someone`, or mention me with their name. <' +
+          page +
+          '|See every time>.' +
           (others.length
             ? ' Other meetings: ' + others.map((t) => '`' + t.slug + '`').join(', ') + '.'
             : ''),
@@ -161,9 +187,9 @@ export const Tim = {
   ownerOnly(owner) {
     return Tim.refused('Only ' + owner + ' can ask me that.');
   },
-  help({ owner, types, isOwner }) {
+  help({ owner, types, isOwner, face }) {
     const lines = [
-      '*Need a time? Ask Tim.* :alarm_clock:',
+      lead(face) + '*Need a time? Ask Tim.*',
       '`/askforatime` shows you three times to meet ' + esc(owner) + '.',
       '`/askforatime @someone` offers them three times, right here in the channel.',
       'Add a meeting name to pick the kind: ' +
