@@ -3,4 +3,6 @@ node_modules/
 .wrangler-check/
 .dev.vars
 *.secrets.json
+__pycache__/
+*.pyc
 site/dist/

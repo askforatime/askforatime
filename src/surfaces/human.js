@@ -1,7 +1,7 @@
 import { Refusal, refuseUnless } from '../core/refusal.js';
 import { Actor } from '../operations/actor.js';
 import { RescheduleBooking } from '../operations/catalog/reschedule-booking.js';
-import { link } from './pages.js';
+import { link, markup } from './html.js';
 import { readBody } from './json.js';
 
 async function formData(request) {
@@ -89,7 +89,7 @@ export class HumanSurface {
         if (error.message !== RescheduleBooking.KEPT) throw error;
         return pages.page(
           'That time is no longer available',
-          '<p>Your original booking is still scheduled.</p>' + link(url.pathname, 'Manage booking'),
+          markup`<p>Your original booking is still scheduled.</p>${link(url.pathname, 'Manage booking')}`,
           409,
           { mood: 'gone', say: 'Someone grabbed that time first.' },
         );
@@ -98,11 +98,8 @@ export class HumanSurface {
     return pages.redirect('/manage/' + token);
   }
   index() {
-    const html = this.engine.types
-      .all()
-      .map((t) => '<p>' + link('/' + t.slug, t.title) + '</p>')
-      .join('');
-    return this.pages.page('Book a meeting', html, 200, {
+    const list = this.engine.types.all().map((t) => markup`<p>${link('/' + t.slug, t.title)}</p>`);
+    return this.pages.page('Book a meeting', list, 200, {
       say: "Hi, I'm Tim. Which meeting with " + this.pages.brand.owner + '?',
     });
   }

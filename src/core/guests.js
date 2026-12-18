@@ -5,9 +5,3 @@ export function validEmail(value) {
 export function recipients(row) {
   return [row.guest, ...JSON.parse(row.additional ?? '[]')];
 }
-export function trialPermits(env, emails) {
-  return (
-    !env.TRIAL_ACCESS_TOKEN ||
-    emails.every((address) => address === env.TRIAL_GUEST?.trim().toLowerCase())
-  );
-}
