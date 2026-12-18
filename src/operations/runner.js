@@ -1,20 +1,26 @@
 import { Refusal } from '../core/refusal.js';
-import { Audience } from './operation.js';
+import { Audience, Kind } from './operation.js';
 
 /**
  * Runs any operation the same way: surface, caller, the booking it names, the other fields,
  * `handle()`, then `present()`. A surface catches Refusal and translates it; nothing else is caught.
  */
 export class OperationRunner {
-  constructor(engine) {
+  /**
+   * @param observers called after each write that succeeds, with `{ operation, result, actor }`.
+   *   They run after the answer, through `defer`, and their failures never reach the caller.
+   */
+  constructor(engine, { observers = [], defer = (work) => work } = {}) {
     this.engine = engine;
+    this.observers = observers;
+    this.defer = defer;
   }
   /**
    * @param bound records the surface already loaded itself, by field name. They come from
    *   server code only and never from the request.
    */
   async run(operation, raw, actor, { bound = {} } = {}) {
-    if (operation.isWebOnly && !actor.isPerson) throw new Refusal(403, 'Permission denied.');
+    if (operation.isWebOnly && !actor.isWeb) throw new Refusal(403, 'Permission denied.');
     if (operation.audience === Audience.Owner && !actor.owner)
       throw new Refusal(401, 'This operation needs the owner token.');
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw))
@@ -44,6 +50,28 @@ export class OperationRunner {
     }
     const first = Object.values(errors)[0];
     if (first) throw new Refusal(422, first, errors);
-    return operation.present(await operation.handle(input, actor), actor);
+    const result = await operation.present(await operation.handle(input, actor), actor);
+    if (operation.kind !== Kind.Query) this.notify({ operation, result, actor });
+    return result;
+  }
+  /** Adds an observer; see the constructor. */
+  observe(observer) {
+    this.observers.push(observer);
+  }
+  notify(event) {
+    for (const observer of this.observers)
+      this.defer(
+        Promise.resolve()
+          .then(() => observer(event))
+          // Never the caller's problem, but never silent: the operation and the error's name
+          // and message only, so no guest details reach the logs.
+          .catch((error) =>
+            console.error(
+              'Observer failed after ' + event.operation.name + ':',
+              error?.name ?? 'Error',
+              error?.message ?? '',
+            ),
+          ),
+      );
   }
 }

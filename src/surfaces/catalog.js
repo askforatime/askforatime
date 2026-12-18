@@ -2,6 +2,9 @@ import { RestSurface } from './rest.js';
 import { McpSurface } from './mcp.js';
 import { A2aSurface } from './a2a.js';
 import { DiscoverySurface } from './discovery.js';
+import { SlackApi } from './slack/slack-api.js';
+import { SlackNotifier } from './slack/slack-notifier.js';
+import { SlackSurface } from './slack/slack-surface.js';
 
 /**
  * Every machine surface `SURFACES` can turn on. Adding a surface is one entry here; the app,
@@ -21,6 +24,18 @@ export const SURFACE_CATALOG = [
   { name: 'api', listed: true, create: (parts) => new RestSurface(parts) },
   { name: 'mcp', listed: true, create: (parts) => new McpSurface(parts) },
   { name: 'a2a', listed: true, create: (parts) => new A2aSurface(parts) },
+  {
+    // Tim in Slack. Off until both Slack secrets are set. Its notifier hears every write, on
+    // any surface, so the owner and workspace guests get a DM about it.
+    name: 'slack',
+    create: (parts) => {
+      const { env, engine, brand, runner, options } = parts;
+      if (!env.SLACK_SIGNING_SECRET || !env.SLACK_BOT_TOKEN) return undefined;
+      const slack = new SlackApi(env.SLACK_BOT_TOKEN, options?.fetch);
+      runner.observe(new SlackNotifier({ engine, slack, env, brand }).observe);
+      return new SlackSurface({ ...parts, slack, defer: runner.defer });
+    },
+  },
 ];
 
 export const DEFAULT_SURFACES = 'api,mcp,a2a';

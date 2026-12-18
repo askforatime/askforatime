@@ -17,6 +17,8 @@ import { markup } from './surfaces/html.js';
  * `SURFACES` names the machine surfaces that are on (`api,mcp,a2a` by default; empty for none);
  * src/surfaces/catalog.js lists them and says what a surface must provide.
  *
+ * @param options.defer keeps work alive after the answer is sent (the Durable Object's waitUntil).
+ * @param options.fetch replaces the fetch that reaches Slack, for tests.
  * @param options.surfaces replaces that catalog, for tests.
  */
 export class BookingApp {
@@ -25,9 +27,10 @@ export class BookingApp {
     this.engine = new BookingEngine(storage, env, options);
     const brand = new Branding(env),
       registry = new OperationRegistry(OPERATIONS.map((Operation) => new Operation(this.engine))),
-      runner = new OperationRunner(this.engine),
+      runner = new OperationRunner(this.engine, { defer: options?.defer }),
       parts = { engine: this.engine, env, brand, registry, runner };
     this.registry = registry;
+    this.runner = runner;
     this.pages = new Pages(brand, env.THEME);
     this.human = new HumanSurface({ ...parts, pages: this.pages });
     ({ surfaces: this.machine, discovery: this.discovery } = enabledSurfaces(
