@@ -7,17 +7,17 @@ answers. The code is in `src/surfaces/slack/`.
 
 ## What people can do
 
-| In Slack | What happens | Operation |
-| --- | --- | --- |
-| `/askforatime` | Tim shows you, privately, three open times on three different days (reading ahead week by week if he has to), in your Slack time zone | `availability.list` |
-| `/askforatime @dana` | Tim posts three times for Dana in the channel. Only Dana's clicks count | `availability.list` |
-| `/askforatime @dana working-session` | The same, for another event type | `availability.list` |
-| Click a time | Tim books it for the person who clicked, at the address on their Slack profile, and replaces the buttons with "Done!" | `availability.list`, then `bookings.create` |
-| Mention `@Tim` in a thread, or DM him | The same as the command, answered in the thread or the DM | as above |
-| `/askforatime` (owner) | Your next three open times, privately, as text to share rather than buttons | `availability.list` |
-| `/askforatime bookings` (owner) | Upcoming bookings, privately | `bookings.list` |
-| `/askforatime pass @dana 30` (owner) | A pass that lets Dana's agent book without the confirmation email, privately | `passes.issue` |
-| `/askforatime help` | What Tim can do | none |
+| In Slack                              | What happens                                                                                                                          | Operation                                   |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `/askforatime`                        | Tim shows you, privately, three open times on three different days (reading ahead week by week if he has to), in your Slack time zone | `availability.list`                         |
+| `/askforatime @dana`                  | Tim posts three times for Dana in the channel. Only Dana's clicks count                                                               | `availability.list`                         |
+| `/askforatime @dana working-session`  | The same, for another event type                                                                                                      | `availability.list`                         |
+| Click a time                          | Tim books it for the person who clicked, at the address on their Slack profile, and replaces the buttons with "Done!"                 | `availability.list`, then `bookings.create` |
+| Mention `@Tim` in a thread, or DM him | The same as the command, answered in the thread or the DM                                                                             | as above                                    |
+| `/askforatime` (owner)                | Your next three open times, privately, as text to share rather than buttons                                                           | `availability.list`                         |
+| `/askforatime bookings` (owner)       | Upcoming bookings, privately                                                                                                          | `bookings.list`                             |
+| `/askforatime pass @dana 30` (owner)  | A pass that lets Dana's agent book without the confirmation email, privately                                                          | `passes.issue`                              |
+| `/askforatime help`                   | What Tim can do                                                                                                                       | none                                        |
 
 Tim also sends DMs after a booking changes on any surface. This is a runner observer
 (`SlackNotifier`), so the web page, REST, MCP and A2A all trigger it:
@@ -70,12 +70,12 @@ work through the Durable Object's `waitUntil`, answering with the response URL o
 6. Under **Basic Information**, **Display Information**, upload
    [`slack/tim-icon.png`](../slack/tim-icon.png) as the app icon.
 
-| Setting | Kind | Contents |
-| --- | --- | --- |
-| `SLACK_SIGNING_SECRET` | secret | Verifies that a request came from Slack |
-| `SLACK_BOT_TOKEN` | secret | Lets Tim post, DM and read profiles |
-| `SLACK_OWNER_USER` | var | The owner's Slack member ID: owner commands and owner DMs |
-| `SLACK_TIM_EMOJI` | var | Optional. A custom emoji of Tim's face, such as `:tim:`, to start Tim's offers. Without it the app icon is his only face |
+| Setting                | Kind   | Contents                                                                                                                 |
+| ---------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `SLACK_SIGNING_SECRET` | secret | Verifies that a request came from Slack                                                                                  |
+| `SLACK_BOT_TOKEN`      | secret | Lets Tim post, DM and read profiles                                                                                      |
+| `SLACK_OWNER_USER`     | var    | The owner's Slack member ID: owner commands and owner DMs                                                                |
+| `SLACK_TIM_EMOJI`      | var    | Optional. A custom emoji of Tim's face, such as `:tim:`, to start Tim's offers. Without it the app icon is his only face |
 
 Scopes: `commands`, `chat:write`, `im:write`, `im:history` (DMs to Tim), `app_mentions:read`,
 `users:read`, `users:read.email` (the clicker's address, and matching guests to members).
