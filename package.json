@@ -2,6 +2,7 @@
   "name": "askforatime",
   "version": "0.2.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Ask for a time: a calendar booking service for people and their agents: one set of operations as web, REST, MCP, A2A and CLI.",
   "bin": {
