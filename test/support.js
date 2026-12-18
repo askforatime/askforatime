@@ -93,7 +93,14 @@ export function fakeProvider() {
   };
   return { provider, events, sent };
 }
-export function fixture({ policies, env = {}, storage = store(), surfaces, fetcher } = {}) {
+export function fixture({
+  policies,
+  env = {},
+  storage = store(),
+  surfaces,
+  fetcher,
+  options = {},
+} = {}) {
   const settings = {
     PUBLIC_ORIGIN: origin,
     BOOKING_KEY: btoa('k'.repeat(32)),
@@ -108,6 +115,7 @@ export function fixture({ policies, env = {}, storage = store(), surfaces, fetch
     clock: () => now,
     surfaces,
     fetcher,
+    ...options,
   });
   const call = async (path, { method = 'GET', body, headers = {} } = {}) => {
     const response = await app.fetch(
