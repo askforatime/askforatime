@@ -1,0 +1,103 @@
+# Design
+
+The principles Ask for a time is built on, and the rules that keep it that way. Every change is
+measured against this file. [ARCHITECTURE.md](ARCHITECTURE.md) says how the system is built today;
+this file says why, and what a change must respect. If a change needs a rule here to bend, change
+this file in the same pull request and say why.
+
+## What the product is
+
+- **Agents book on a person's behalf.** Ask for a time replaces a booking page with a service that
+  people and their AI assistants use the same way.
+- **People see only three screens:** calendar consent, the slot picker and the manage link. No
+  accounts, no sign-up, no dashboard. A new need is met by an operation, not a screen.
+- **A person stays in charge.** A booking an agent asks for is held until the guest confirms it on
+  the web, from the email it gets. Only a pass the owner issued lets an agent book directly.
+  Confirming a hold is web-only, on every surface, Slack included.
+- **It is free to run yourself.** The template deploys to one owner's Cloudflare account with no
+  other service. The hosted layer stays thin and flat-priced.
+
+## One operation, many surfaces
+
+- **Declare each operation once** in `src/operations/catalog/`: its name, who may call it, its
+  fields, what it does and what it returns. REST, MCP, A2A, Poppy, Slack, the CLI and the pages all
+  run it through `OperationRunner`.
+- **A surface only translates.** It reads its protocol's request, runs an operation and writes its
+  protocol's answer. It decides nothing about bookings. If two surfaces would need the same logic,
+  that logic belongs in an operation or the engine.
+- **The surfaces must agree.** `test/surfaces.test.js` fails if REST, MCP and A2A expose different
+  operations or inputs. A new surface joins that test.
+- **A new surface is one catalog entry** in `src/surfaces/catalog.js` and its own folder. `app.js`
+  does not name surfaces.
+
+## Where rules live
+
+Each kind of rule has one home (see the table in ARCHITECTURE.md). In short:
+
+- Who may call what: the operation's `audience` and `isWebOnly`, checked by the runner.
+- Which booking a caller may touch: the signed manage token, resolved before any other field.
+- What a value may be: its `Field`.
+- What the state allows: the engine, checked in the same turn as the write, with nothing awaited
+  in between.
+- Booking rules that differ by channel are data (`bookings.web`, `bookings.slack`,
+  `bookings.agents` in `POLICY_JSON`), not `if` branches.
+
+## Safety by construction
+
+- **Refuse, don't crash.** `Refusal` is the only error a caller sees. Anything else is a fault and
+  the caller gets a generic message.
+- **Escape by default.** Pages are built with the `markup` template tag (`src/surfaces/html.js`),
+  which escapes every value unless it is already markup. Slack text goes through its own `esc`.
+- **Capabilities, not accounts.** Holding a manage link is the whole authority over a booking.
+  Tokens and signatures are checked with HMAC verification, never compared with `===`.
+- **Nothing personal in logs or diagnostics.** Logs carry operation names and error names only.
+  Provider diagnostics carry only allowlisted codes.
+- **Trust nothing from a provider until checked.** Every calendar event read back is verified
+  against the booking before the booking moves on.
+- **Never repeat a side effect.** Record the step before trying it, so a retry finishes it instead
+  of doing it twice (see "A booking's life" in ARCHITECTURE.md).
+
+## Compatibility
+
+- book.ivannovak.com must keep working. Never rename its Worker, Durable Object class, binding or
+  migration tag, never change `BOOKING_KEY` or the key salt, and never change a stored state word.
+- Storage changes are additive. `migrate()` adds columns and tables and never rewrites or drops.
+- Refactors keep behaviour. When a change should not alter output, prove it: the pages refactor
+  compared every rendered page byte for byte before and after.
+
+## Code
+
+- **Plain modern JavaScript on Node and workerd, no runtime dependencies.** Dev tools are pinned.
+  Reach for a dependency only when writing it ourselves would be less safe.
+- **Small classes with one job**, named for what they are (`GoogleCalendar`, `PrivateTrial`). A
+  file that does several jobs is split, as `providers.js` was.
+- **Name things instead of repeating literals.** Booking states come from `State`, never a string.
+- **Comments say why**, and what a reader cannot see from the code. A comment that repeats the
+  code is removed.
+- **Copy is data.** Wording lives in tables or in one module per voice (`mail.js`, Slack's
+  `tim.js`), not in nested ternaries.
+- **Tests describe behaviour** in sentences a person can read, run against the real app with an
+  in-memory calendar, and never get skipped to turn CI green.
+- **Formatting is Prettier's.** `npm run lint` must pass.
+
+## Brand and voice
+
+- The brand is **Tim**, the playful yellow clock mascot (direction C). Don't propose hybrids or
+  other directions.
+- Colours: Tim yellow `#FFC83D`, navy outline `#1F2340`, sky `#DFF1FF`, coral `#FF6B5E`. Type:
+  Baloo 2 for headings and the lowercase wordmark, Nunito for body text, both self-hosted so no
+  font host sees a guest.
+- **Tim speaks in the first person**, briefly and warmly: "I found some times with Ivan." Tagline:
+  "Need a time? Ask Tim."
+- Tim's moods (asking, checking, found, booked, gone) each have a short CSS loop that stops under
+  `prefers-reduced-motion`.
+- `THEME=plain` keeps the unbranded pages for a deployment that is not ready to switch.
+
+## Working on it
+
+- Every change gets its own branch, its own git worktree off the newest `main` and an early draft
+  pull request. Pull requests are squash-merged one at a time.
+- Pull request titles are Conventional Commits. They decide the next version (see
+  [CONTRIBUTING.md](CONTRIBUTING.md)). A release tags a version and deploys nothing.
+- Deploying to production, merging and changing production secrets are a person's decision. Test
+  deploys go to separate test Workers.
