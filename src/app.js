@@ -10,6 +10,7 @@ import { Pages } from './surfaces/pages.js';
 import { HumanSurface } from './surfaces/human.js';
 import { enabledSurfaces } from './surfaces/catalog.js';
 import { refusalJson } from './surfaces/json.js';
+import { markup } from './surfaces/html.js';
 
 /**
  * One owner's Ask for a time service: the engine, its operations and the surfaces that expose them.
@@ -120,7 +121,7 @@ export class BookingApp {
         });
       const response = this.pages.page(
         'Calendar temporarily unavailable',
-        '<p>Please try again shortly.</p>',
+        markup`<p>Please try again shortly.</p>`,
         503,
         { mood: 'checking', say: "I can't reach the calendar right now." },
       );
