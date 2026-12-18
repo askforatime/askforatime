@@ -154,3 +154,7 @@ Ask for a time was extracted from `ivannovak/ivannovak-web` (`booking/cloudflare
 keeps its original Worker name, Durable Object class and migration tag; see
 [docs/cutover.md](docs/cutover.md). The key derivation salt in `src/core/crypto.js` carries its
 name and is the same for every deployment.
+
+## License
+
+[MIT](LICENSE). The fonts in `assets/fonts/` keep their own SIL Open Font License.

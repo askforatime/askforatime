@@ -2,7 +2,7 @@ import { face } from '../src/surfaces/tim.js';
 import { esc } from './markdown.mjs';
 
 export const ORIGIN = 'https://askforatime.com';
-export const REPO = 'https://github.com/ivannovak/askforatime';
+export const REPO = 'https://github.com/askforatime/askforatime';
 /** The early list for the hosted service: a page with the form, which site/worker.js handles. */
 export const EARLY_LIST = '/early-list/';
 
