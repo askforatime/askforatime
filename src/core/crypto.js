@@ -6,13 +6,20 @@ const raw = (str) => Uint8Array.from(atob(str), (c) => c.charCodeAt(0));
 export const url64 = (data) =>
   b64(data).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 const fromUrl = (text) => raw(text.replaceAll('-', '+').replaceAll('_', '/'));
+/**
+ * The HKDF salt for every key derived from BOOKING_KEY, in every deployment. It is not a secret.
+ * It carries the name of the first deployment, book.ivannovak.com; changing it would invalidate
+ * every manage link, offer and pass already issued, and every sealed refresh token.
+ */
+const KEY_SALT = 'ivannovak-booking-v1';
+
 export async function keys(encoded) {
   const secret = raw(encoded);
   if (secret.length !== 32) throw Error('Invalid server key');
   const root = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
   function derive(purpose, algorithm, ops) {
     return crypto.subtle.deriveKey(
-      { name: 'HKDF', hash: 'SHA-256', salt: bytes('ivannovak-booking-v1'), info: bytes(purpose) },
+      { name: 'HKDF', hash: 'SHA-256', salt: bytes(KEY_SALT), info: bytes(purpose) },
       root,
       algorithm,
       false,

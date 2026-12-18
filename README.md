@@ -4,10 +4,6 @@
 Cloudflare Worker with one SQLite-backed Durable Object, talks to Google Calendar, Gmail and
 Microsoft Graph directly, and needs no other service.
 
-It was extracted from `ivannovak/ivannovak-web` (`booking/cloudflare/`, commit `c752073`), where
-it serves book.ivannovak.com. That deploy keeps its original Worker name, Durable Object class
-and migration tag; see [docs/cutover.md](docs/cutover.md).
-
 ## What it does
 
 Every capability is an **operation**, declared once in `src/operations/catalog/`. Each surface
@@ -73,9 +69,9 @@ address (`passes.issue`), her agent sends it as `pass` and the booking is confir
 | `POLICY_JSON`        | Your policy                                                                                                                               |
 | `OWNER_TOKEN`        | Optional. A long random string that unlocks the owner operations                                                                          |
 
-`TRIAL_ACCESS_TOKEN` and `TRIAL_GUEST` put the whole host, machine surfaces included, behind a
-private trial. `SURFACES` lists the machine surfaces that are on (`api,mcp,a2a`); empty serves
-the pages alone.
+`TRIAL_ACCESS_TOKEN` and `TRIAL_GUEST` are optional. Together they put the whole host, machine
+surfaces included, behind a private trial in which bookings may invite only `TRIAL_GUEST`.
+`SURFACES` lists the machine surfaces that are on (`api,mcp,a2a`); empty serves the pages alone.
 
 ## The pages people see
 
@@ -99,7 +95,8 @@ npm run check           # wrangler deploy --dry-run
 CI runs all four on every pull request. Versions and releases come from Conventional Commit
 pull request titles; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-`test/legacy.test.js` is the original Worker's 19 tests with only their import paths changed.
+`test/legacy.test.js` is the original Worker's tests with only their import paths changed;
+its check of book.ivannovak.com's own schedules moved to `test/deploy-ivannovak.test.js`.
 `test/cutover.test.js` opens a ledger created by the original Worker and uses a manage link it
 issued. To add a capability, add one class to `src/operations/catalog/` and list it in
 `index.js`; `test/surfaces.test.js` fails if REST, MCP and A2A then disagree.
@@ -115,3 +112,11 @@ issued. To add a capability, add one class to `src/operations/catalog/` and list
 - **An audit log** of operations by channel. Bookings record their channel and agent label only.
 - **Stored A2A tasks.** `tasks/get` answers "not found"; a caller reads the booking instead.
 - **Hosted, multi-tenant operation.** One deployment serves one owner.
+
+## History
+
+Ask for a time was extracted from `ivannovak/ivannovak-web` (`booking/cloudflare/`, commit
+`c752073`), where it serves book.ivannovak.com. That deployment lives in `deploy/ivannovak/` and
+keeps its original Worker name, Durable Object class and migration tag; see
+[docs/cutover.md](docs/cutover.md). The key derivation salt in `src/core/crypto.js` carries its
+name and is the same for every deployment.

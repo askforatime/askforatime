@@ -512,26 +512,6 @@ test('organizer calendar adapter verifies conference and guest, preserves event 
 const livePolicy = JSON.parse(
   readFileSync(new URL('../deploy/ivannovak/policy.json', import.meta.url)),
 );
-test('published event policies match the confirmed Calendly schedules in local time', () => {
-  for (const n of [30, 60]) {
-    const p = livePolicy[n],
-      offered = grid(livePolicy, n, monday, undefined, 35);
-    assert.equal(p.owner_zone, 'America/Chicago');
-    assert.equal(p.daily_limit, n === 30 ? 6 : 4);
-    assert.equal(p.buffer_before_minutes, 0);
-    assert.equal(p.buffer_after_minutes, 0);
-    assert.equal(p.reminder_minutes, 1440);
-    assert.ok(
-      offered.every((t) => t >= monday + 1440 * MIN && t + n * MIN <= monday + 30 * 1440 * MIN),
-    );
-    const tuesday = offered.filter((t) => new Date(t).toISOString().startsWith('2026-12-15'));
-    assert.equal(tuesday[0], Date.parse('2026-12-15T19:00:00Z'));
-    assert.equal(tuesday.at(-1) + n * MIN, Date.parse('2026-12-15T22:00:00Z'));
-    assert.equal(tuesday.length, n === 30 ? 6 : 3);
-    assert.ok(tuesday.slice(1).every((v, i) => v - tuesday[i] === n * MIN));
-    assert.ok(offered.every((t) => ![0, 6].includes(new Date(t).getUTCDay())));
-  }
-});
 test('discussion, additional attendees and guest time zone persist through reschedule; reminder fires once on the new schedule', async () => {
   const { app, advance, sent } = fixture(3, livePolicy);
   const a = await offers(app, '/60min?zone=America/New_York');

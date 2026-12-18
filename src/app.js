@@ -69,11 +69,12 @@ export class BookingApp {
       await this.engine.signature(purpose, expected),
     );
   }
+  /** Whether the request may pass the private trial: always, unless the trial is on. */
   async trialAccess(request) {
-    const expected = this.env.TRIAL_ACCESS_TOKEN;
-    if (!expected) return true;
-    if (!this.env.TRIAL_GUEST) throw Error('Missing trial guest');
-    return this.matches('trial access', expected, this.bearer(request));
+    const { trial } = this.engine;
+    if (!trial.on) return true;
+    if (!trial.hasGuest) throw Error('Missing trial guest');
+    return this.matches('trial access', trial.token, this.bearer(request));
   }
   async fetch(request) {
     let diagnose = false,
@@ -103,7 +104,7 @@ export class BookingApp {
       }
       if (surface) return await surface.fetch(request, url, new Actor(channel, { owner }));
       diagnose =
-        !!this.env.TRIAL_ACCESS_TOKEN &&
+        this.engine.trial.on &&
         request.method === 'GET' &&
         !!this.human.route(url).type &&
         request.headers.get('X-Booking-Diagnostic') === '1';
