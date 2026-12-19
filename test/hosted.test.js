@@ -192,6 +192,16 @@ test('the default hours make a valid policy, and settings are checked before the
   assert.equal(checkSettings({ ...ok, days: [] }), null);
 });
 
+test('the account pages serve the brand fonts they ask for', async () => {
+  const h = hosted();
+  for (const name of ['nunito', 'baloo-2']) {
+    const font = await h.call('/fonts/' + name + '.woff2');
+    assert.equal(font.status, 200, name);
+    assert.equal(font.headers.get('Content-Type'), 'font/woff2');
+  }
+  assert.equal((await h.call('/fonts/missing.woff2')).status, 404);
+});
+
 test('a new owner claims a name, signs in with Google and lands on their page', async () => {
   const h = hosted();
   const start = await h.call('/start', { method: 'POST', body: { name: 'Sam' } });
