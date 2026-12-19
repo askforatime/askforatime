@@ -97,3 +97,22 @@ test('the self-host guide names every policy setting and every secret the Worker
   for (const v of ['PUBLIC_ORIGIN', 'OWNER_NAME', 'MEETING_TITLE', 'PRIVACY_URL', 'SURFACES'])
     assert.ok(table.has('`' + v + '`'), v);
 });
+
+test('every page links the privacy policy and terms that Google verification reads', () => {
+  for (const [path, html] of Object.entries(site)) {
+    if (!path.endsWith('.html')) continue;
+    assert.match(html, /href="\/privacy\/"/, path);
+    assert.match(html, /href="\/terms\/"/, path);
+  }
+  const privacy = site['privacy/index.html'];
+  assert.match(
+    privacy,
+    /adhere to the <a href="https:\/\/developers\.google\.com\/terms\/api-services-user-data-policy"/,
+  );
+  assert.match(privacy, /Limited Use requirements/);
+  assert.match(privacy, /train or improve\s+generalized AI or machine-learning models/);
+  for (const scope of ['calendar.events.freebusy', 'calendar.events.owned'])
+    assert.match(privacy, new RegExp('<code>' + scope.replace('.', '\\.') + '</code>'), scope);
+  assert.doesNotMatch(privacy, /gmail\.send/, 'the hosted service sends mail itself');
+  assert.match(site['terms/index.html'], /href="\/privacy\/"/);
+});

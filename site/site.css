@@ -739,3 +739,10 @@ h1.small {
     padding: 26px;
   }
 }
+
+/* Privacy and terms: one readable column */
+.legal {
+  max-width: 760px;
+  padding-top: 48px;
+  padding-bottom: 88px;
+}

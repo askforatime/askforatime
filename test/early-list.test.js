@@ -88,5 +88,7 @@ test('the site offers the form where people decide, and its pages exist', () => 
     assert.match(site[path], /<form class="signup" method="post" action="\/early-list">/, path);
   assert.ok(site['early-list/thanks/index.html']);
   assert.match(site._headers, /form-action 'self'/);
-  assert.doesNotMatch(Object.values(site).join(''), /mailto:/);
+  // The form replaces the mailto signup. Only the privacy policy and terms give an address.
+  for (const [path, contents] of Object.entries(site))
+    if (!/^(privacy|terms)\//.test(path)) assert.doesNotMatch(contents, /mailto:/, path);
 });
