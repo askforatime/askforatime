@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0](https://github.com/askforatime/askforatime/compare/v0.2.0...v0.3.0) (2026-12-19)
+
+
+### Features
+
+* **hosted:** run many owners from one Worker, with Google sign-in, Stripe and Resend ([#20](https://github.com/askforatime/askforatime/issues/20)) ([e8b346e](https://github.com/askforatime/askforatime/commit/e8b346e6395af2ec65479cd3d23a2a8ea88ea5eb))
+* **site:** add the privacy policy and terms that Google verification reads ([#19](https://github.com/askforatime/askforatime/issues/19)) ([e37bad0](https://github.com/askforatime/askforatime/commit/e37bad0faaf6999a46da5af34c9c1d36dcaa7c65))
+* **site:** collect the early list in Resend ([#16](https://github.com/askforatime/askforatime/issues/16)) ([d208a67](https://github.com/askforatime/askforatime/commit/d208a6768884701d5ca51adca7710ad5002e7b31))
+
 ## [0.2.0](https://github.com/askforatime/askforatime/compare/v0.1.0...v0.2.0) (2026-12-18)
 
 
