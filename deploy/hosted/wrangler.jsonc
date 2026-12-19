@@ -24,7 +24,7 @@
     "HOSTED_DOMAIN": "askforatime.com",
     "PRIVACY_URL": "https://askforatime.com/privacy/",
     "MAIL_FROM": "tim@askforatime.com",
-    "GOOGLE_CLIENT_ID": "",
+    "GOOGLE_CLIENT_ID": "828538500673-mvoiirasj8m69er1trpho02jb7rq13pj.apps.googleusercontent.com",
     "STRIPE_PRICE_YEARLY": "",
     "STRIPE_PRICE_TRIAL": "",
     "TRIAL_DAYS": "30"
@@ -49,7 +49,7 @@
         "HOSTED_DOMAIN": "askforatime.dev",
         "PRIVACY_URL": "https://askforatime.com/privacy/",
         "MAIL_FROM": "tim@askforatime.com",
-        "GOOGLE_CLIENT_ID": "",
+        "GOOGLE_CLIENT_ID": "828538500673-mvoiirasj8m69er1trpho02jb7rq13pj.apps.googleusercontent.com",
         "STRIPE_PRICE_YEARLY": "price_1UoTSjQJ21qRMYDuatmZsRHY",
         "STRIPE_PRICE_TRIAL": "price_1UoTSjQJ21qRMYDu8v2QNYoQ",
         "TRIAL_DAYS": "30"
