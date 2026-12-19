@@ -35,13 +35,14 @@ link.
 
 ## Price, trial and renewal
 
-- The hosted plan starts with a trial for $1. When the trial ends it becomes a yearly plan at
-  $20 a year, charged to the card you gave at checkout, and renews each year until you cancel.
+- The hosted plan starts with a trial for $0.99. When the trial ends it becomes the plan you
+  picked at checkout, $1.99 a month or $19.99 a year, charged to the card you gave there, and
+  renews each month or year until you cancel.
 - We show the trial length and the renewal date before you pay, and we email you before each
   yearly renewal.
 - You can cancel any time from your settings page. Your link keeps working to the end of the
-  period you paid for. If you cancel within 14 days of a yearly renewal, write to us and we
-  refund that renewal.
+  period you paid for. Payments, the $0.99 trial included, are not refunded, except where the law
+  says otherwise.
 - Prices include no tax unless the checkout page says so. If we change the price, we tell you at
   least 30 days before your next renewal, and you can cancel before it applies.
 - Payments are handled by Stripe, under its own terms. We never see your card.
