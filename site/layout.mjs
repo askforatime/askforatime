@@ -26,6 +26,12 @@ export const GUIDES = [
   { slug: 'share-your-link', short: 'Share your link' },
 ];
 
+/** The legal pages, each docs/legal/<slug>.md, served at /<slug>/. Google's review reads them. */
+export const LEGAL = [
+  { slug: 'privacy', short: 'Privacy' },
+  { slug: 'terms', short: 'Terms' },
+];
+
 const logo = (size = 36) =>
   face.replace('width="28" height="28"', 'width="' + size + '" height="' + size + '"');
 
@@ -62,7 +68,9 @@ export function footer() {
     REPO +
     '" rel="noopener">Source code</a><a href="' +
     EARLY_LIST +
-    '">Early list</a></nav>' +
+    '">Early list</a>' +
+    LEGAL.map((l) => '<a href="/' + l.slug + '/">' + l.short + '</a>').join('') +
+    '</nav>' +
     '</div></footer>'
   );
 }

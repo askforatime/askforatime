@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { motion, tim } from '../src/surfaces/tim.js';
 import { esc, frontMatter, render } from './markdown.mjs';
-import { EARLY_LIST, GUIDES, ORIGIN, REPO, favicon, page, signupForm } from './layout.mjs';
+import { EARLY_LIST, GUIDES, LEGAL, ORIGIN, REPO, favicon, page, signupForm } from './layout.mjs';
 import { home } from './home.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -26,6 +26,15 @@ export function guides() {
   });
 }
 
+/** Reads every legal page, with its front matter. */
+export function legal() {
+  return LEGAL.map((l) => {
+    const source = readFileSync(join(root, 'docs/legal', l.slug + '.md'), 'utf8'),
+      { meta, body } = frontMatter(source);
+    return { ...l, ...meta, source, body };
+  });
+}
+
 /** Where a link written for GitHub goes on the site. */
 export function siteLink(href) {
   if (/^(https?:|mailto:|#)/.test(href)) return href;
@@ -33,6 +42,8 @@ export function siteLink(href) {
     guide = /^(?:\.\/)?([a-z-]+)\.md$/.exec(path)?.[1];
   if (guide && GUIDES.some((g) => g.slug === guide))
     return '/guides/' + guide + '/' + (hash ? '#' + hash : '');
+  if (guide && LEGAL.some((l) => l.slug === guide))
+    return '/' + guide + '/' + (hash ? '#' + hash : '');
   // Anything else is a file in the repository, relative to docs/guides/.
   const file = new URL(path, 'https://x/docs/guides/').pathname.slice(1);
   return REPO + '/blob/main/' + file + (hash ? '#' + hash : '');
@@ -117,6 +128,28 @@ function guideIndex(all) {
         )
         .join('') +
       '</ul></section>',
+  });
+}
+
+function legalPage(doc) {
+  const { html } = render(doc.body, { link: siteLink });
+  return page({
+    title: doc.title,
+    description: doc.description,
+    path: '/' + doc.slug + '/',
+    body:
+      '<div class="guide-head"><div class="wrap">' +
+      tim('checking', 120) +
+      '<div class="lead"><h1>' +
+      esc(doc.title) +
+      '</h1><p class="big">' +
+      esc(doc.description) +
+      '</p><p class="crumbs">Last updated ' +
+      esc(doc.updated) +
+      '</p></div></div></div>' +
+      '<div class="wrap legal"><article class="prose">' +
+      html +
+      '</article></div>',
   });
 }
 
@@ -225,6 +258,7 @@ export function files() {
       _headers: HEADERS,
       ...earlyList(),
     };
+  for (const l of legal()) out[l.slug + '/index.html'] = legalPage(l);
   for (const g of all) {
     out['guides/' + g.slug + '/index.html'] = guidePage(g, all);
     out['guides/' + g.slug + '.md'] = g.source;
