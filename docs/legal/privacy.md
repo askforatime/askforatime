@@ -10,6 +10,8 @@ Ask for a time gives you a booking link that people and their AI assistants can 
 with you. This policy covers the hosted service at askforatime.com and the people it touches: the
 owners who have a link, the guests who book with them, and anyone who joins our early list.
 
+Ask for a time is run by Novak Web Solutions LLC ("NWS", "we", "us").
+
 If you run Ask for a time yourself from the open-source template, your copy runs in your own
 Cloudflare account and we never see its data. This policy does not apply to it.
 
