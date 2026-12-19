@@ -101,6 +101,7 @@ export default {
           secretKey: env.STRIPE_SECRET_KEY,
           webhookSecret: env.STRIPE_WEBHOOK_SECRET,
           yearlyPrice: env.STRIPE_PRICE_YEARLY,
+          monthlyPrice: env.STRIPE_PRICE_MONTHLY,
           trialPrice: env.STRIPE_PRICE_TRIAL,
           trialDays: env.TRIAL_DAYS,
           origin,

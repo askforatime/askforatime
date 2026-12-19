@@ -61,12 +61,13 @@ function hosted({ now = monday } = {}) {
     secretKey: 'sk_test',
     webhookSecret: 'whsec_test',
     yearlyPrice: 'price_year',
+    monthlyPrice: 'price_month',
     trialPrice: 'price_trial',
     trialDays: 30,
     origin: APP,
   });
-  billing.checkout = async (id, email) => {
-    checkouts.push({ id, email });
+  billing.checkout = async (id, email, period) => {
+    checkouts.push({ id, email, period });
     return 'https://checkout.stripe.com/c/pay/test';
   };
   const google = {
@@ -207,7 +208,7 @@ test('a new owner claims a name, signs in with Google and lands on their page', 
   assert.notEqual(record.refresh, person.refresh, 'the refresh token is stored sealed');
   const home = await h.call('/');
   assert.match(home.text, /sam\.askforatime\.test/);
-  assert.match(home.text, /Start for \$1/);
+  assert.match(home.text, /Start for \$0\.99/);
 });
 
 test('a new owner starts in their browser time zone and can replace their owner key', async () => {
@@ -366,7 +367,40 @@ test('Stripe webhooks start and end a plan, and an unsigned one is refused', asy
   }
 });
 
-test('checkout asks Stripe for the yearly plan with the trial and the $1 charge', () => {
+test('an owner picks a yearly or a monthly plan, and both start with the $0.99 trial', async () => {
+  const h = hosted();
+  await signedUp(h);
+  const home = await h.call('/');
+  assert.match(home.text, /Start for \$0\.99, then \$19\.99 a year/);
+  assert.match(home.text, /Start for \$0\.99, then \$1\.99 a month/);
+  await h.call('/checkout', { method: 'POST', body: { period: 'month' } });
+  await h.call('/checkout', { method: 'POST', body: { period: 'week' } });
+  assert.deepEqual(
+    h.checkouts.map((c) => c.period),
+    ['month', 'year'],
+  );
+  const asked = [];
+  const billing = new Billing({
+    yearlyPrice: 'py',
+    monthlyPrice: 'pm',
+    trialPrice: 'pt',
+    origin: APP,
+  });
+  billing.call = async (path, fields) => (
+    asked.push(fields),
+    { url: 'https://checkout.stripe.com/x' }
+  );
+  await billing.checkout('o1', 'a@b.c', 'month');
+  await billing.checkout('o1', 'a@b.c');
+  assert.deepEqual(
+    asked.map((f) => f.line_items[0].price),
+    ['pm', 'py'],
+  );
+  assert.equal(asked[0].line_items[1].price, 'pt');
+  assert.deepEqual(new Billing({ yearlyPrice: 'py' }).periods, ['year']);
+});
+
+test('checkout asks Stripe for the yearly plan with the trial and the $0.99 charge', () => {
   const fields = form({
     mode: 'subscription',
     line_items: {

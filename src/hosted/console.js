@@ -37,6 +37,8 @@ const ZONES = (() => {
     return [];
   }
 })();
+/** What each plan length costs, as the account page says it. Stripe's prices must match. */
+const PRICES = { trial: '$0.99', year: '$19.99 a year', month: '$1.99 a month' };
 const date = (seconds) =>
   new Date(seconds * 1000).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 
@@ -113,7 +115,7 @@ export class Console {
     const form = await request.formData().catch(() => new FormData());
     switch (route) {
       case 'POST /checkout':
-        return this.checkout(owner);
+        return this.checkout(owner, form.get('period'));
       case 'POST /billing':
         return this.portal(owner);
       case 'POST /settings':
@@ -132,7 +134,7 @@ export class Console {
   welcome(message = '') {
     return this.page(
       'Get your link',
-      markup`${message && markup`<p><strong>${message}</strong></p>`}<p>Pick a name for your link. Then sign in with Google, which also connects your calendar. It’s $1 to try, then $20 a year.</p><form method="post" action="/start"><input type="hidden" name="zone"><label>Your link <input name="name" required minlength="3" maxlength="30" pattern="[a-zA-Z][a-zA-Z0-9-]{2,29}" autocomplete="off" placeholder="sam"></label><p class="fine">It will be <code>name.${this.linkDomain}</code>.</p><button>Continue with Google</button></form><p>Already have a link? <a href="/signin">Sign in</a>.</p><p class="fine">Tim reads only when you’re busy, and changes only the meetings he books. <a href="https://askforatime.com/privacy/">Privacy</a> · <a href="https://askforatime.com/terms/">Terms</a></p><script src="/console.js" defer></script>`,
+      markup`${message && markup`<p><strong>${message}</strong></p>`}<p>Pick a name for your link. Then sign in with Google, which also connects your calendar. It’s $0.99 to try, then $1.99 a month or $19.99 a year.</p><form method="post" action="/start"><input type="hidden" name="zone"><label>Your link <input name="name" required minlength="3" maxlength="30" pattern="[a-zA-Z][a-zA-Z0-9-]{2,29}" autocomplete="off" placeholder="sam"></label><p class="fine">It will be <code>name.${this.linkDomain}</code>.</p><button>Continue with Google</button></form><p>Already have a link? <a href="/signin">Sign in</a>.</p><p class="fine">Tim reads only when you’re busy, and changes only the meetings he books. <a href="https://askforatime.com/privacy/">Privacy</a> · <a href="https://askforatime.com/terms/">Terms</a></p><script src="/console.js" defer></script>`,
       200,
       { mood: 'asking', say: 'Let’s get you a link.' },
     );
@@ -190,7 +192,7 @@ export class Console {
     const started = ['trialing', 'active', 'past_due'].includes(billing.status);
     const plan = started
       ? markup`<p>Plan: <strong>${PLAN[billing.status]}</strong>${billing.renews && markup`, renews ${date(billing.renews)}`}${billing.ends && markup`, ends ${date(billing.ends)}`}.</p><form method="post" action="/billing"><button class="quiet">Manage billing or cancel</button></form>`
-      : markup`<p>Your link starts taking bookings once your plan starts: $1 for the trial, then $20 a year. You can cancel any time.</p><form method="post" action="/checkout"><button>Start for $1</button></form>`;
+      : markup`<p>Your link starts taking bookings once your plan starts. It’s ${PRICES.trial} for the trial, then ${this.billing.periods.map((p) => PRICES[p]).join(' or ')}. You can cancel any time.</p><form method="post" action="/checkout">${this.billing.periods.map((p) => markup`<button name="period" value="${p}"${p === 'year' ? '' : markup` class="quiet"`}>Start for ${PRICES.trial}, then ${PRICES[p]}</button>`)}</form>`;
     const chips = (field, values, chosen, label) =>
       values.map(
         (v) =>
@@ -219,11 +221,13 @@ export class Console {
       },
     );
   }
-  async checkout(id) {
+  async checkout(id, period) {
     const record = await this.owner(id).describe();
     // One plan per owner: a second click goes to the plan that already exists.
     if (record.billing.subscription && record.billing.status !== 'canceled') return this.portal(id);
-    return this.go(await this.billing.checkout(id, record.email));
+    return this.go(
+      await this.billing.checkout(id, record.email, period === 'month' ? 'month' : 'year'),
+    );
   }
   async portal(id) {
     const record = await this.owner(id).describe();

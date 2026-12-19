@@ -16,15 +16,24 @@ export function form(fields, prefix = '', out = new URLSearchParams()) {
 
 /**
  * Billing through Stripe's hosted pages, so no card ever reaches the service. A plan is a
- * yearly subscription (`STRIPE_PRICE_YEARLY`, $20) that starts with a trial, plus a one-time
- * $1 (`STRIPE_PRICE_TRIAL`) charged at checkout. Cancelling and card changes happen in Stripe's
+ * yearly (`STRIPE_PRICE_YEARLY`) or monthly (`STRIPE_PRICE_MONTHLY`) subscription that starts
+ * with a trial, plus a one-time $0.99 (`STRIPE_PRICE_TRIAL`) charged at checkout. Cancelling and card changes happen in Stripe's
  * billing portal.
  */
 export class Billing {
-  constructor({ secretKey, webhookSecret, yearlyPrice, trialPrice, trialDays, origin }) {
+  constructor({
+    secretKey,
+    webhookSecret,
+    yearlyPrice,
+    monthlyPrice,
+    trialPrice,
+    trialDays,
+    origin,
+  }) {
     this.secretKey = secretKey;
     this.webhookSecret = webhookSecret;
     this.yearlyPrice = yearlyPrice;
+    this.monthlyPrice = monthlyPrice || '';
     this.trialPrice = trialPrice;
     this.trialDays = Number(trialDays) || 30;
     this.origin = origin;
@@ -36,13 +45,18 @@ export class Billing {
       body: fields && form(fields),
     });
   }
-  async checkout(owner, email) {
+  /** The plan lengths on offer: a year always, a month when it has a price. */
+  get periods() {
+    return this.monthlyPrice ? ['year', 'month'] : ['year'];
+  }
+  async checkout(owner, email, period = 'year') {
+    const price = period === 'month' && this.monthlyPrice ? this.monthlyPrice : this.yearlyPrice;
     const session = await this.call('/checkout/sessions', {
       mode: 'subscription',
       client_reference_id: owner,
       customer_email: email,
       line_items: {
-        0: { price: this.yearlyPrice, quantity: 1 },
+        0: { price, quantity: 1 },
         1: { price: this.trialPrice, quantity: 1 },
       },
       subscription_data: { trial_period_days: this.trialDays, metadata: { owner } },

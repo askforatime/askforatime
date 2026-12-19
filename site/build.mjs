@@ -188,7 +188,7 @@ function earlyList() {
       EARLY_LIST,
       'asking',
       'Join the early list',
-      'The hosted Ask for a time is opening soon: your own link at askforatime.com, $1 to try, then $20 a year. Leave your email and Tim will write once, the day it opens.',
+      'The hosted Ask for a time is opening soon: your own link at askforatime.com, $0.99 to try, then $1.99 a month or $19.99 a year. Leave your email and Tim will write once, the day it opens.',
       signupForm('Count me in') +
         '<p>Can\'t wait? <a href="/guides/self-host/">Run it yourself</a>, free.</p>',
     ),
@@ -216,7 +216,7 @@ function llms(all) {
     '',
     '> A booking link that works for people and for their AI assistants. Each link speaks MCP, OpenAPI (REST), A2A and a CLI, and describes itself at /.well-known/ai-catalog.json and /llms.txt on its own host. Bookings made by assistants are held until the guest confirms by email, unless the owner issued a pass.',
     '',
-    'Free to run yourself on Cloudflare; hosted at askforatime.com for $20 a year after a $1 trial (opening soon).',
+    'Free to run yourself on Cloudflare; hosted at askforatime.com for $1.99 a month or $19.99 a year after a $0.99 trial (opening soon).',
     '',
     '## Guides',
     ...all.map(
