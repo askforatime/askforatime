@@ -10,7 +10,7 @@ Ask for a time is a free, open template. You deploy it to your own Cloudflare ac
 meetings on your own Google calendar, and your bookings never leave your account. The first
 setup takes about 45 minutes, most of it in Google's console. After that, updates are one command.
 
-> Rather not do the setup? [Let us host it](hosted.md) for $20 a year, with a $1 trial.
+> Rather not do the setup? [Let us host it](hosted.md) for $1.99 a month or $19.99 a year, after a $0.99 trial.
 
 ## What you need
 

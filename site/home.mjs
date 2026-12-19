@@ -78,8 +78,8 @@ export function home() {
     '<section id="ways" class="tint"><div class="wrap block"><div class="intro"><h2>Two ways to get Tim.</h2>' +
     '<p>Booking with you is always free for your guests and their assistants.</p></div>' +
     '<div class="grid two">' +
-    '<div class="card plan"><h3>Let us host it</h3><p class="price">$20 a year</p>' +
-    '<p>Same Tim, nothing to set up. Pick a name, connect your calendar, and your link is live in two minutes. Try it for $1.</p>' +
+    '<div class="card plan"><h3>Let us host it</h3><p class="price">$19.99 a year</p>' +
+    '<p>Same Tim, nothing to set up. Pick a name, connect your calendar, and your link is live in two minutes. Try it for $0.99, then $1.99 a month or $19.99 a year.</p>' +
     '<ul class="ticks"><li>you.askforatime.com</li><li>Google Calendar</li><li>Works with AI assistants</li><li>Nothing to install or update</li></ul>' +
     '<p class="soon">Opening soon</p>' +
     signupForm() +

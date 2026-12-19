@@ -34,16 +34,16 @@ derived from `HOSTED_KEY` and the owner id, its Google grant is the one the owne
 (`src/core/providers/resend.js`). One `OwnerDirectory` object maps link names, Google accounts and
 Stripe customers to owner ids, so a name is claimed in one place.
 
-| Path                      | Holds                                                                                     |
-| ------------------------- | ----------------------------------------------------------------------------------------- |
-| `src/hosted/worker.js`    | The entry: `APP_HOST` goes to the account pages, `<name>.HOSTED_DOMAIN` to that owner     |
-| `src/hosted/console.js`   | The account pages: claim a name, sign in, start the plan, hours, delete, Stripe's webhook |
-| `src/hosted/owner.js`     | `HostedOwner`: the owner's record, their settings as booking settings, and the app        |
-| `src/hosted/directory.js` | `Directory`: names, Google accounts and Stripe customers to owner ids                     |
-| `src/hosted/google.js`    | Sign in with Google, which is also calendar consent (PKCE, state cookie)                  |
-| `src/hosted/stripe.js`    | Checkout ($1 now, $20 a year after the trial), the billing portal and webhook checks      |
-| `src/hosted/session.js`   | The signed, host-only session cookie                                                      |
-| `src/hosted/names.js`     | Which link names are allowed                                                              |
+| Path                      | Holds                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| `src/hosted/worker.js`    | The entry: `APP_HOST` goes to the account pages, `<name>.HOSTED_DOMAIN` to that owner            |
+| `src/hosted/console.js`   | The account pages: claim a name, sign in, start the plan, hours, delete, Stripe's webhook        |
+| `src/hosted/owner.js`     | `HostedOwner`: the owner's record, their settings as booking settings, and the app               |
+| `src/hosted/directory.js` | `Directory`: names, Google accounts and Stripe customers to owner ids                            |
+| `src/hosted/google.js`    | Sign in with Google, which is also calendar consent (PKCE, state cookie)                         |
+| `src/hosted/stripe.js`    | Checkout ($0.99 now, then $1.99 a month or $19.99 a year), the billing portal and webhook checks |
+| `src/hosted/session.js`   | The signed, host-only session cookie                                                             |
+| `src/hosted/names.js`     | Which link names are allowed                                                                     |
 
 A link takes bookings while its Stripe subscription is `trialing`, `active` or `past_due` and the
 owner has not paused it. Deleting an account cancels the subscription, revokes the Google grant
