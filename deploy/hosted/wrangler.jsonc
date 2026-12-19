@@ -1,0 +1,69 @@
+{
+  // The hosted Ask for a time: account pages at my.askforatime.com and each owner's link at
+  // <name>.askforatime.com. Apart from book.ivannovak.com (deploy/ivannovak) and the site
+  // (deploy/site). Needs a proxied wildcard DNS record (* AAAA 100::) on the zone, so every
+  // subdomain reaches the route; askforatime.com and www keep their own custom domains, which
+  // win over routes.
+  //   npx wrangler deploy -c deploy/hosted/wrangler.jsonc --env test   the test copy
+  //   npx wrangler deploy -c deploy/hosted/wrangler.jsonc --env=""      production
+  // Secrets, set once per environment with `npx wrangler secret put NAME -c ... --env ...`:
+  //   HOSTED_KEY             32 random bytes, base64. Every owner's booking key and the
+  //                          session cookie derive from it; changing it breaks every link.
+  //   GOOGLE_CLIENT_SECRET   the "Ask for a time" OAuth client's secret
+  //   STRIPE_SECRET_KEY      a restricted key: Checkout Sessions, Billing Portal, Subscriptions
+  //   STRIPE_WEBHOOK_SECRET  the whsec_ of the endpoint https://<APP_HOST>/stripe/webhook
+  //   RESEND_API_KEY         a sending-only key for the MAIL_FROM domain
+  "name": "askforatime-hosted",
+  "main": "../../src/hosted/worker.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": {
+    "APP_HOST": "my.askforatime.com",
+    "HOSTED_DOMAIN": "askforatime.com",
+    "PRIVACY_URL": "https://askforatime.com/privacy/",
+    "MAIL_FROM": "tim@askforatime.com",
+    "GOOGLE_CLIENT_ID": "828538500673-mvoiirasj8m69er1trpho02jb7rq13pj.apps.googleusercontent.com",
+    "STRIPE_PRICE_YEARLY": "",
+    "STRIPE_PRICE_TRIAL": "",
+    "TRIAL_DAYS": "30"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "OWNERS", "class_name": "OwnerCalendar" },
+      { "name": "DIRECTORY", "class_name": "OwnerDirectory" }
+    ]
+  },
+  "migrations": [{ "tag": "hosted-v1", "new_sqlite_classes": ["OwnerCalendar", "OwnerDirectory"] }],
+  "routes": [
+    { "pattern": "my.askforatime.com", "custom_domain": true },
+    { "pattern": "*.askforatime.com/*", "zone_name": "askforatime.com" }
+  ],
+  "env": {
+    // A test copy on askforatime.dev, with Stripe test-mode keys and its own HOSTED_KEY.
+    "test": {
+      "name": "askforatime-hosted-test",
+      "vars": {
+        "APP_HOST": "my.askforatime.dev",
+        "HOSTED_DOMAIN": "askforatime.dev",
+        "PRIVACY_URL": "https://askforatime.com/privacy/",
+        "MAIL_FROM": "tim@askforatime.com",
+        "GOOGLE_CLIENT_ID": "828538500673-mvoiirasj8m69er1trpho02jb7rq13pj.apps.googleusercontent.com",
+        "STRIPE_PRICE_YEARLY": "price_1UoTSjQJ21qRMYDuatmZsRHY",
+        "STRIPE_PRICE_TRIAL": "price_1UoTSjQJ21qRMYDu8v2QNYoQ",
+        "TRIAL_DAYS": "30"
+      },
+      "durable_objects": {
+        "bindings": [
+          { "name": "OWNERS", "class_name": "OwnerCalendar" },
+          { "name": "DIRECTORY", "class_name": "OwnerDirectory" }
+        ]
+      },
+      "routes": [
+        { "pattern": "my.askforatime.dev", "custom_domain": true },
+        { "pattern": "*.askforatime.dev/*", "zone_name": "askforatime.dev" }
+      ]
+    }
+  }
+}

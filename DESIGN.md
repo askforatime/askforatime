@@ -11,11 +11,18 @@ this file in the same pull request and say why.
   people and their AI assistants use the same way.
 - **People see only three screens:** calendar consent, the slot picker and the manage link. No
   accounts, no sign-up, no dashboard. A new need is met by an operation, not a screen.
+- **The hosted service bends this for owners only.** A hosted owner signs in with Google (which is
+  also calendar consent), pays through Stripe's own pages and has one settings page at
+  my.askforatime.com. Guests still see only the slot picker and the manage link, and an owner's
+  booking service is the same code a self-hoster runs.
 - **A person stays in charge.** A booking an agent asks for is held until the guest confirms it on
   the web, from the email it gets. Only a pass the owner issued lets an agent book directly.
   Confirming a hold is web-only, on every surface, Slack included.
 - **It is free to run yourself.** The template deploys to one owner's Cloudflare account with no
   other service. The hosted layer stays thin and flat-priced.
+- **The hosted layer asks for as little as it can.** It requests no Gmail scope: booking mail goes
+  through Resend from the service's own domain, and replies go to the owner. Its only sensitive
+  Google scope is `calendar.events.owned`.
 
 ## One operation, many surfaces
 

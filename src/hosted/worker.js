@@ -1,0 +1,117 @@
+import { DurableObject } from 'cloudflare:workers';
+import { Branding } from '../core/branding.js';
+import { Pages } from '../surfaces/pages.js';
+import { Console } from './console.js';
+import { Directory } from './directory.js';
+import { GoogleSignIn } from './google.js';
+import { nameOfHost } from './names.js';
+import { HostedOwner } from './owner.js';
+import { Sessions } from './session.js';
+import { Billing } from './stripe.js';
+
+/**
+ * The hosted Ask for a time: the account pages at APP_HOST (my.askforatime.com) and every
+ * owner's link at <name>.HOSTED_DOMAIN. Each owner is one Durable Object running the same
+ * BookingApp a self-hosted copy runs; one Directory object maps names and accounts to owners.
+ * Deployed apart from book.ivannovak.com and the site, with deploy/hosted/wrangler.jsonc.
+ */
+export class OwnerCalendar extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.owner = new HostedOwner(ctx.storage, env, { defer: (work) => ctx.waitUntil(work) });
+  }
+  fetch(request) {
+    return this.owner.fetch(request);
+  }
+  alarm() {
+    return this.owner.alarm();
+  }
+  describe() {
+    return this.owner.describe();
+  }
+  signIn(details) {
+    return this.owner.signIn(details);
+  }
+  update(changes) {
+    this.owner.update(changes);
+  }
+  billing(state) {
+    this.owner.billing(state);
+  }
+  newKey() {
+    this.owner.newKey();
+  }
+  erase() {
+    return this.owner.erase();
+  }
+}
+
+export class OwnerDirectory extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.directory = new Directory(ctx.storage.sql);
+  }
+  ownerOfName(name) {
+    return this.directory.ownerOfName(name);
+  }
+  ownerOfSubject(subject) {
+    return this.directory.ownerOfSubject(subject);
+  }
+  ownerOfCustomer(customer) {
+    return this.directory.ownerOfCustomer(customer);
+  }
+  claim(name, owner) {
+    return this.directory.claim(name, owner);
+  }
+  register(subject, owner) {
+    return this.directory.register(subject, owner);
+  }
+  linkCustomer(customer, owner) {
+    this.directory.linkCustomer(customer, owner);
+  }
+  forget(owner) {
+    this.directory.forget(owner);
+  }
+}
+
+function parts(env) {
+  const origin = 'https://' + env.APP_HOST;
+  const directory = env.DIRECTORY.get(env.DIRECTORY.idFromName('directory'));
+  const owner = (id) => env.OWNERS.get(env.OWNERS.idFromName(id));
+  return { origin, directory, owner };
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const { origin, directory, owner } = parts(env);
+    if (url.protocol === 'https:' && url.hostname === env.APP_HOST)
+      return new Console({
+        origin,
+        linkDomain: env.HOSTED_DOMAIN,
+        directory,
+        owner,
+        sessions: new Sessions(env.HOSTED_KEY),
+        google: new GoogleSignIn({
+          clientId: env.GOOGLE_CLIENT_ID,
+          clientSecret: env.GOOGLE_CLIENT_SECRET,
+          redirect: origin + '/auth/google',
+        }),
+        billing: new Billing({
+          secretKey: env.STRIPE_SECRET_KEY,
+          webhookSecret: env.STRIPE_WEBHOOK_SECRET,
+          yearlyPrice: env.STRIPE_PRICE_YEARLY,
+          trialPrice: env.STRIPE_PRICE_TRIAL,
+          trialDays: env.TRIAL_DAYS,
+          origin,
+        }),
+      }).fetch(request);
+    const name = url.protocol === 'https:' ? nameOfHost(url.hostname, env.HOSTED_DOMAIN) : '';
+    const id = name && (await directory.ownerOfName(name));
+    if (id) return owner(id).fetch(request);
+    return new Pages(new Branding({ OWNER_NAME: 'Ask for a time' })).page('No link here', '', 404, {
+      mood: 'gone',
+      say: 'There’s no link at this address.',
+    });
+  },
+};

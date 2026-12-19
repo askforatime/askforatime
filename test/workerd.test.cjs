@@ -60,6 +60,7 @@ test(
       'providers/availability.js',
       'providers/google-calendar.js',
       'providers/mail.js',
+      'providers/resend.js',
       'schedule.js',
       'guests.js',
       'crypto.js',

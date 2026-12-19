@@ -16,7 +16,7 @@ anywhere someone might ask for your time.
 | `https://book.yourname.com/`      | Tim lists all your meetings and the guest picks one        |
 | `https://book.yourname.com/intro` | You know which meeting you want, such as a 30-minute intro |
 
-On the hosted service the same holds for `askforatime.com/you` and `askforatime.com/you/intro`.
+On the hosted service the same holds for `you.askforatime.com` and `you.askforatime.com/30min`.
 
 ## In your email signature
 

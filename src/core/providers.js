@@ -5,13 +5,16 @@ import { OAuthGrants } from './providers/grants.js';
 import { Availability } from './providers/availability.js';
 import { GoogleCalendar } from './providers/google-calendar.js';
 import { carriesInvitation, composeMessage } from './providers/mail.js';
+import { ResendMail } from './providers/resend.js';
 
 export { RemoteError } from './providers/remote.js';
 
 /**
  * Everything the engine asks of the outside world, from `OWNER_CONFIG_JSON`: busy times from
  * every configured calendar, the organizer calendar it writes bookings to, and Gmail. This is
- * the only code that leaves the Worker; the parts live in ./providers/.
+ * the only code that leaves the Worker; the parts live in ./providers/. With
+ * `MAIL_PROVIDER=resend` booking mail goes through Resend (`RESEND_API_KEY`, `MAIL_FROM`)
+ * instead of the organizer's Gmail, as the hosted service does.
  *
  * The engine relies on: busy, get, create, discardable, discard, check, invite, move, cancel
  * and mail. test/support.js has an in-memory stand-in with the same shape.
@@ -37,6 +40,13 @@ export class Providers {
       tokens,
       brand: this.brand,
     });
+    if (env.MAIL_PROVIDER === 'resend')
+      this.resend = new ResendMail({
+        apiKey: env.RESEND_API_KEY,
+        from: env.MAIL_FROM,
+        brand: this.brand,
+        destination: this.destination,
+      });
   }
   token(provider, account) {
     return this.grants.token(provider, account);
@@ -68,10 +78,11 @@ export class Providers {
   cancel(row, event, manage) {
     return this.calendar.cancel(row, event, manage);
   }
-  /** Sends one mail about a booking from the organizer's Gmail and returns Gmail's message id. */
+  /** Sends one mail about a booking, from Gmail or Resend, and returns the message id. */
   async mail(row, kind, event, url) {
     if (carriesInvitation(kind) && !this.check(row, event, row.start, { guest: true, manage: url }))
       throw Error('Unverified invitation');
+    if (this.resend) return this.resend.send(row, kind, event, url);
     const content = composeMessage(row, kind, event, url, {
       brand: this.brand,
       destination: this.destination,
