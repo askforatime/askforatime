@@ -96,6 +96,9 @@ export class Console {
           'X-Content-Type-Options': 'nosniff',
         },
       });
+    const font = /^\/fonts\/([a-z0-9-]+)\.woff2$/.exec(url.pathname)?.[1];
+    if (font && request.method === 'GET')
+      return this.pages.font(font) ?? this.page('Page not found', '', 404, { mood: 'gone' });
     if (request.method === 'POST' && request.headers.get('Origin') !== this.origin)
       return this.page('Something went wrong', '', 403, { mood: 'gone' });
     const owner = await this.sessions.owner(request);
