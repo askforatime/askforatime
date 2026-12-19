@@ -50,8 +50,8 @@
         "PRIVACY_URL": "https://askforatime.com/privacy/",
         "MAIL_FROM": "tim@askforatime.com",
         "GOOGLE_CLIENT_ID": "",
-        "STRIPE_PRICE_YEARLY": "",
-        "STRIPE_PRICE_TRIAL": "",
+        "STRIPE_PRICE_YEARLY": "price_1UoTSjQJ21qRMYDuatmZsRHY",
+        "STRIPE_PRICE_TRIAL": "price_1UoTSjQJ21qRMYDu8v2QNYoQ",
         "TRIAL_DAYS": "30"
       },
       "durable_objects": {
