@@ -210,6 +210,33 @@ test('a new owner claims a name, signs in with Google and lands on their page', 
   assert.match(home.text, /Start for \$1/);
 });
 
+test('a new owner starts in their browser time zone and can replace their owner key', async () => {
+  const h = hosted();
+  await h.call('/start', { method: 'POST', body: { name: 'sam', zone: 'America/Chicago' } });
+  await h.call('/auth/google?state=st&code=ok');
+  const id = h.directory.ownerOfName('sam');
+  assert.equal(h.owner(id).describe().settings.zone, 'America/Chicago');
+  const key = h.owner(id).describe().ownerToken;
+  const home = await h.call('/');
+  assert.match(home.text, /<option value="America\/Chicago" selected>/);
+  assert.match(home.text, /<details><summary>Show my owner key/);
+  const fresh = await h.call('/key', { method: 'POST' });
+  assert.equal(fresh.headers.get('Location'), '/?key=new');
+  assert.notEqual(h.owner(id).describe().ownerToken, key);
+  const script = await h.call('/console.js');
+  assert.match(script.headers.get('Content-Type'), /javascript/);
+});
+
+test("a zone that isn't one falls back to the default", async () => {
+  const h = hosted();
+  await h.call('/start', { method: 'POST', body: { name: 'sam', zone: 'Mars/Base' } });
+  await h.call('/auth/google?state=st&code=ok');
+  assert.equal(
+    h.owner(h.directory.ownerOfName('sam')).describe().settings.zone,
+    'America/New_York',
+  );
+});
+
 test('a wrong state, a taken name or a refused calendar permission makes no owner', async () => {
   const h = hosted();
   await h.call('/start', { method: 'POST', body: { name: 'sam' } });

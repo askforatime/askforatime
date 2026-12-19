@@ -38,6 +38,9 @@ export class OwnerCalendar extends DurableObject {
   billing(state) {
     this.owner.billing(state);
   }
+  newKey() {
+    this.owner.newKey();
+  }
   erase() {
     return this.owner.erase();
   }

@@ -17,6 +17,8 @@ export const DEFAULT_SETTINGS = {
   lengths: [30],
 };
 
+const newToken = () => b64(crypto.getRandomValues(new Uint8Array(24))).replace(/[+/=]/g, '');
+
 /** The booking key of one owner, derived from the service key, so no two owners share one. */
 export async function ownerKey(serviceKey, owner) {
   const secret = Uint8Array.from(atob(serviceKey), (c) => c.charCodeAt(0));
@@ -53,15 +55,22 @@ export function policyOf(settings) {
   };
 }
 
+/** The IANA name of a time zone, or '' when it isn't one. */
+export function zoneOf(name) {
+  if (!name) return '';
+  try {
+    return new Intl.DateTimeFormat('en-US', { timeZone: name }).resolvedOptions().timeZone;
+  } catch {
+    return '';
+  }
+}
+
 /** Checks settings sent from the settings page, and returns them in their stored form. */
 export function checkSettings(input) {
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
   const days = DAYS.filter((d) => input.days?.includes(d));
   const lengths = [15, 30, 45, 60].filter((m) => input.lengths?.map(Number).includes(m));
-  let zone = '';
-  try {
-    zone = new Intl.DateTimeFormat('en-US', { timeZone: input.zone }).resolvedOptions().timeZone;
-  } catch {}
+  const zone = zoneOf(input.zone);
   if (!zone || !days.length || !lengths.length) return null;
   if (!time.test(input.start) || !time.test(input.end) || input.start >= input.end) return null;
   return { zone, days, start: input.start, end: input.end, lengths };
@@ -107,16 +116,16 @@ export class HostedOwner {
   }
   /**
    * Creates the owner on their first sign-in, or refreshes their Google grant on a later one.
-   * The refresh token is sealed with the owner's own key before it is stored.
+   * The refresh token is sealed with the owner's own key before it is stored. A new owner's
+   * hours start in the time zone their browser reported, when it sent one.
    */
-  async signIn({ id, name, email, subject, displayName, refresh }) {
+  async signIn({ id, name, email, subject, displayName, refresh, zone }) {
     const existing = this.record;
     if (existing && existing.id !== id) throw Error('Owner mismatch');
     const sealed = refresh
       ? await seal((await this.keys(id)).storage, 'hosted refresh', refresh)
       : existing?.refresh;
     if (!sealed) throw Error('Missing refresh token');
-    const token = crypto.getRandomValues(new Uint8Array(24));
     return this.save({
       id,
       name: existing?.name ?? name,
@@ -124,12 +133,19 @@ export class HostedOwner {
       subject,
       displayName: existing?.displayName ?? displayName ?? email.split('@')[0],
       refresh: sealed,
-      ownerToken: existing?.ownerToken ?? b64(token).replace(/[+/=]/g, ''),
-      settings: existing?.settings ?? DEFAULT_SETTINGS,
+      ownerToken: existing?.ownerToken ?? newToken(),
+      settings: existing?.settings ?? {
+        ...DEFAULT_SETTINGS,
+        zone: zoneOf(zone) || DEFAULT_SETTINGS.zone,
+      },
       paused: existing?.paused ?? false,
       billing: existing?.billing ?? { status: 'none' },
       created: existing?.created ?? Date.now(),
     });
+  }
+  /** Replaces the owner key, so an assistant holding the old one loses access. */
+  newKey() {
+    return this.update({ ownerToken: newToken() });
   }
   update(changes) {
     const record = this.record;

@@ -4,7 +4,7 @@ import { markup } from '../surfaces/html.js';
 import { Pages } from '../surfaces/pages.js';
 import { cookies } from './session.js';
 import { normalName } from './names.js';
-import { DAYS, checkSettings } from './owner.js';
+import { DAYS, checkSettings, zoneOf } from './owner.js';
 import { planChange } from './stripe.js';
 
 const OAUTH_COOKIE = '__Host-aft-oauth';
@@ -26,6 +26,17 @@ const DAY_NAMES = {
   sat: 'Sat',
   sun: 'Sun',
 };
+/** Fills in the browser's time zone at sign-up and turns on the copy button for the owner key. */
+const SCRIPT =
+  "const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;for(const i of document.querySelectorAll('input[type=hidden][name=zone]'))i.value=zone;" +
+  "for(const b of document.querySelectorAll('[data-copy]')){b.hidden=false;b.addEventListener('click',async()=>{await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);b.textContent='Copied';});}";
+const ZONES = (() => {
+  try {
+    return Intl.supportedValuesOf('timeZone');
+  } catch {
+    return [];
+  }
+})();
 const date = (seconds) =>
   new Date(seconds * 1000).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 
@@ -75,6 +86,14 @@ export class Console {
     const url = new URL(request.url);
     const route = request.method + ' ' + url.pathname;
     if (route === 'POST /stripe/webhook') return this.webhook(request);
+    if (route === 'GET /console.js')
+      return new Response(SCRIPT, {
+        headers: {
+          'Content-Type': 'text/javascript; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
     if (request.method === 'POST' && request.headers.get('Origin') !== this.origin)
       return this.page('Something went wrong', '', 403, { mood: 'gone' });
     const owner = await this.sessions.owner(request);
@@ -102,6 +121,9 @@ export class Console {
       case 'POST /pause':
         await this.owner(owner).update({ paused: form.get('paused') === '1' });
         return this.go('/');
+      case 'POST /key':
+        await this.owner(owner).newKey();
+        return this.go('/?key=new');
       case 'POST /delete':
         return this.delete(owner, form);
     }
@@ -110,7 +132,7 @@ export class Console {
   welcome(message = '') {
     return this.page(
       'Get your link',
-      markup`${message && markup`<p><strong>${message}</strong></p>`}<p>Pick a name for your link. Then sign in with Google, which also connects your calendar. It’s $1 to try, then $20 a year.</p><form method="post" action="/start"><label>Your link <input name="name" required minlength="3" maxlength="30" pattern="[a-zA-Z][a-zA-Z0-9-]{2,29}" autocomplete="off" placeholder="sam"></label><p class="fine">It will be <code>name.${this.linkDomain}</code>.</p><button>Continue with Google</button></form><p>Already have a link? <a href="/signin">Sign in</a>.</p><p class="fine">Tim reads only when you’re busy, and changes only the meetings he books. <a href="https://askforatime.com/privacy/">Privacy</a> · <a href="https://askforatime.com/terms/">Terms</a></p>`,
+      markup`${message && markup`<p><strong>${message}</strong></p>`}<p>Pick a name for your link. Then sign in with Google, which also connects your calendar. It’s $1 to try, then $20 a year.</p><form method="post" action="/start"><input type="hidden" name="zone"><label>Your link <input name="name" required minlength="3" maxlength="30" pattern="[a-zA-Z][a-zA-Z0-9-]{2,29}" autocomplete="off" placeholder="sam"></label><p class="fine">It will be <code>name.${this.linkDomain}</code>.</p><button>Continue with Google</button></form><p>Already have a link? <a href="/signin">Sign in</a>.</p><p class="fine">Tim reads only when you’re busy, and changes only the meetings he books. <a href="https://askforatime.com/privacy/">Privacy</a> · <a href="https://askforatime.com/terms/">Terms</a></p><script src="/console.js" defer></script>`,
       200,
       { mood: 'asking', say: 'Let’s get you a link.' },
     );
@@ -123,20 +145,20 @@ export class Console {
       );
     if (await this.directory.ownerOfName(name))
       return this.welcome(name + ' is taken. Try another?');
-    return this.signIn(name);
+    return this.signIn(name, zoneOf(form.get('zone')));
   }
-  async signIn(name) {
+  async signIn(name, zone = '') {
     const { url, state, verifier } = await this.google.start();
     return this.go(
       url,
       OAUTH_COOKIE +
         '=' +
-        [state, verifier, name].join('.') +
+        [state, verifier, name, encodeURIComponent(zone)].join('.') +
         '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=900',
     );
   }
   async callback(request, url) {
-    const [state, verifier, wanted] = (cookies(request)[OAUTH_COOKIE] ?? '').split('.');
+    const [state, verifier, wanted, zone] = (cookies(request)[OAUTH_COOKIE] ?? '').split('.');
     const clear = OAUTH_COOKIE + '=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0';
     if (!state || url.searchParams.get('state') !== state || !url.searchParams.get('code'))
       return this.go('/', clear);
@@ -156,7 +178,7 @@ export class Console {
       if (!(await this.directory.claim(name, id)))
         return this.welcome(name + ' was just taken. Try another?');
       await this.directory.register(who.subject, id);
-      await this.owner(id).signIn({ id, name, ...who });
+      await this.owner(id).signIn({ id, name, zone: decodeURIComponent(zone ?? ''), ...who });
     } else await this.owner(id).signIn({ id, ...who });
     return this.go('/', [clear, await this.sessions.cookie(id)]);
   }
@@ -169,17 +191,27 @@ export class Console {
     const plan = started
       ? markup`<p>Plan: <strong>${PLAN[billing.status]}</strong>${billing.renews && markup`, renews ${date(billing.renews)}`}${billing.ends && markup`, ends ${date(billing.ends)}`}.</p><form method="post" action="/billing"><button class="quiet">Manage billing or cancel</button></form>`
       : markup`<p>Your link starts taking bookings once your plan starts: $1 for the trial, then $20 a year. You can cancel any time.</p><form method="post" action="/checkout"><button>Start for $1</button></form>`;
-    const days = DAYS.map(
-      (d) =>
-        markup`<label class="inline"><input type="checkbox" name="days" value="${d}"${settings.days.includes(d) ? markup` checked` : ''}> ${DAY_NAMES[d]}</label>`,
+    const chips = (field, values, chosen, label) =>
+      values.map(
+        (v) =>
+          markup`<label class="chip"><input type="checkbox" name="${field}" value="${v}"${chosen.includes(v) ? markup` checked` : ''}>${label(v)}</label>`,
+      );
+    const zones = ZONES.includes(settings.zone) ? ZONES : [settings.zone, ...ZONES];
+    const zoneOptions = zones.map(
+      (z) =>
+        markup`<option value="${z}"${z === settings.zone ? markup` selected` : ''}>${z.replaceAll('_', ' ')}</option>`,
     );
-    const lengths = [15, 30, 45, 60].map(
-      (m) =>
-        markup`<label class="inline"><input type="checkbox" name="lengths" value="${m}"${settings.lengths.includes(m) ? markup` checked` : ''}> ${m} min</label>`,
-    );
+    const notice =
+      (url.searchParams.has('welcome') &&
+        markup`<p><strong>Thanks! Your link opens as soon as Stripe confirms, usually within a minute.</strong></p>`) ||
+      (url.searchParams.get('key') === 'new' &&
+        markup`<p><strong>Done. Your old owner key no longer works.</strong></p>`);
+    const hours = markup`<form method="post" action="/settings"><label>Your name, as guests see it <input name="displayName" value="${record.displayName}" required maxlength="80"></label><label>Time zone <select name="zone" required>${zoneOptions}</select></label><fieldset><legend>Days</legend><div class="chips">${chips('days', DAYS, settings.days, (d) => DAY_NAMES[d])}</div></fieldset><div class="row"><label>From <input type="time" name="start" value="${settings.start}" required></label><label>To <input type="time" name="end" value="${settings.end}" required></label></div><fieldset><legend>Meeting lengths</legend><div class="chips">${chips('lengths', [15, 30, 45, 60], settings.lengths, (m) => m + ' min')}</div></fieldset><button>Save my hours</button></form>`;
+    const assistant = markup`<p>Your own AI assistant can manage your bookings with your owner key. Keep it secret, like a password.</p><details><summary>Show my owner key</summary><code class="key" id="owner-key">${record.ownerToken}</code><button type="button" class="quiet" data-copy="owner-key" hidden>Copy</button><form method="post" action="/key"><button class="quiet">Make a new key</button></form><p class="fine">A new key stops the old one from working.</p></details><p><a href="https://askforatime.com/guides/connect-assistants/">How to connect an assistant</a></p>`;
+    const leave = markup`<details><summary>Delete my account</summary><form method="post" action="/delete"><label>Type <code>${record.name}</code> to delete your link, your bookings and Tim’s access to your calendar <input name="confirm" autocomplete="off" required></label><button class="quiet">Delete everything</button></form></details><form method="post" action="/signout"><button class="quiet">Sign out</button></form>`;
     return this.page(
       'Your link',
-      markup`${url.searchParams.has('welcome') && markup`<p><strong>Thanks! Your link opens as soon as Stripe confirms, usually within a minute.</strong></p>`}<p class="when"><a href="${link}">${link.replace('https://', '')}</a></p>${plan}${started && markup`<form method="post" action="/pause"><input type="hidden" name="paused" value="${record.paused ? '0' : '1'}"><button class="quiet">${record.paused ? 'Start taking bookings again' : 'Pause my link'}</button></form>`}<h2>Your hours</h2><form method="post" action="/settings"><label>Your name, as guests see it <input name="displayName" value="${record.displayName}" required maxlength="80"></label><label>Time zone <input name="zone" value="${settings.zone}" required maxlength="80"></label><fieldset><legend>Days</legend>${days}</fieldset><label>From <input type="time" name="start" value="${settings.start}" required></label><label>To <input type="time" name="end" value="${settings.end}" required></label><fieldset><legend>Meeting lengths</legend>${lengths}</fieldset><button>Save</button></form><h2>Your assistant</h2><p>Give this owner key to your own AI assistant so it can manage your bookings. Keep it secret.</p><p><code>${record.ownerToken}</code></p><p><a href="https://askforatime.com/guides/connect-assistants/">How to connect an assistant</a></p><h2>Leave</h2><form method="post" action="/delete"><label>Type <code>${record.name}</code> to delete your account, your bookings and Tim’s access to your calendar <input name="confirm" autocomplete="off" required></label><button class="quiet">Delete everything</button></form><form method="post" action="/signout"><button class="quiet">Sign out</button></form>`,
+      markup`${notice}<p class="when"><a href="${link}">${link.replace('https://', '')}</a></p>${plan}${started && markup`<form method="post" action="/pause"><input type="hidden" name="paused" value="${record.paused ? '0' : '1'}"><button class="quiet">${record.paused ? 'Start taking bookings again' : 'Pause my link'}</button></form>`}<hr><h2>Your hours</h2>${hours}<hr><h2>Your assistant</h2>${assistant}<hr>${leave}<script src="/console.js" defer></script>`,
       200,
       {
         mood: started && !record.paused ? 'booked' : 'asking',
