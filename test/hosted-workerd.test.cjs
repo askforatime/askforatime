@@ -1,0 +1,148 @@
+// The hosted Worker in workerd, with Google and Stripe stood in for: sign up, start the plan
+// through a signed webhook, then open the new link. Runs where Miniflare is installed.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createHmac } = require('node:crypto');
+const { readFileSync, readdirSync } = require('node:fs');
+const { join } = require('node:path');
+let runtime;
+try {
+  runtime = require(process.env.MINIFLARE_MODULE || 'miniflare');
+} catch (error) {
+  if (process.env.MINIFLARE_MODULE || error.code !== 'MODULE_NOT_FOUND') throw error;
+}
+
+const src = join(__dirname, '..', 'src');
+const APP = 'https://my.askforatime.test';
+
+test(
+  'a hosted owner signs up, starts a plan and their link opens',
+  { skip: !runtime },
+  async () => {
+    const entry = 'hosted/worker.js';
+    const files = readdirSync(src, { recursive: true })
+      .filter((f) => f.endsWith('.js'))
+      .sort((a, b) => (a === entry ? -1 : b === entry ? 1 : 0));
+    const google = [];
+    const options = {
+      compatibilityDate: '2026-09-01',
+      cf: false,
+      modulesRoot: src,
+      modules: files.map((f) => ({
+        type: 'ESModule',
+        path: join(src, f),
+        contents: readFileSync(join(src, f), 'utf8'),
+      })),
+      durableObjects: {
+        OWNERS: { className: 'OwnerCalendar', useSQLite: true },
+        DIRECTORY: { className: 'OwnerDirectory', useSQLite: true },
+      },
+      bindings: {
+        APP_HOST: 'my.askforatime.test',
+        HOSTED_DOMAIN: 'askforatime.test',
+        HOSTED_KEY: btoa('h'.repeat(32)),
+        GOOGLE_CLIENT_ID: 'client',
+        GOOGLE_CLIENT_SECRET: 'secret',
+        STRIPE_WEBHOOK_SECRET: 'whsec_test',
+        RESEND_API_KEY: 're_test',
+        MAIL_FROM: 'tim@askforatime.test',
+      },
+      outboundService: async (req) => {
+        const url = new URL(req.url);
+        google.push(url.hostname + url.pathname);
+        if (url.hostname === 'oauth2.googleapis.com') {
+          const body = new URLSearchParams(await req.text());
+          if (body.get('grant_type') === 'authorization_code')
+            return Response.json({
+              access_token: 'a',
+              refresh_token: 'r',
+              expires_in: 3600,
+              token_type: 'Bearer',
+              scope:
+                'openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/calendar.events.freebusy https://www.googleapis.com/auth/calendar.events.owned',
+            });
+          return Response.json({ access_token: 'a', expires_in: 3600, token_type: 'Bearer' });
+        }
+        if (url.hostname === 'openidconnect.googleapis.com')
+          return Response.json({
+            sub: 'g-1',
+            email: 'sam@example.test',
+            email_verified: true,
+            name: 'Sam Example',
+          });
+        if (url.pathname.endsWith('/freeBusy')) {
+          const { timeMin, timeMax } = await req.json();
+          return Response.json({
+            timeMin,
+            timeMax,
+            calendars: { 'sam@example.test': { busy: [] } },
+          });
+        }
+        return new Response('{}', { status: 404 });
+      },
+    };
+    const { Miniflare, convertV4MiniflareOptions } = runtime;
+    const mf = new Miniflare(
+      convertV4MiniflareOptions ? convertV4MiniflareOptions(options) : options,
+    );
+    try {
+      const start = await mf.dispatchFetch(APP + '/start', {
+        method: 'POST',
+        redirect: 'manual',
+        headers: { Origin: APP, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'name=sam',
+      });
+      assert.equal(start.status, 303);
+      await start.text();
+      const oauth = start.headers.get('set-cookie').split(';')[0];
+      const state = new URL(start.headers.get('location')).searchParams.get('state');
+      const back = await mf.dispatchFetch(APP + '/auth/google?code=c&state=' + state, {
+        redirect: 'manual',
+        headers: { Cookie: oauth },
+      });
+      assert.equal(back.status, 303);
+      await back.text();
+      const session = back.headers
+        .getSetCookie()
+        .find((c) => c.startsWith('__Host-aft='))
+        .split(';')[0];
+      const home = await mf.dispatchFetch(APP + '/', { headers: { Cookie: session } });
+      assert.match(await home.text(), /sam\.askforatime\.test/);
+
+      const closed = await mf.dispatchFetch('https://sam.askforatime.test/30min');
+      assert.equal(closed.status, 404);
+      await closed.text();
+
+      const id = await (
+        await mf.getDurableObjectNamespace('DIRECTORY')
+      )
+        .get((await mf.getDurableObjectNamespace('DIRECTORY')).idFromName('directory'))
+        .ownerOfName('sam');
+      const payload = JSON.stringify({
+        type: 'customer.subscription.created',
+        data: {
+          object: { id: 'sub_1', customer: 'cus_1', status: 'trialing', metadata: { owner: id } },
+        },
+      });
+      const t = Math.floor(Date.now() / 1000);
+      const v1 = createHmac('sha256', 'whsec_test')
+        .update(t + '.' + payload)
+        .digest('hex');
+      const hook = await mf.dispatchFetch(APP + '/stripe/webhook', {
+        method: 'POST',
+        headers: { 'Stripe-Signature': 't=' + t + ',v1=' + v1 },
+        body: payload,
+      });
+      assert.equal(hook.status, 200);
+      await hook.text();
+
+      const open = await mf.dispatchFetch('https://sam.askforatime.test/30min');
+      const page = await open.text();
+      assert.equal(open.status, 200, page);
+      assert.match(page, /Sam Example/);
+      assert.ok(!google.some((h) => h.startsWith('gmail.')), 'nothing asks Gmail');
+    } finally {
+      await mf.dispose();
+    }
+  },
+);

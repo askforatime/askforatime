@@ -1,0 +1,259 @@
+import { Branding } from '../core/branding.js';
+import { url64 } from '../core/crypto.js';
+import { markup } from '../surfaces/html.js';
+import { Pages } from '../surfaces/pages.js';
+import { cookies } from './session.js';
+import { normalName } from './names.js';
+import { DAYS, checkSettings } from './owner.js';
+import { planChange } from './stripe.js';
+
+const OAUTH_COOKIE = '__Host-aft-oauth';
+const PLAN = {
+  none: 'Not started',
+  trialing: 'Trial',
+  active: 'Active',
+  past_due: 'Payment due',
+  canceled: 'Cancelled',
+  unpaid: 'Unpaid',
+  incomplete: 'Waiting for payment',
+};
+const DAY_NAMES = {
+  mon: 'Mon',
+  tue: 'Tue',
+  wed: 'Wed',
+  thu: 'Thu',
+  fri: 'Fri',
+  sat: 'Sat',
+  sun: 'Sun',
+};
+const date = (seconds) =>
+  new Date(seconds * 1000).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+
+/**
+ * The account pages at the hosted app's host (my.askforatime.com): claim a name, sign in with
+ * Google, start the plan, change hours, and delete everything. Stripe's webhook lands here too.
+ * The hosted rule that "people see three screens" bends here only for owners; guests still see
+ * the slot picker and the manage link and nothing else.
+ *
+ * @param parts.directory the Directory (or a stub of its object).
+ * @param parts.owner (id) => the HostedOwner (or a stub of its object) for an owner id.
+ */
+export class Console {
+  constructor({ origin, linkDomain, directory, owner, google, billing, sessions }) {
+    this.origin = origin;
+    this.linkDomain = linkDomain;
+    this.directory = directory;
+    this.owner = owner;
+    this.google = google;
+    this.billing = billing;
+    this.sessions = sessions;
+    this.pages = new Pages(new Branding({ OWNER_NAME: 'Ask for a time' }));
+  }
+  page(title, body, status = 200, options) {
+    const response = this.pages.page(title, body, status, options);
+    // The forms here lead on to Google and Stripe.
+    response.headers.set(
+      'Content-Security-Policy',
+      response.headers
+        .get('Content-Security-Policy')
+        .replace(
+          "form-action 'self'",
+          "form-action 'self' https://accounts.google.com https://checkout.stripe.com https://billing.stripe.com",
+        ),
+    );
+    return response;
+  }
+  go(href, cookie) {
+    const response = this.pages.redirect(href);
+    for (const c of [cookie].flat().filter(Boolean)) response.headers.append('Set-Cookie', c);
+    return response;
+  }
+  link(name) {
+    return 'https://' + name + '.' + this.linkDomain;
+  }
+  async fetch(request) {
+    const url = new URL(request.url);
+    const route = request.method + ' ' + url.pathname;
+    if (route === 'POST /stripe/webhook') return this.webhook(request);
+    if (request.method === 'POST' && request.headers.get('Origin') !== this.origin)
+      return this.page('Something went wrong', '', 403, { mood: 'gone' });
+    const owner = await this.sessions.owner(request);
+    switch (route) {
+      case 'GET /':
+        return owner ? this.home(owner, url) : this.welcome();
+      case 'POST /start':
+        return this.start(await request.formData());
+      case 'GET /signin':
+        return this.signIn('');
+      case 'GET /auth/google':
+        return this.callback(request, url);
+      case 'POST /signout':
+        return this.go('/', this.sessions.clear());
+    }
+    if (!owner) return this.go('/');
+    const form = await request.formData().catch(() => new FormData());
+    switch (route) {
+      case 'POST /checkout':
+        return this.checkout(owner);
+      case 'POST /billing':
+        return this.portal(owner);
+      case 'POST /settings':
+        return this.settings(owner, form);
+      case 'POST /pause':
+        await this.owner(owner).update({ paused: form.get('paused') === '1' });
+        return this.go('/');
+      case 'POST /delete':
+        return this.delete(owner, form);
+    }
+    return this.page('Page not found', '', 404, { mood: 'gone' });
+  }
+  welcome(message = '') {
+    return this.page(
+      'Get your link',
+      markup`${message && markup`<p><strong>${message}</strong></p>`}<p>Pick a name for your link. Then sign in with Google, which also connects your calendar. It’s $1 to try, then $20 a year.</p><form method="post" action="/start"><label>Your link <input name="name" required minlength="3" maxlength="30" pattern="[a-zA-Z][a-zA-Z0-9-]{2,29}" autocomplete="off" placeholder="sam"></label><p class="fine">It will be <code>name.${this.linkDomain}</code>.</p><button>Continue with Google</button></form><p>Already have a link? <a href="/signin">Sign in</a>.</p><p class="fine">Tim reads only when you’re busy, and changes only the meetings he books. <a href="https://askforatime.com/privacy/">Privacy</a> · <a href="https://askforatime.com/terms/">Terms</a></p>`,
+      200,
+      { mood: 'asking', say: 'Let’s get you a link.' },
+    );
+  }
+  async start(form) {
+    const name = normalName(form.get('name'));
+    if (!name)
+      return this.welcome(
+        'Use 3 to 30 letters, numbers or hyphens, starting with a letter. Some names are reserved.',
+      );
+    if (await this.directory.ownerOfName(name))
+      return this.welcome(name + ' is taken. Try another?');
+    return this.signIn(name);
+  }
+  async signIn(name) {
+    const { url, state, verifier } = await this.google.start();
+    return this.go(
+      url,
+      OAUTH_COOKIE +
+        '=' +
+        [state, verifier, name].join('.') +
+        '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=900',
+    );
+  }
+  async callback(request, url) {
+    const [state, verifier, wanted] = (cookies(request)[OAUTH_COOKIE] ?? '').split('.');
+    const clear = OAUTH_COOKIE + '=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0';
+    if (!state || url.searchParams.get('state') !== state || !url.searchParams.get('code'))
+      return this.go('/', clear);
+    const who = await this.google.finish(url.searchParams.get('code'), verifier);
+    if (who.missing)
+      return this.page(
+        'Calendar permission needed',
+        markup`<p>Tim needs to see when you’re busy and add the meetings he books. Please tick both calendar boxes on Google’s page.</p><p><a href="/">Try again</a></p>`,
+        400,
+        { mood: 'gone', say: 'I couldn’t reach your calendar.' },
+      );
+    let id = await this.directory.ownerOfSubject(who.subject);
+    if (!id) {
+      const name = normalName(wanted);
+      if (!name) return this.welcome('You don’t have a link yet. Pick a name to start.');
+      id = url64(crypto.getRandomValues(new Uint8Array(16)));
+      if (!(await this.directory.claim(name, id)))
+        return this.welcome(name + ' was just taken. Try another?');
+      await this.directory.register(who.subject, id);
+      await this.owner(id).signIn({ id, name, ...who });
+    } else await this.owner(id).signIn({ id, ...who });
+    return this.go('/', [clear, await this.sessions.cookie(id)]);
+  }
+  async home(id, url) {
+    const record = await this.owner(id).describe();
+    if (!record) return this.go('/', this.sessions.clear());
+    const { billing, settings } = record,
+      link = this.link(record.name);
+    const started = ['trialing', 'active', 'past_due'].includes(billing.status);
+    const plan = started
+      ? markup`<p>Plan: <strong>${PLAN[billing.status]}</strong>${billing.renews && markup`, renews ${date(billing.renews)}`}${billing.ends && markup`, ends ${date(billing.ends)}`}.</p><form method="post" action="/billing"><button class="quiet">Manage billing or cancel</button></form>`
+      : markup`<p>Your link starts taking bookings once your plan starts: $1 for the trial, then $20 a year. You can cancel any time.</p><form method="post" action="/checkout"><button>Start for $1</button></form>`;
+    const days = DAYS.map(
+      (d) =>
+        markup`<label class="inline"><input type="checkbox" name="days" value="${d}"${settings.days.includes(d) ? markup` checked` : ''}> ${DAY_NAMES[d]}</label>`,
+    );
+    const lengths = [15, 30, 45, 60].map(
+      (m) =>
+        markup`<label class="inline"><input type="checkbox" name="lengths" value="${m}"${settings.lengths.includes(m) ? markup` checked` : ''}> ${m} min</label>`,
+    );
+    return this.page(
+      'Your link',
+      markup`${url.searchParams.has('welcome') && markup`<p><strong>Thanks! Your link opens as soon as Stripe confirms, usually within a minute.</strong></p>`}<p class="when"><a href="${link}">${link.replace('https://', '')}</a></p>${plan}${started && markup`<form method="post" action="/pause"><input type="hidden" name="paused" value="${record.paused ? '0' : '1'}"><button class="quiet">${record.paused ? 'Start taking bookings again' : 'Pause my link'}</button></form>`}<h2>Your hours</h2><form method="post" action="/settings"><label>Your name, as guests see it <input name="displayName" value="${record.displayName}" required maxlength="80"></label><label>Time zone <input name="zone" value="${settings.zone}" required maxlength="80"></label><fieldset><legend>Days</legend>${days}</fieldset><label>From <input type="time" name="start" value="${settings.start}" required></label><label>To <input type="time" name="end" value="${settings.end}" required></label><fieldset><legend>Meeting lengths</legend>${lengths}</fieldset><button>Save</button></form><h2>Your assistant</h2><p>Give this owner key to your own AI assistant so it can manage your bookings. Keep it secret.</p><p><code>${record.ownerToken}</code></p><p><a href="https://askforatime.com/guides/connect-assistants/">How to connect an assistant</a></p><h2>Leave</h2><form method="post" action="/delete"><label>Type <code>${record.name}</code> to delete your account, your bookings and Tim’s access to your calendar <input name="confirm" autocomplete="off" required></label><button class="quiet">Delete everything</button></form><form method="post" action="/signout"><button class="quiet">Sign out</button></form>`,
+      200,
+      {
+        mood: started && !record.paused ? 'booked' : 'asking',
+        say: 'Hi, ' + record.displayName + '!',
+      },
+    );
+  }
+  async checkout(id) {
+    const record = await this.owner(id).describe();
+    // One plan per owner: a second click goes to the plan that already exists.
+    if (record.billing.subscription && record.billing.status !== 'canceled') return this.portal(id);
+    return this.go(await this.billing.checkout(id, record.email));
+  }
+  async portal(id) {
+    const record = await this.owner(id).describe();
+    if (!record.billing.customer) return this.go('/');
+    return this.go(await this.billing.portal(record.billing.customer));
+  }
+  async settings(id, form) {
+    const settings = checkSettings({
+      zone: form.get('zone'),
+      days: form.getAll('days'),
+      start: form.get('start'),
+      end: form.get('end'),
+      lengths: form.getAll('lengths'),
+    });
+    const displayName = String(form.get('displayName') ?? '')
+      .trim()
+      .slice(0, 80);
+    if (!settings || !displayName)
+      return this.page(
+        'Those hours didn’t work',
+        markup`<p>Check the time zone (such as America/New_York), pick at least one day and one length, and make sure the day ends after it starts.</p><p><a href="/">Back</a></p>`,
+        400,
+        { mood: 'gone' },
+      );
+    await this.owner(id).update({ settings, displayName });
+    return this.go('/');
+  }
+  async delete(id, form) {
+    const record = await this.owner(id).describe();
+    if (form.get('confirm') !== record.name) return this.go('/');
+    if (record.billing.subscription && record.billing.status !== 'canceled')
+      await this.billing.cancel(record.billing.subscription);
+    await this.owner(id).erase();
+    await this.directory.forget(id);
+    return this.withCookie(
+      this.page(
+        'Account deleted',
+        markup`<p>Your link, your bookings and Tim’s access to your calendar are gone.</p>`,
+        200,
+        { mood: 'gone', say: 'All gone. Thanks for trying me!' },
+      ),
+      this.sessions.clear(),
+    );
+  }
+  withCookie(response, cookie) {
+    response.headers.append('Set-Cookie', cookie);
+    return response;
+  }
+  async webhook(request) {
+    const event = await this.billing.event(
+      await request.text(),
+      request.headers.get('Stripe-Signature'),
+    );
+    if (!event) return new Response('Bad signature', { status: 400 });
+    const change = planChange(event);
+    if (change) {
+      const id = change.owner || (await this.directory.ownerOfCustomer(change.customer));
+      if (id && (await this.owner(id).describe())) {
+        if (change.customer) await this.directory.linkCustomer(change.customer, id);
+        await this.owner(id).billing(change.state);
+      }
+    }
+    return new Response('ok');
+  }
+}

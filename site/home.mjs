@@ -25,7 +25,7 @@ export function home() {
     '<div class="speaker">' +
     tim('asking', 200) +
     '<p class="bubble">I found three<br>times with Sam!</p></div>' +
-    '<div class="card picker"><p class="url">askforatime.com/sam</p>' +
+    '<div class="card picker"><p class="url">sam.askforatime.com</p>' +
     '<span class="slot">Tue 10:00</span><span class="slot pick">Tue 2:30</span><span class="slot">Wed 9:00</span></div>' +
     '</div></div></section>' +
     // How it works
@@ -80,7 +80,7 @@ export function home() {
     '<div class="grid two">' +
     '<div class="card plan"><h3>Let us host it</h3><p class="price">$20 a year</p>' +
     '<p>Same Tim, nothing to set up. Pick a name, connect your calendar, and your link is live in two minutes. Try it for $1.</p>' +
-    '<ul class="ticks"><li>askforatime.com/you</li><li>Google Calendar, with Outlook for busy times</li><li>Works with AI assistants</li><li>Nothing to install or update</li></ul>' +
+    '<ul class="ticks"><li>you.askforatime.com</li><li>Google Calendar</li><li>Works with AI assistants</li><li>Nothing to install or update</li></ul>' +
     '<p class="soon">Opening soon</p>' +
     signupForm() +
     '<p><a class="link" href="/guides/hosted/">How it will work</a></p></div>' +

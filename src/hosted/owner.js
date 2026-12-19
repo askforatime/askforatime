@@ -1,0 +1,220 @@
+import { BookingApp } from '../app.js';
+import { Branding } from '../core/branding.js';
+import { b64, bytes, keys, seal, unseal } from '../core/crypto.js';
+import { Pages } from '../surfaces/pages.js';
+import { GOOGLE_SCOPES, GoogleSignIn } from './google.js';
+
+export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+/** Billing states in which a link takes bookings. A failed renewal keeps it open while Stripe retries. */
+const LIVE = new Set(['trialing', 'active', 'past_due']);
+
+/** The settings a new owner starts with: weekdays 9 to 5, 30-minute meetings. */
+export const DEFAULT_SETTINGS = {
+  zone: 'America/New_York',
+  days: ['mon', 'tue', 'wed', 'thu', 'fri'],
+  start: '09:00',
+  end: '17:00',
+  lengths: [30],
+};
+
+/** The booking key of one owner, derived from the service key, so no two owners share one. */
+export async function ownerKey(serviceKey, owner) {
+  const secret = Uint8Array.from(atob(serviceKey), (c) => c.charCodeAt(0));
+  if (secret.length !== 32) throw Error('Invalid hosted key');
+  const root = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'HKDF', hash: 'SHA-256', salt: bytes('askforatime-hosted-v1'), info: bytes(owner) },
+    root,
+    256,
+  );
+  return b64(bits);
+}
+
+/** The scheduling policy, in POLICY_JSON's shape, for an owner's settings. */
+export function policyOf(settings) {
+  const hours = [[settings.start, settings.end]];
+  return {
+    owner_zone: settings.zone,
+    defaults: {
+      weekly_hours: Object.fromEntries(settings.days.map((d) => [d, hours])),
+      horizon_days: 30,
+      notice_minutes: 240,
+      buffer_before_minutes: 0,
+      buffer_after_minutes: 0,
+      reminder_minutes: 1440,
+    },
+    event_types: Object.fromEntries(
+      settings.lengths.map((m) => [
+        m + 'min',
+        { minutes: m, step_minutes: m, daily_limit: m > 30 ? 4 : 6, title: m + '-minute call' },
+      ]),
+    ),
+    bookings: { web: 'direct', agents: 'confirm', hold_minutes: 120, max_holds: 6 },
+  };
+}
+
+/** Checks settings sent from the settings page, and returns them in their stored form. */
+export function checkSettings(input) {
+  const time = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const days = DAYS.filter((d) => input.days?.includes(d));
+  const lengths = [15, 30, 45, 60].filter((m) => input.lengths?.map(Number).includes(m));
+  let zone = '';
+  try {
+    zone = new Intl.DateTimeFormat('en-US', { timeZone: input.zone }).resolvedOptions().timeZone;
+  } catch {}
+  if (!zone || !days.length || !lengths.length) return null;
+  if (!time.test(input.start) || !time.test(input.end) || input.start >= input.end) return null;
+  return { zone, days, start: input.start, end: input.end, lengths };
+}
+
+/**
+ * One hosted owner: their account record and, once they have a plan, their booking service.
+ * The record is kept in this object's own storage. The booking service is the same BookingApp
+ * a self-hosted copy runs, given the settings a self-hoster would put in wrangler.jsonc.
+ *
+ * @param env the hosted Worker's settings: HOSTED_DOMAIN, HOSTED_KEY, GOOGLE_CLIENT_ID,
+ *   GOOGLE_CLIENT_SECRET, RESEND_API_KEY, MAIL_FROM, PRIVACY_URL.
+ * @param options passed to BookingApp (tests give a provider and a clock).
+ */
+export class HostedOwner {
+  constructor(storage, env, options = {}) {
+    this.storage = storage;
+    this.env = env;
+    this.options = options;
+    this.prepare();
+  }
+  prepare() {
+    this.storage.sql.exec('CREATE TABLE IF NOT EXISTS hosted(key TEXT PRIMARY KEY, value TEXT)');
+  }
+  /** The record, for the account pages. A method, so it can be called across objects. */
+  describe() {
+    return this.record;
+  }
+  get record() {
+    const row = this.storage.sql.exec("SELECT value FROM hosted WHERE key='record'").toArray()[0];
+    return row ? JSON.parse(row.value) : null;
+  }
+  save(record) {
+    this.storage.sql.exec(
+      "INSERT OR REPLACE INTO hosted(key, value) VALUES('record', ?)",
+      JSON.stringify(record),
+    );
+    this.built = null;
+    return record;
+  }
+  async keys(owner) {
+    return keys(await ownerKey(this.env.HOSTED_KEY, owner));
+  }
+  /**
+   * Creates the owner on their first sign-in, or refreshes their Google grant on a later one.
+   * The refresh token is sealed with the owner's own key before it is stored.
+   */
+  async signIn({ id, name, email, subject, displayName, refresh }) {
+    const existing = this.record;
+    if (existing && existing.id !== id) throw Error('Owner mismatch');
+    const sealed = refresh
+      ? await seal((await this.keys(id)).storage, 'hosted refresh', refresh)
+      : existing?.refresh;
+    if (!sealed) throw Error('Missing refresh token');
+    const token = crypto.getRandomValues(new Uint8Array(24));
+    return this.save({
+      id,
+      name: existing?.name ?? name,
+      email,
+      subject,
+      displayName: existing?.displayName ?? displayName ?? email.split('@')[0],
+      refresh: sealed,
+      ownerToken: existing?.ownerToken ?? b64(token).replace(/[+/=]/g, ''),
+      settings: existing?.settings ?? DEFAULT_SETTINGS,
+      paused: existing?.paused ?? false,
+      billing: existing?.billing ?? { status: 'none' },
+      created: existing?.created ?? Date.now(),
+    });
+  }
+  update(changes) {
+    const record = this.record;
+    if (!record) throw Error('Unknown owner');
+    return this.save({ ...record, ...changes });
+  }
+  /** Records what Stripe says about the owner's plan. */
+  billing(state) {
+    return this.update({ billing: { ...this.record.billing, ...state } });
+  }
+  get live() {
+    const record = this.record;
+    return !!record && !record.paused && LIVE.has(record.billing?.status);
+  }
+  /** The settings a self-hoster would deploy with, for this owner. */
+  async settings(record = this.record) {
+    const { env } = this;
+    const refresh = await unseal(
+      (await this.keys(record.id)).storage,
+      'hosted refresh',
+      record.refresh,
+    );
+    const client = { client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET };
+    return {
+      PUBLIC_ORIGIN: 'https://' + record.name + '.' + env.HOSTED_DOMAIN,
+      OWNER_NAME: record.displayName,
+      MEETING_TITLE: 'Meeting with ' + record.displayName,
+      PRIVACY_URL: env.PRIVACY_URL,
+      POLICY_JSON: JSON.stringify(policyOf(record.settings)),
+      OWNER_CONFIG_JSON: JSON.stringify({
+        destination: record.email,
+        google: [{ account: record.email, calendars: [{ calendar_id: record.email }] }],
+      }),
+      OAUTH_CLIENTS_JSON: JSON.stringify({ google: client }),
+      OAUTH_GRANTS_JSON: JSON.stringify({
+        ['google:' + record.email]: {
+          subject: record.subject,
+          client: client.client_id,
+          authority: 'https://oauth2.googleapis.com/token',
+          refresh,
+          scopes: GOOGLE_SCOPES,
+        },
+      }),
+      BOOKING_KEY: await ownerKey(env.HOSTED_KEY, record.id),
+      OWNER_TOKEN: record.ownerToken,
+      SURFACES: 'api,mcp,a2a',
+      THEME: 'tim',
+      MAIL_PROVIDER: 'resend',
+      RESEND_API_KEY: env.RESEND_API_KEY,
+      MAIL_FROM: env.MAIL_FROM,
+    };
+  }
+  /** The owner's booking service, built once per version of their record. */
+  async app() {
+    this.built ??= this.settings().then(
+      (settings) => new BookingApp(this.storage, settings, this.options),
+    );
+    return this.built;
+  }
+  async fetch(request) {
+    if (!this.live) {
+      const pages = new Pages(new Branding({ OWNER_NAME: this.record?.displayName }));
+      return pages.page('Link resting', '', 404, {
+        mood: 'gone',
+        say: 'This link isn’t taking bookings right now.',
+      });
+    }
+    return (await this.app()).fetch(request);
+  }
+  async alarm() {
+    if (this.record) return (await this.app()).alarm();
+  }
+  /**
+   * Revokes the Google grant, then deletes everything this object holds: the record, the
+   * ledger and the sealed grants.
+   */
+  async erase() {
+    const record = this.record;
+    if (record) {
+      const { storage } = await this.keys(record.id);
+      await GoogleSignIn.revoke(await unseal(storage, 'hosted refresh', record.refresh));
+    }
+    this.built = null;
+    await this.storage.deleteAll();
+    // The object can be asked again later in its life, so it is left empty rather than broken.
+    this.prepare();
+  }
+}

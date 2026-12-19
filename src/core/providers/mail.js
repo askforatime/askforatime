@@ -19,6 +19,8 @@ const mimeBase64 = (text) =>
     .join('\r\n');
 
 export const carriesInvitation = (kind) => INVITATIONS.has(kind);
+/** The subject line of one mail about a booking. */
+export const subjectOf = (kind, brand) => SUBJECTS[kind] + ': ' + brand.title;
 
 /** The plain-text body of one mail about a booking, in the guest's time zone. */
 export function messageText(row, kind, url, brand) {
@@ -97,7 +99,7 @@ export function composeMessage(row, kind, event, url, { brand, destination }) {
   const headers = [
     'From: ' + destination,
     'To: ' + recipients(row).join(',\r\n '),
-    'Subject: ' + SUBJECTS[kind] + ': ' + brand.title,
+    'Subject: ' + subjectOf(kind, brand),
     'Message-ID: <booking.' +
       row.id +
       '.' +

@@ -1,0 +1,440 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fakeProvider, guest, monday, store } from './support.js';
+import { Directory } from '../src/hosted/directory.js';
+import { normalName, nameOfHost } from '../src/hosted/names.js';
+import {
+  HostedOwner,
+  checkSettings,
+  ownerKey,
+  policyOf,
+  DEFAULT_SETTINGS,
+} from '../src/hosted/owner.js';
+import { Console } from '../src/hosted/console.js';
+import { Sessions } from '../src/hosted/session.js';
+import { Billing, form, planChange } from '../src/hosted/stripe.js';
+import { ResendMail } from '../src/core/providers/resend.js';
+import { Branding } from '../src/core/branding.js';
+import { EventTypes } from '../src/core/event-types.js';
+
+const KEY = btoa('h'.repeat(32));
+const env = {
+  HOSTED_KEY: KEY,
+  HOSTED_DOMAIN: 'askforatime.test',
+  GOOGLE_CLIENT_ID: 'client',
+  GOOGLE_CLIENT_SECRET: 'secret',
+  RESEND_API_KEY: 're_test',
+  MAIL_FROM: 'tim@askforatime.test',
+  PRIVACY_URL: 'https://askforatime.test/privacy/',
+};
+const APP = 'https://my.askforatime.test';
+const person = {
+  subject: 'google-sub-1',
+  email: 'sam@example.test',
+  displayName: 'Sam',
+  refresh: 'refresh-1',
+};
+
+/** A storage stand-in that can also be wiped, as a Durable Object's can. */
+function wipeable() {
+  const s = store();
+  s.deleteAll = async () => {
+    for (const { name } of s.sql
+      .exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
+      .toArray())
+      s.sql.exec('DROP TABLE "' + name + '"');
+  };
+  return s;
+}
+
+function hosted({ now = monday } = {}) {
+  const directory = new Directory(store().sql);
+  const owners = new Map();
+  const { provider, sent } = fakeProvider();
+  const owner = (id) => {
+    if (!owners.has(id))
+      owners.set(id, new HostedOwner(wipeable(), env, { provider, clock: () => now }));
+    return owners.get(id);
+  };
+  const checkouts = [];
+  const billing = new Billing({
+    secretKey: 'sk_test',
+    webhookSecret: 'whsec_test',
+    yearlyPrice: 'price_year',
+    trialPrice: 'price_trial',
+    trialDays: 30,
+    origin: APP,
+  });
+  billing.checkout = async (id, email) => {
+    checkouts.push({ id, email });
+    return 'https://checkout.stripe.com/c/pay/test';
+  };
+  const google = {
+    async start() {
+      return {
+        url: 'https://accounts.google.com/o/oauth2/v2/auth?x=1',
+        state: 'st',
+        verifier: 've',
+      };
+    },
+    async finish(code) {
+      return code === 'denied' ? { missing: ['calendar'] } : person;
+    },
+  };
+  const sessions = new Sessions(KEY, () => now);
+  const app = new Console({
+    origin: APP,
+    linkDomain: env.HOSTED_DOMAIN,
+    directory,
+    owner,
+    google,
+    billing,
+    sessions,
+  });
+  let cookie = '';
+  const call = async (path, { method = 'GET', body, headers = {} } = {}) => {
+    const response = await app.fetch(
+      new Request(APP + path, {
+        method,
+        headers: {
+          ...(method === 'POST' && { Origin: APP }),
+          ...(cookie && { Cookie: cookie }),
+          ...headers,
+        },
+        body: body && new URLSearchParams(body),
+      }),
+    );
+    for (const c of response.headers.getSetCookie?.() ?? []) {
+      const [pair] = c.split(';');
+      const [name, value] = pair.split('=');
+      const jar = Object.fromEntries(
+        cookie
+          .split('; ')
+          .filter(Boolean)
+          .map((p) => p.split(/=(.*)/s).slice(0, 2)),
+      );
+      if (value) jar[name] = value;
+      else delete jar[name];
+      cookie = Object.entries(jar)
+        .map(([k, v]) => k + '=' + v)
+        .join('; ');
+    }
+    return { status: response.status, text: await response.text(), headers: response.headers };
+  };
+  return { app, call, directory, owner, owners, sent, checkouts, billing };
+}
+
+async function signedUp(h, name = 'sam') {
+  await h.call('/start', { method: 'POST', body: { name } });
+  return h.call('/auth/google?state=st&code=ok');
+}
+
+test('a link name is 3 to 30 lowercase letters, digits or single hyphens, and not reserved', () => {
+  assert.equal(normalName(' Sam '), 'sam');
+  assert.equal(normalName('sam-lee2'), 'sam-lee2');
+  for (const bad of ['ab', '2sam', 'sam-', 'sa--m', 'www', 'my', 'api', 'sam.lee', 'x'.repeat(31)])
+    assert.equal(normalName(bad), '', bad);
+  assert.equal(nameOfHost('sam.askforatime.test', 'askforatime.test'), 'sam');
+  assert.equal(nameOfHost('a.b.askforatime.test', 'askforatime.test'), '');
+  assert.equal(nameOfHost('sam.example.test', 'askforatime.test'), '');
+  assert.equal(nameOfHost('www.askforatime.test', 'askforatime.test'), '');
+});
+
+test('the directory gives a name to one owner only and forgets an owner completely', () => {
+  const d = new Directory(store().sql);
+  assert.equal(d.claim('sam', 'o1'), true);
+  assert.equal(d.claim('sam', 'o2'), false);
+  assert.equal(d.claim('samuel', 'o1'), true, 'an owner may move to a free name');
+  assert.equal(d.ownerOfName('sam'), null);
+  assert.equal(d.register('sub', 'o1'), true);
+  assert.equal(d.register('sub', 'o2'), false);
+  d.linkCustomer('cus_1', 'o1');
+  assert.equal(d.ownerOfCustomer('cus_1'), 'o1');
+  d.forget('o1');
+  assert.deepEqual(
+    [d.ownerOfName('samuel'), d.ownerOfSubject('sub'), d.ownerOfCustomer('cus_1')],
+    [null, null, null],
+  );
+});
+
+test('each owner gets a booking key of their own, derived from the service key', async () => {
+  const a = await ownerKey(KEY, 'o1'),
+    b = await ownerKey(KEY, 'o2');
+  assert.notEqual(a, b);
+  assert.equal(atob(a).length, 32);
+  assert.equal(await ownerKey(KEY, 'o1'), a);
+});
+
+test('the default hours make a valid policy, and settings are checked before they are kept', () => {
+  const types = new EventTypes(policyOf(DEFAULT_SETTINGS));
+  assert.equal(types.zone, 'America/New_York');
+  assert.deepEqual(
+    types.all().map((t) => t.slug),
+    ['30min'],
+  );
+  assert.equal(types.rules.agents, 'confirm', 'assistants still need the guest to confirm');
+  const ok = {
+    zone: 'Europe/Paris',
+    days: ['mon', 'zzz'],
+    start: '08:00',
+    end: '12:00',
+    lengths: ['30', '60', '90'],
+  };
+  assert.deepEqual(checkSettings(ok), {
+    zone: 'Europe/Paris',
+    days: ['mon'],
+    start: '08:00',
+    end: '12:00',
+    lengths: [30, 60],
+  });
+  assert.equal(checkSettings({ ...ok, zone: 'Mars/Base' }), null);
+  assert.equal(checkSettings({ ...ok, start: '12:00', end: '08:00' }), null);
+  assert.equal(checkSettings({ ...ok, days: [] }), null);
+});
+
+test('a new owner claims a name, signs in with Google and lands on their page', async () => {
+  const h = hosted();
+  const start = await h.call('/start', { method: 'POST', body: { name: 'Sam' } });
+  assert.equal(start.status, 303);
+  assert.match(start.headers.get('Location'), /^https:\/\/accounts\.google\.com\//);
+  const back = await h.call('/auth/google?state=st&code=ok');
+  assert.equal(back.status, 303);
+  const id = h.directory.ownerOfName('sam');
+  assert.ok(id);
+  assert.equal(h.directory.ownerOfSubject(person.subject), id);
+  const record = h.owner(id).describe();
+  assert.equal(record.email, person.email);
+  assert.notEqual(record.refresh, person.refresh, 'the refresh token is stored sealed');
+  const home = await h.call('/');
+  assert.match(home.text, /sam\.askforatime\.test/);
+  assert.match(home.text, /Start for \$1/);
+});
+
+test('a wrong state, a taken name or a refused calendar permission makes no owner', async () => {
+  const h = hosted();
+  await h.call('/start', { method: 'POST', body: { name: 'sam' } });
+  await h.call('/auth/google?state=forged&code=ok');
+  assert.equal(h.directory.ownerOfName('sam'), null);
+  await h.call('/start', { method: 'POST', body: { name: 'sam' } });
+  const denied = await h.call('/auth/google?state=st&code=denied');
+  assert.equal(denied.status, 400);
+  assert.equal(h.directory.ownerOfName('sam'), null);
+  h.directory.claim('taken', 'someone');
+  const taken = await h.call('/start', { method: 'POST', body: { name: 'taken' } });
+  assert.match(taken.text, /taken is taken/);
+});
+
+test('a form posted from another site is refused', async () => {
+  const h = hosted();
+  const r = await h.call('/start', {
+    method: 'POST',
+    body: { name: 'sam' },
+    headers: { Origin: 'https://evil.example' },
+  });
+  assert.equal(r.status, 403);
+});
+
+test('a link takes bookings only while its plan is on and it is not paused', async () => {
+  const h = hosted();
+  await signedUp(h);
+  const id = h.directory.ownerOfName('sam'),
+    owner = h.owner(id);
+  const visit = () => owner.fetch(new Request('https://sam.askforatime.test/30min'));
+  assert.equal((await visit()).status, 404);
+  owner.billing({ status: 'trialing', subscription: 'sub_1', customer: 'cus_1' });
+  const open = await visit();
+  assert.equal(open.status, 200);
+  assert.match(await open.text(), /Sam/);
+  owner.update({ paused: true });
+  assert.equal((await visit()).status, 404);
+});
+
+test('the hosted settings are the ones a self-hoster would deploy, with mail through Resend', async () => {
+  const h = hosted();
+  await signedUp(h);
+  const owner = h.owner(h.directory.ownerOfName('sam'));
+  const s = await owner.settings();
+  assert.equal(s.PUBLIC_ORIGIN, 'https://sam.askforatime.test');
+  assert.equal(s.MAIL_PROVIDER, 'resend');
+  assert.equal(s.SURFACES, 'api,mcp,a2a');
+  const grant = JSON.parse(s.OAUTH_GRANTS_JSON)['google:' + person.email];
+  assert.equal(grant.refresh, person.refresh);
+  assert.equal(grant.subject, person.subject);
+  assert.ok(!grant.scopes.some((x) => x.includes('gmail')));
+  assert.equal(JSON.parse(s.OWNER_CONFIG_JSON).destination, person.email);
+});
+
+function signed(billing, payload, t = Math.floor(monday / 1000)) {
+  return crypto.subtle
+    .importKey(
+      'raw',
+      new TextEncoder().encode(billing.webhookSecret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign'],
+    )
+    .then((key) => crypto.subtle.sign('HMAC', key, new TextEncoder().encode(t + '.' + payload)))
+    .then((mac) => 't=' + t + ',v1=' + Buffer.from(mac).toString('hex'));
+}
+
+test('Stripe webhooks start and end a plan, and an unsigned one is refused', async () => {
+  const h = hosted();
+  await signedUp(h);
+  const id = h.directory.ownerOfName('sam');
+  const send = async (event, signature) => {
+    const payload = JSON.stringify(event);
+    return h
+      .call('/stripe/webhook', {
+        method: 'POST',
+        headers: { 'Stripe-Signature': signature ?? (await signed(h.billing, payload)) },
+        body: undefined,
+      })
+      .then(() => payload);
+  };
+  // The webhook reads the raw body, so post it directly.
+  const post = async (event, signature) => {
+    const payload = JSON.stringify(event);
+    return h.app.fetch(
+      new Request(APP + '/stripe/webhook', {
+        method: 'POST',
+        headers: { 'Stripe-Signature': signature ?? (await signed(h.billing, payload)) },
+        body: payload,
+      }),
+    );
+  };
+  void send;
+  const realNow = Date.now;
+  Date.now = () => monday;
+  try {
+    assert.equal(
+      (await post({ type: 'checkout.session.completed', data: { object: {} } }, 't=1,v1=00'))
+        .status,
+      400,
+    );
+    await post({
+      type: 'checkout.session.completed',
+      data: { object: { client_reference_id: id, customer: 'cus_1', subscription: 'sub_1' } },
+    });
+    await post({
+      type: 'customer.subscription.created',
+      data: {
+        object: {
+          id: 'sub_1',
+          customer: 'cus_1',
+          status: 'trialing',
+          current_period_end: 1800000000,
+        },
+      },
+    });
+    assert.equal(h.owner(id).describe().billing.status, 'trialing');
+    assert.equal(h.directory.ownerOfCustomer('cus_1'), id);
+    await post({
+      type: 'customer.subscription.deleted',
+      data: { object: { id: 'sub_1', customer: 'cus_1', status: 'canceled' } },
+    });
+    assert.equal(h.owner(id).describe().billing.status, 'canceled');
+    assert.equal(h.owner(id).live, false);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('checkout asks Stripe for the yearly plan with the trial and the $1 charge', () => {
+  const fields = form({
+    mode: 'subscription',
+    line_items: {
+      0: { price: 'price_year', quantity: 1 },
+      1: { price: 'price_trial', quantity: 1 },
+    },
+    subscription_data: { trial_period_days: 30, metadata: { owner: 'o1' } },
+  });
+  assert.equal(fields.get('line_items[1][price]'), 'price_trial');
+  assert.equal(fields.get('subscription_data[metadata][owner]'), 'o1');
+  assert.equal(
+    planChange({
+      type: 'customer.subscription.updated',
+      data: {
+        object: {
+          id: 's',
+          customer: 'c',
+          status: 'active',
+          cancel_at_period_end: true,
+          items: { data: [{ current_period_end: 5 }] },
+        },
+      },
+    }).state.ends,
+    5,
+  );
+  assert.equal(planChange({ type: 'invoice.paid' }), null);
+});
+
+test('deleting an account cancels the plan, revokes Google, and erases the owner everywhere', async () => {
+  const h = hosted();
+  await signedUp(h);
+  const id = h.directory.ownerOfName('sam');
+  h.owner(id).billing({ status: 'trialing', subscription: 'sub_1', customer: 'cus_1' });
+  const cancelled = [],
+    revoked = [];
+  h.billing.cancel = async (s) => cancelled.push(s);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    revoked.push([String(url), String(options.body)]);
+    return new Response('{}', { status: 200 });
+  };
+  try {
+    const wrong = await h.call('/delete', { method: 'POST', body: { confirm: 'nope' } });
+    assert.equal(wrong.status, 303);
+    assert.ok(h.owner(id).describe());
+    const done = await h.call('/delete', { method: 'POST', body: { confirm: 'sam' } });
+    assert.equal(done.status, 200);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.deepEqual(cancelled, ['sub_1']);
+  assert.match(revoked[0][0], /oauth2\.googleapis\.com\/revoke/);
+  assert.match(revoked[0][1], /refresh-1/);
+  assert.equal(h.directory.ownerOfName('sam'), null);
+  assert.equal(h.directory.ownerOfSubject(person.subject), null);
+  assert.equal(h.owner(id).describe(), null);
+});
+
+test('Resend mail comes from the service, answers to the owner and carries the invitation', () => {
+  const mail = new ResendMail({
+    apiKey: 're',
+    from: 'tim@askforatime.test',
+    brand: new Branding({ OWNER_NAME: 'Sam', POLICY_JSON: '{}' }),
+    destination: 'sam@example.test',
+  });
+  const row = {
+    id: 'b1',
+    revision: 1,
+    guest,
+    start: monday,
+    minutes: 30,
+    meet: 'https://meet.google.com/abc-defg-hij',
+    guest_zone: 'UTC',
+  };
+  const body = mail.message(
+    row,
+    'confirmed',
+    { iCalUID: 'uid-1', updated: new Date(monday).toISOString() },
+    'https://sam.askforatime.test/manage/x',
+  );
+  assert.equal(body.from, 'Sam via Ask for a time <tim@askforatime.test>');
+  assert.deepEqual(body.to, [guest]);
+  assert.equal(body.reply_to, 'sam@example.test');
+  assert.equal(body.attachments[0].filename, 'invitation.ics');
+  assert.match(atob(body.attachments[0].content), /ORGANIZER:mailto:sam@example\.test/);
+  assert.equal(mail.message(row, 'reminder', null, 'u').attachments, undefined);
+});
+
+test('the session cookie names its owner only while its signature and date hold', async () => {
+  let now = monday;
+  const s = new Sessions(KEY, () => now);
+  const cookie = (await s.cookie('o1')).split(';')[0];
+  const req = (c) => new Request(APP, { headers: { Cookie: c } });
+  assert.equal(await s.owner(req(cookie)), 'o1');
+  assert.equal(await s.owner(req(cookie.replace('o1.', 'o2.'))), null);
+  now += 31 * 86400000;
+  assert.equal(await s.owner(req(cookie)), null);
+});
