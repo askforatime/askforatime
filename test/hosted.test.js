@@ -66,9 +66,19 @@ function hosted({ now = monday } = {}) {
     trialDays: 30,
     origin: APP,
   });
+  // Stripe's checkouts, by id: each starts open, and a test moves it on by setting its status.
+  const stripe = new Map();
   billing.checkout = async (id, email, period) => {
     checkouts.push({ id, email, period });
-    return 'https://checkout.stripe.com/c/pay/test';
+    const session = { id: 'cs_' + checkouts.length, status: 'open' };
+    session.url = 'https://checkout.stripe.com/c/pay/' + session.id;
+    stripe.set(session.id, session);
+    return { id: session.id, url: session.url };
+  };
+  billing.session = async (id) => {
+    const session = stripe.get(id);
+    if (!session || session.status === 'down') throw new Error('Stripe is down');
+    return { status: session.status, url: session.status === 'open' ? session.url : null };
   };
   const google = {
     async start() {
@@ -122,7 +132,7 @@ function hosted({ now = monday } = {}) {
     }
     return { status: response.status, text: await response.text(), headers: response.headers };
   };
-  return { app, call, directory, owner, owners, sent, checkouts, billing };
+  return { app, call, directory, owner, owners, sent, checkouts, billing, stripe };
 }
 
 async function signedUp(h, name = 'sam') {
@@ -319,6 +329,8 @@ test('Stripe webhooks start and end a plan, and an unsigned one is refused', asy
   const h = hosted();
   await signedUp(h);
   const id = h.directory.ownerOfName('sam');
+  await h.call('/checkout', { method: 'POST', body: { period: 'year' } });
+  h.stripe.get('cs_1').status = 'complete';
   const send = async (event, signature) => {
     const payload = JSON.stringify(event);
     return h
@@ -365,6 +377,8 @@ test('Stripe webhooks start and end a plan, and an unsigned one is refused', asy
       },
     });
     assert.equal(h.owner(id).describe().billing.status, 'trialing');
+    assert.equal(h.owner(id).describe().billing.checkout, null);
+    assert.match((await h.call('/')).text, /Plan: <strong>Trial<\/strong>/);
     assert.equal(h.directory.ownerOfCustomer('cus_1'), id);
     await post({
       type: 'customer.subscription.deleted',
@@ -372,6 +386,8 @@ test('Stripe webhooks start and end a plan, and an unsigned one is refused', asy
     });
     assert.equal(h.owner(id).describe().billing.status, 'canceled');
     assert.equal(h.owner(id).live, false);
+    // The paid checkout no longer counts, so the owner can start a new plan.
+    assert.match((await h.call('/')).text, /Start for \$0\.99/);
   } finally {
     Date.now = realNow;
   }
@@ -384,6 +400,7 @@ test('an owner picks a yearly or a monthly plan, and both start with the $0.99 t
   assert.match(home.text, /Start for \$0\.99, then \$19\.99 a year/);
   assert.match(home.text, /Start for \$0\.99, then \$1\.99 a month/);
   await h.call('/checkout', { method: 'POST', body: { period: 'month' } });
+  h.stripe.get('cs_1').status = 'expired';
   await h.call('/checkout', { method: 'POST', body: { period: 'week' } });
   assert.deepEqual(
     h.checkouts.map((c) => c.period),
@@ -398,9 +415,12 @@ test('an owner picks a yearly or a monthly plan, and both start with the $0.99 t
   });
   billing.call = async (path, fields) => (
     asked.push(fields),
-    { url: 'https://checkout.stripe.com/x' }
+    { id: 'cs_x', url: 'https://checkout.stripe.com/x' }
   );
-  await billing.checkout('o1', 'a@b.c', 'month');
+  assert.deepEqual(await billing.checkout('o1', 'a@b.c', 'month'), {
+    id: 'cs_x',
+    url: 'https://checkout.stripe.com/x',
+  });
   await billing.checkout('o1', 'a@b.c');
   assert.deepEqual(
     asked.map((f) => f.line_items[0].price),
@@ -408,6 +428,41 @@ test('an owner picks a yearly or a monthly plan, and both start with the $0.99 t
   );
   assert.equal(asked[0].line_items[1].price, 'pt');
   assert.deepEqual(new Billing({ yearlyPrice: 'py' }).periods, ['year']);
+});
+
+test('a second Start goes back to the open checkout instead of a new one', async () => {
+  const h = hosted();
+  await signedUp(h);
+  const first = await h.call('/checkout', { method: 'POST', body: { period: 'month' } });
+  const again = await h.call('/checkout', { method: 'POST', body: { period: 'year' } });
+  assert.equal(again.headers.get('Location'), first.headers.get('Location'));
+  assert.equal(h.checkouts.length, 1);
+});
+
+test('after paying, the account page waits for Stripe and refuses a second checkout', async () => {
+  const h = hosted();
+  await signedUp(h);
+  await h.call('/checkout', { method: 'POST', body: { period: 'month' } });
+  h.stripe.get('cs_1').status = 'complete';
+  const home = await h.call('/?welcome=1');
+  assert.match(home.text, /Stripe is confirming your plan/);
+  assert.match(home.text, /data-wait/);
+  assert.doesNotMatch(home.text, /Start for \$0\.99/);
+  const again = await h.call('/checkout', { method: 'POST', body: { period: 'year' } });
+  assert.equal(new URL(again.headers.get('Location'), APP).pathname, '/');
+  assert.equal(h.checkouts.length, 1);
+});
+
+test('when Stripe cannot say how a checkout went, no second checkout starts', async () => {
+  const h = hosted();
+  await signedUp(h);
+  await h.call('/checkout', { method: 'POST', body: { period: 'month' } });
+  h.stripe.get('cs_1').status = 'down';
+  const home = await h.call('/');
+  assert.match(home.text, /Start for \$0\.99/);
+  const again = await h.call('/checkout', { method: 'POST', body: { period: 'month' } });
+  assert.equal(new URL(again.headers.get('Location'), APP).pathname, '/');
+  assert.equal(h.checkouts.length, 1);
 });
 
 test('checkout asks Stripe for the yearly plan with the trial and the $0.99 charge', () => {
