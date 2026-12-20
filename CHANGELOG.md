@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0](https://github.com/askforatime/askforatime/compare/v0.4.0...v0.5.0) (2026-12-20)
+
+
+### Features
+
+* **invites:** let an owner offer a few chosen times in one link ([#25](https://github.com/askforatime/askforatime/issues/25)) ([c8327d5](https://github.com/askforatime/askforatime/commit/c8327d538fc91d3c1e9f2d7c005e36a1c062c0c4))
+
+
+### Fixes
+
+* **hosted:** send www.askforatime.com to the website ([#27](https://github.com/askforatime/askforatime/issues/27)) ([b85c50e](https://github.com/askforatime/askforatime/commit/b85c50e2061de821a52b3b1b39787752fad76ace))
+* **hosted:** stop a second checkout while Stripe confirms ([#29](https://github.com/askforatime/askforatime/issues/29)) ([4edce0a](https://github.com/askforatime/askforatime/commit/4edce0a5f445f3e819d6e43699301fa6c3e010c5))
+
 ## [0.4.0](https://github.com/askforatime/askforatime/compare/v0.3.0...v0.4.0) (2026-12-20)
 
 
