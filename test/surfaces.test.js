@@ -48,7 +48,7 @@ test('REST, MCP and A2A expose the same operations with the same input, and neve
       .map((t) => t.name)
       .filter((n) => !names.includes(n.replace('_', '.')))
       .sort(),
-    ['bookings_list', 'passes_issue'],
+    ['bookings_list', 'invites_create', 'passes_issue'],
   );
 });
 

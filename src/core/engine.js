@@ -102,6 +102,37 @@ export class BookingEngine {
     return address === email && Number(expires) > this.now();
   }
 
+  // Invites. The owner signs a few chosen times, and a guest picks one of them later.
+  async issueInvite(type, starts, guest, days) {
+    const expires = Math.min(this.now() + days * DAY, Math.max(...starts));
+    const body = url64(
+      bytes([type.key, expires, starts.join(','), encodeURIComponent(guest ?? '')].join('|')),
+    );
+    return { invite: 'i1.' + body + '.' + (await this.signature('invite', body)), expires };
+  }
+  /** What an invite names, or nothing when it is not ours. An expired one says so. */
+  async readInvite(invite) {
+    const [version, body, mac] = String(invite ?? '').split('.');
+    if (version !== 'i1' || !body || !(await this.authorized('invite', body, mac ?? '')))
+      return undefined;
+    try {
+      const text = new TextDecoder().decode(
+        Uint8Array.from(atob(body.replaceAll('-', '+').replaceAll('_', '/')), (c) =>
+          c.charCodeAt(0),
+        ),
+      );
+      const [key, expires, starts, guest] = text.split('|');
+      return {
+        type: this.types.get(key),
+        expires: Number(expires),
+        starts: starts.split(',').map(Number),
+        guest: decodeURIComponent(guest ?? '') || undefined,
+      };
+    } catch {
+      return undefined;
+    }
+  }
+
   async throttle(label, value, limit) {
     const bucket = Math.floor(this.now() / (15 * MIN)),
       key = await this.signature('rate', label + ':' + value);
@@ -159,7 +190,7 @@ export class BookingEngine {
   }
 
   /** One week of open times, with a signed offer that binds a later booking to this list. */
-  async slots(type, { week = 0, zone, row } = {}) {
+  async slots(type, { week = 0, zone, row, only } = {}) {
     const p = type.policy,
       lastWeek = Math.floor(p.horizon_days / 7);
     refuseUnless(Number.isInteger(week) && week >= 0 && week <= lastWeek, 400, 'Invalid week');
@@ -170,7 +201,10 @@ export class BookingEngine {
     } catch {
       throw new Refusal(400, 'Invalid time zone');
     }
-    let slots = grid(this.policies, type.key, this.now(), dayKey(this.now(), this.zone) + week * 7);
+    // An invite lists only the times the owner chose, wherever they fall.
+    let slots = only
+      ? only.filter((t) => this.offered(t, type.key))
+      : grid(this.policies, type.key, this.now(), dayKey(this.now(), this.zone) + week * 7);
     if (slots.length) {
       const busy = await this.provider.busy(
         this.span(type, slots[0])[0],

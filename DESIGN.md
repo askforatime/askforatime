@@ -18,6 +18,10 @@ this file in the same pull request and say why.
 - **A person stays in charge.** A booking an agent asks for is held until the guest confirms it on
   the web, from the email it gets. Only a pass the owner issued lets an agent book directly.
   Confirming a hold is web-only, on every surface, Slack included.
+- **An invite is the owner choosing, and the guest's tap is the guest confirming.** An owner can
+  sign a few open times into one link (`invites.create`). A guest who picks one of them on the
+  web is booking in person, so the pick is their confirmation and the web rule applies, as on the
+  slot picker. An agent that books from an invite is still held like any other agent booking.
 - **It is free to run yourself.** The template deploys to one owner's Cloudflare account with no
   other service. The hosted layer stays thin and flat-priced.
 - **The hosted layer asks for as little as it can.** It requests no Gmail scope: booking mail goes

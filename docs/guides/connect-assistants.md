@@ -70,17 +70,18 @@ The server speaks streamable HTTP at `/mcp`, without sessions. Its server card i
 
 ## What an assistant can do
 
-| Operation             | MCP tool              | Who may use it                | What it does                                                                            |
-| --------------------- | --------------------- | ----------------------------- | --------------------------------------------------------------------------------------- |
-| `service.describe`    | `service_describe`    | anyone                        | Who the link belongs to, the meetings on offer, the booking rules and the steps to book |
-| `event-types.list`    | `event-types_list`    | anyone                        | The meetings on offer                                                                   |
-| `availability.list`   | `availability_list`   | anyone                        | One week of open times and a signed offer, good for 15 minutes                          |
-| `bookings.create`     | `bookings_create`     | anyone                        | Book an offered time for a guest                                                        |
-| `bookings.get`        | `bookings_get`        | whoever holds the manage link | Status, time, meeting link and what happens next                                        |
-| `bookings.reschedule` | `bookings_reschedule` | whoever holds the manage link | Move to another offered time                                                            |
-| `bookings.cancel`     | `bookings_cancel`     | whoever holds the manage link | Cancel, or decline a held time                                                          |
-| `bookings.list`       | `bookings_list`       | the owner                     | Upcoming bookings and how each was made                                                 |
-| `passes.issue`        | `passes_issue`        | the owner                     | Let one guest's assistant book without the confirmation email                           |
+| Operation             | MCP tool              | Who may use it                | What it does                                                                                |
+| --------------------- | --------------------- | ----------------------------- | ------------------------------------------------------------------------------------------- |
+| `service.describe`    | `service_describe`    | anyone                        | Who the link belongs to, the meetings on offer, the booking rules and the steps to book     |
+| `event-types.list`    | `event-types_list`    | anyone                        | The meetings on offer                                                                       |
+| `availability.list`   | `availability_list`   | anyone                        | One week of open times and a signed offer, good for 15 minutes                              |
+| `bookings.create`     | `bookings_create`     | anyone                        | Book an offered time for a guest                                                            |
+| `bookings.get`        | `bookings_get`        | whoever holds the manage link | Status, time, meeting link and what happens next                                            |
+| `bookings.reschedule` | `bookings_reschedule` | whoever holds the manage link | Move to another offered time                                                                |
+| `bookings.cancel`     | `bookings_cancel`     | whoever holds the manage link | Cancel, or decline a held time                                                              |
+| `bookings.list`       | `bookings_list`       | the owner                     | Upcoming bookings and how each was made                                                     |
+| `passes.issue`        | `passes_issue`        | the owner                     | Let one guest's assistant book without the confirmation email                               |
+| `invites.create`      | `invites_create`      | the owner                     | One link that offers only the times you chose; `availability.list` with `invite` lists them |
 
 `bookings.confirm` is the guest's step on the web and appears on no other surface.
 
@@ -157,7 +158,7 @@ So an assistant handed `https://book.example.com/intro` in an email can book it 
 
 ## Your owner key
 
-`OWNER_TOKEN` unlocks `bookings.list` and `passes.issue` on your own link. Send it as
+`OWNER_TOKEN` unlocks `bookings.list`, `passes.issue` and `invites.create` on your own link. Send it as
 `Authorization: Bearer <token>`. Self-hosters get it in step 7 of
 [Run Tim yourself](self-host.md#7-prepare-your-secrets). Keep it private, like a password, and
 give it only to assistants that act for you.

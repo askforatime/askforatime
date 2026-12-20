@@ -8,6 +8,7 @@ import { CancelBooking } from './cancel-booking.js';
 import { ConfirmBooking } from './confirm-booking.js';
 import { ListBookings } from './list-bookings.js';
 import { IssuePass } from './issue-pass.js';
+import { CreateInvite } from './create-invite.js';
 
 /** Every operation the service has. Add a class here and each surface exposes it. */
 export const OPERATIONS = [
@@ -21,4 +22,5 @@ export const OPERATIONS = [
   ConfirmBooking,
   ListBookings,
   IssuePass,
+  CreateInvite,
 ];
