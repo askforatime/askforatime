@@ -77,7 +77,11 @@ export class Pages {
   redirect(href) {
     return new Response(null, { status: 303, headers: { ...headers, Location: href } });
   }
-  listPage({ minutes, slots, zone, path, week, lastWeek, offer, managed, detectZone }) {
+  /**
+   * The slot picker. `invited` (`{ email, page }`) shows an owner's invite: only the times they
+   * chose, the guest's address filled in, and a way to the full picker when none suit.
+   */
+  listPage({ minutes, slots, zone, path, week, lastWeek, offer, managed, detectZone, invited }) {
     const nav = [],
       format = timeFormat(zone);
     const paging = path + (managed ? '?reschedule=1&week=' : '?week=');
@@ -87,24 +91,32 @@ export class Pages {
       nav.push(link(paging + (week + 1) + '&zone=' + encodeURIComponent(zone), 'Next week'));
     const zoneForm = markup`<form method="get" class="zone">${managed && markup`<input type="hidden" name="reschedule" value="1">`}<label>Time zone <input name="zone" value="${zone}" required maxlength="80" placeholder="${this.brand.zone}"></label><input type="hidden" name="week" value="${week}"><button>Show times</button></form>`;
     const target = managed ? 'Reschedule' : 'Book a meeting';
-    const guestFields = markup`<label>Your email <input type="email" name="email" required maxlength="254" autocomplete="email"></label><label>Additional guest emails (optional) <input type="email" name="additional" multiple maxlength="2048" placeholder="Separate addresses with commas"></label><label>What would you like to discuss? (optional) <textarea name="discussion" rows="3" maxlength="2000"></textarea></label>`;
+    const guestFields = markup`<label>Your email <input type="email" name="email" required maxlength="254" autocomplete="email" value="${invited?.email ?? ''}"></label><label>Additional guest emails (optional) <input type="email" name="additional" multiple maxlength="2048" placeholder="Separate addresses with commas"></label><label>What would you like to discuss? (optional) <textarea name="discussion" rows="3" maxlength="2000"></textarea></label>`;
     const options = slots.map((t) => markup`<option value="${t}">${format.format(t)}</option>`);
     const form = slots.length
       ? markup`<form method="post" action="${path}"><input type="hidden" name="offer" value="${offer}"><input type="hidden" name="action" value="${managed ? 'move' : 'book'}"><label>Available times <select name="start" required>${options}</select></label>${!managed && guestFields}<button>${target}</button></form>`
-      : markup`<p>No available times this week.</p>`;
+      : invited
+        ? markup`<p>None of the chosen times are open any more.</p>`
+        : markup`<p>No available times this week.</p>`;
     const owner = this.brand.owner;
-    const say = slots.length
-      ? managed
-        ? "Let's find you a new time."
-        : 'I found some times with ' + owner + '.'
-      : owner + ' is booked up this week.';
-    const nudge = slots.length
-      ? markup`<p>Pick one and I'll sort out the rest.</p>`
-      : markup`<p>Try another week, or another time zone.</p>`;
+    const say = invited
+      ? slots.length
+        ? owner + ' picked some times for you.'
+        : 'Those times have all been taken.'
+      : slots.length
+        ? managed
+          ? "Let's find you a new time."
+          : 'I found some times with ' + owner + '.'
+        : owner + ' is booked up this week.';
+    const nudge = invited
+      ? markup`<p>${slots.length ? "Pick one and I'll sort out the rest. " : ''}${link(invited.page, 'See all of ' + owner + "'s open times")}</p>`
+      : slots.length
+        ? markup`<p>Pick one and I'll sort out the rest.</p>`
+        : markup`<p>Try another week, or another time zone.</p>`;
     const pager = nav.map((item, i) => (i ? markup` · ${item}` : item));
     return this.page(
       target + ' · ' + minutes + ' minutes',
-      markup`${this.tim(nudge)}${zoneForm}${form}${detectZone && markup`<script src="/timezone.js" defer></script>`}<p>${pager}</p>${managed && markup`<hr>${link(path, 'Back to booking')}`}`,
+      markup`${invited ? nudge : this.tim(nudge)}${zoneForm}${form}${detectZone && markup`<script src="/timezone.js" defer></script>`}<p>${pager}</p>${managed && markup`<hr>${link(path, 'Back to booking')}`}`,
       200,
       { mood: slots.length ? 'found' : 'gone', say },
     );

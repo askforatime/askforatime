@@ -20,7 +20,8 @@ async function formData(request) {
 }
 
 /**
- * The human surface: the slot picker at `/<event type>` and the manage link at
+ * The human surface: the slot picker at `/<event type>`, an owner's invite at `/i/<invite>` (the
+ * same picker, showing only the times the owner chose) and the manage link at
  * `/manage/<token>`. It runs the same operations as every other surface and renders HTML.
  */
 export class HumanSurface {
@@ -36,8 +37,9 @@ export class HumanSurface {
   }
   route(url) {
     const slug = /^\/([a-z0-9][a-z0-9-]*)\/?$/.exec(url.pathname)?.[1],
-      token = /^\/manage\/([0-9a-f]{32}\.[A-Za-z0-9_-]{43})\/?$/.exec(url.pathname)?.[1];
-    return { type: slug && this.engine.types.bySlug(slug), token };
+      token = /^\/manage\/([0-9a-f]{32}\.[A-Za-z0-9_-]{43})\/?$/.exec(url.pathname)?.[1],
+      invite = /^\/i\/(i1\.[A-Za-z0-9_-]{1,1500}\.[A-Za-z0-9_-]{43})\/?$/.exec(url.pathname)?.[1];
+    return { type: slug && this.engine.types.bySlug(slug), token, invite };
   }
   async fetch(request, url) {
     const { pages } = this;
@@ -49,8 +51,9 @@ export class HumanSurface {
       return response;
     }
     if (url.pathname === '/' && request.method === 'GET') return this.index();
-    let { type, token } = this.route(url),
+    let { type, token, invite } = this.route(url),
       row;
+    if (invite) return this.invited(request, url, invite);
     refuseUnless(type || token, 404, 'Page unavailable');
     if (token) {
       row = await this.engine.managed(token);
@@ -126,6 +129,34 @@ export class HumanSurface {
       managed: !!row,
       detectZone: !url.searchParams.has('zone') && !row?.guest_zone,
     });
+  }
+  /** An invite: its still-open times on the picker, and a booking from them. */
+  async invited(request, url, invite) {
+    if (request.method === 'GET') {
+      const zone = url.searchParams.get('zone'),
+        list = await this.run('availability.list', { invite, ...(zone && { time_zone: zone }) }),
+        type = this.engine.types.bySlug(list.event_type);
+      return this.pages.listPage({
+        minutes: type.minutes,
+        slots: list.slots.map((slot) => Date.parse(slot.start)),
+        zone: list.time_zone,
+        path: url.pathname,
+        week: 0,
+        lastWeek: 0,
+        offer: list.offer,
+        managed: false,
+        detectZone: !url.searchParams.has('zone'),
+        invited: { email: list.guest_email ?? '', page: '/' + type.slug },
+      });
+    }
+    refuseUnless(
+      request.headers.get('Origin') === url.origin,
+      403,
+      'Please submit the booking form from this site.',
+    );
+    const read = await this.engine.readInvite(invite);
+    refuseUnless(read?.type, 404, 'Page unavailable');
+    return this.book(await formData(request), read.type);
   }
   async book(form, type) {
     refuseUnless(form.get('action') === 'book', 400, 'Invalid action');

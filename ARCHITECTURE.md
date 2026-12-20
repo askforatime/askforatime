@@ -191,7 +191,11 @@ Every key is derived from `BOOKING_KEY` with HKDF and the fixed salt in `src/cor
 Manage links, offers, passes, rate-limit buckets and sealed refresh tokens all depend on it, so
 changing `BOOKING_KEY` or the salt breaks every link already sent. There are no accounts: a manage
 link is a guest's whole authority over one booking, the owner token unlocks owner operations, and
-a pass signed by the owner lets an agent book one address directly.
+a pass signed by the owner lets an agent book one address directly. An invite (`i1.` in
+`engine.issueInvite`) is the owner's signature over one event type, up to five start times, an
+expiry and an optional guest address. It grants nothing by itself: `availability.list` with an
+invite lists whichever of its times are still open, and the booking then goes through the
+ordinary offer and channel rules. The human surface serves it at `/i/<invite>`.
 
 ## What must not change
 

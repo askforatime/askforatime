@@ -23,6 +23,10 @@ export class Field {
   static instant(name) {
     return new Field(name, 'instant');
   }
+  /** Several points in time, each read as `instant`. */
+  static instants(name) {
+    return new Field(name, 'instants');
+  }
   static email(name) {
     return new Field(name, 'email');
   }
@@ -84,6 +88,14 @@ export class Field {
           throw 'must be an ISO 8601 time with an offset, such as 2030-01-15T16:00:00Z';
         return Date.parse(raw);
       }
+      case 'instants': {
+        const list = (Array.isArray(raw) ? raw : String(raw).split(','))
+          .map((s) => (typeof s === 'string' ? s.trim() : s))
+          .filter((s) => s !== '');
+        if (this.limit && list.length > this.limit) throw 'has too many times';
+        const one = Field.instant(this.name);
+        return [...new Set(list.map((s) => one.read(s)))].sort((a, b) => a - b);
+      }
       case 'email': {
         const address = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
         if (!validEmail(address)) throw 'must be an email address';
@@ -116,6 +128,13 @@ export class Field {
         return { type: 'string', format: 'date-time', ...about };
       case 'email':
         return { type: 'string', format: 'email', ...about };
+      case 'instants':
+        return {
+          type: 'array',
+          items: { type: 'string', format: 'date-time' },
+          ...(this.limit && { maxItems: this.limit }),
+          ...about,
+        };
       case 'emails':
         return {
           type: 'array',
