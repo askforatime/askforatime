@@ -25,9 +25,11 @@
     "PRIVACY_URL": "https://askforatime.com/privacy/",
     "MAIL_FROM": "tim@askforatime.com",
     "GOOGLE_CLIENT_ID": "828538500673-mvoiirasj8m69er1trpho02jb7rq13pj.apps.googleusercontent.com",
-    "STRIPE_PRICE_YEARLY": "",
-    "STRIPE_PRICE_MONTHLY": "",
-    "STRIPE_PRICE_TRIAL": "",
+    // SANDBOX prices for now, so the Google consent video can be recorded on the real host.
+    // Swap them for the live prices, and the secrets for live keys, after Stripe onboarding.
+    "STRIPE_PRICE_YEARLY": "price_1UoWmfQJ21qRMYDuujP8GsDI",
+    "STRIPE_PRICE_MONTHLY": "price_1UoWmLQJ21qRMYDu1yMCoMAj",
+    "STRIPE_PRICE_TRIAL": "price_1UoWmxQJ21qRMYDuwos59LsU",
     "TRIAL_DAYS": "30"
   },
   "durable_objects": {
