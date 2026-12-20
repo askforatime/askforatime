@@ -26,10 +26,14 @@ const DAY_NAMES = {
   sat: 'Sat',
   sun: 'Sun',
 };
-/** Fills in the browser's time zone at sign-up and turns on the copy button for the owner key. */
+/**
+ * Fills in the browser's time zone at sign-up, turns on the copy button for the owner key, and
+ * reloads the account page while Stripe confirms a plan.
+ */
 const SCRIPT =
   "const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;for(const i of document.querySelectorAll('input[type=hidden][name=zone]'))i.value=zone;" +
-  "for(const b of document.querySelectorAll('[data-copy]')){b.hidden=false;b.addEventListener('click',async()=>{await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);b.textContent='Copied';});}";
+  "for(const b of document.querySelectorAll('[data-copy]')){b.hidden=false;b.addEventListener('click',async()=>{await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);b.textContent='Copied';});}" +
+  "if(document.querySelector('[data-wait]'))setTimeout(()=>location.replace('/'),4000);";
 const ZONES = (() => {
   try {
     return Intl.supportedValuesOf('timeZone');
@@ -193,9 +197,14 @@ export class Console {
     const { billing, settings } = record,
       link = this.link(record.name);
     const started = ['trialing', 'active', 'past_due'].includes(billing.status);
-    const plan = started
-      ? markup`<p>Plan: <strong>${PLAN[billing.status]}</strong>${billing.renews && markup`, renews ${date(billing.renews)}`}${billing.ends && markup`, ends ${date(billing.ends)}`}.</p><form method="post" action="/billing"><button class="quiet">Manage billing or cancel</button></form>`
-      : markup`<p>Your link starts taking bookings once your plan starts. It’s ${PRICES.trial} for the trial, then ${this.billing.periods.map((p) => PRICES[p]).join(' or ')}. You can cancel any time.</p><form method="post" action="/checkout">${this.billing.periods.map((p) => markup`<button name="period" value="${p}"${p === 'year' ? '' : markup` class="quiet"`}>Start for ${PRICES.trial}, then ${PRICES[p]}</button>`)}</form>`;
+    // Until Stripe's webhook lands, a paid checkout shows as waiting, so nobody pays twice.
+    const waiting =
+      !started && (await this.checkoutState(billing).catch(() => null)) === 'complete';
+    const plan = waiting
+      ? markup`<p data-wait><strong>Stripe is confirming your plan.</strong> This page checks again by itself every few seconds.</p>`
+      : started
+        ? markup`<p>Plan: <strong>${PLAN[billing.status]}</strong>${billing.renews && markup`, renews ${date(billing.renews)}`}${billing.ends && markup`, ends ${date(billing.ends)}`}.</p><form method="post" action="/billing"><button class="quiet">Manage billing or cancel</button></form>`
+        : markup`<p>Your link starts taking bookings once your plan starts. It’s ${PRICES.trial} for the trial, then ${this.billing.periods.map((p) => PRICES[p]).join(' or ')}. You can cancel any time.</p><form method="post" action="/checkout">${this.billing.periods.map((p) => markup`<button name="period" value="${p}"${p === 'year' ? '' : markup` class="quiet"`}>Start for ${PRICES.trial}, then ${PRICES[p]}</button>`)}</form>`;
     const chips = (field, values, chosen, label) =>
       values.map(
         (v) =>
@@ -208,6 +217,7 @@ export class Console {
     );
     const notice =
       (url.searchParams.has('welcome') &&
+        !waiting &&
         markup`<p><strong>Thanks! Your link opens as soon as Stripe confirms, usually within a minute.</strong></p>`) ||
       (url.searchParams.get('key') === 'new' &&
         markup`<p><strong>Done. Your old owner key no longer works.</strong></p>`);
@@ -228,9 +238,25 @@ export class Console {
     const record = await this.owner(id).describe();
     // One plan per owner: a second click goes to the plan that already exists.
     if (record.billing.subscription && record.billing.status !== 'canceled') return this.portal(id);
-    return this.go(
-      await this.billing.checkout(id, record.email, period === 'month' ? 'month' : 'year'),
+    // A checkout still open is reused, and a paid one waits for its webhook. When Stripe
+    // can't say which, no new checkout starts.
+    if (record.billing.checkout) {
+      const session = await this.billing.session(record.billing.checkout).catch(() => null);
+      if (!session || session.status === 'complete') return this.go('/');
+      if (session.status === 'open' && session.url) return this.go(session.url);
+    }
+    const session = await this.billing.checkout(
+      id,
+      record.email,
+      period === 'month' ? 'month' : 'year',
     );
+    await this.owner(id).billing({ checkout: session.id });
+    return this.go(session.url);
+  }
+  /** The state of the owner's last checkout at Stripe, or null when there is none. */
+  async checkoutState(billing) {
+    if (!billing.checkout) return null;
+    return (await this.billing.session(billing.checkout)).status;
   }
   async portal(id) {
     const record = await this.owner(id).describe();

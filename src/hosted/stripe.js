@@ -63,7 +63,16 @@ export class Billing {
       success_url: this.origin + '/?welcome=1',
       cancel_url: this.origin + '/',
     });
-    return session.url;
+    return { id: session.id, url: session.url };
+  }
+  /** A checkout's state: `{ status: 'open' | 'complete' | 'expired', url }`. */
+  async session(id) {
+    const session = await this.call(
+      '/checkout/sessions/' + encodeURIComponent(id),
+      undefined,
+      'GET',
+    );
+    return { status: session.status, url: session.url };
   }
   async portal(customer) {
     const session = await this.call('/billing_portal/sessions', {
@@ -116,7 +125,7 @@ export function planChange(event) {
       return {
         owner: object.client_reference_id,
         customer: object.customer,
-        state: { customer: object.customer, subscription: object.subscription },
+        state: { customer: object.customer, subscription: object.subscription, checkout: null },
       };
     case 'customer.subscription.created':
     case 'customer.subscription.updated':
