@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.4.0](https://github.com/askforatime/askforatime/compare/v0.3.0...v0.4.0) (2026-12-20)
+
+
+### Features
+
+* **hosted:** offer a monthly plan next to the yearly one ([#21](https://github.com/askforatime/askforatime/issues/21)) ([555770e](https://github.com/askforatime/askforatime/commit/555770e4e32f23dfbb9d5fc4f015aee4c00e23b0))
+
+
+### Fixes
+
+* **hosted:** serve the brand fonts on the account pages ([#23](https://github.com/askforatime/askforatime/issues/23)) ([eb58f51](https://github.com/askforatime/askforatime/commit/eb58f51af58cc438000416b06b3060a728434c98))
+
+
+### Documentation
+
+* **legal:** no refunds and the monthly or yearly prices ([#22](https://github.com/askforatime/askforatime/issues/22)) ([8a469d4](https://github.com/askforatime/askforatime/commit/8a469d440e1365d831621bba2f22d1169d136614))
+
 ## [0.3.0](https://github.com/askforatime/askforatime/compare/v0.2.0...v0.3.0) (2026-12-19)
 
 
