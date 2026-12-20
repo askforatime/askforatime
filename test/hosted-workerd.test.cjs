@@ -109,6 +109,13 @@ test(
       const home = await mf.dispatchFetch(APP + '/', { headers: { Cookie: session } });
       assert.match(await home.text(), /sam\.askforatime\.test/);
 
+      const www = await mf.dispatchFetch('https://www.askforatime.test/terms/?a=1', {
+        redirect: 'manual',
+      });
+      assert.equal(www.status, 301);
+      assert.equal(www.headers.get('location'), 'https://askforatime.test/terms/?a=1');
+      await www.text();
+
       const closed = await mf.dispatchFetch('https://sam.askforatime.test/30min');
       assert.equal(closed.status, 404);
       await closed.text();

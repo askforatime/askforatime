@@ -84,6 +84,9 @@ function parts(env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // www belongs to the website. The wildcard route can still catch it, so send it home.
+    if (url.hostname === 'www.' + env.HOSTED_DOMAIN)
+      return Response.redirect('https://' + env.HOSTED_DOMAIN + url.pathname + url.search, 301);
     const { origin, directory, owner } = parts(env);
     if (url.protocol === 'https:' && url.hostname === env.APP_HOST)
       return new Console({
