@@ -116,6 +116,10 @@ test(
       assert.equal(www.headers.get('location'), 'https://askforatime.test/terms/?a=1');
       await www.text();
 
+      // Mail already sent keeps its pictures while a link is closed.
+      const art = await mf.dispatchFetch('https://sam.askforatime.test/mail/confirmed.gif');
+      assert.equal(art.headers.get('Content-Type'), 'image/gif');
+      await art.arrayBuffer();
       const closed = await mf.dispatchFetch('https://sam.askforatime.test/30min');
       assert.equal(closed.status, 404);
       await closed.text();

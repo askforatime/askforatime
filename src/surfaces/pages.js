@@ -70,6 +70,8 @@ export class Pages {
         headers: {
           'Content-Type': 'font/woff2',
           'Cache-Control': 'public, max-age=604800',
+          // Mail clients load the fonts from outside any page of ours.
+          'Access-Control-Allow-Origin': '*',
           'X-Content-Type-Options': 'nosniff',
         },
       },

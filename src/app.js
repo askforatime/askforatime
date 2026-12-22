@@ -6,6 +6,7 @@ import { Actor } from './operations/actor.js';
 import { OperationRegistry } from './operations/registry.js';
 import { OperationRunner } from './operations/runner.js';
 import { OPERATIONS } from './operations/catalog/index.js';
+import { mailArt } from './mail/art.js';
 import { Pages } from './surfaces/pages.js';
 import { HumanSurface } from './surfaces/human.js';
 import { enabledSurfaces } from './surfaces/catalog.js';
@@ -88,6 +89,9 @@ export class BookingApp {
     try {
       const url = new URL(request.url);
       refuseUnless(url.origin === this.env.PUBLIC_ORIGIN, 404, 'Page unavailable');
+      // Pictures in mail load through shared image proxies, so they skip the address throttle.
+      const art = request.method === 'GET' && mailArt(url);
+      if (art) return art;
       let channel;
       [channel, surface] = this.machine.find(([, s]) => s.handles(url)) ?? [];
       machine = !!surface;
