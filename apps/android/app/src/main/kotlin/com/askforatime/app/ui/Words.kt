@@ -1,13 +1,18 @@
 package com.askforatime.app.ui
 
 import com.askforatime.app.api.Booking
+import com.askforatime.app.api.Hours
 import com.askforatime.app.api.Plan
 
 /** How Tim words a booking. Every screen that describes one takes its words from here. */
 object Words {
+    fun greeting(owner: String?) = "Hi" + firstName(owner)?.let { " $it" }.orEmpty()
+
+    fun suits(owner: String?) = "These suit you" + firstName(owner)?.let { ", $it" }.orEmpty()
+
     /** A service with no owner name set calls its owner "the organizer", which is no first name. */
-    fun greeting(owner: String?) =
-        if (owner.isNullOrBlank() || owner == "the organizer") "Hi" else "Hi " + owner.substringBefore(' ')
+    private fun firstName(owner: String?) =
+        owner?.takeIf { it.isNotBlank() && it != "the organizer" }?.substringBefore(' ')
 
     fun holder(booking: Booking) = booking.agent.ifBlank { "An assistant" }
 
@@ -20,7 +25,7 @@ object Words {
     }
 
     fun waiting(booking: Booking, times: Times): String {
-        val until = booking.confirmBy?.let { " If not, I let it go " + times.dayAndTime(it) + "." }.orEmpty()
+        val until = booking.confirmBy?.let { " If not, it lets go " + times.soon(it) + "." }.orEmpty()
         return booking.guestEmail + " confirms by email." + until
     }
 
@@ -51,15 +56,27 @@ object Words {
     }
 
     fun planDates(plan: Plan, times: Times) = when {
-        plan.ends != null -> "Until " + times.day(plan.ends)
-        plan.renews != null -> "Renews " + times.day(plan.renews)
+        plan.ends != null -> "Until " + times.date(plan.ends)
+        plan.renews != null -> "Renews " + times.date(plan.renews)
         else -> "On my.askforatime.com"
     }
 
-    /** What the owner's `bookings.agents` rule means. */
+    /** What the owner's `bookings.agents` rule means: what assistants may do, and what follows. */
     fun assistants(rule: String) = when (rule) {
-        "direct" -> "They book straight onto your calendar"
-        "off" -> "They can’t book"
-        else -> "They hold a time, and the guest confirms by email"
+        "direct" -> "Assistants book directly" to "It goes straight onto your calendar"
+        "off" -> "Assistants can’t book" to "Guests book on the web"
+        else -> "Assistants can hold times" to "The guest confirms by email"
     }
+
+    /** "Weekdays 9 to 5, Pacific". */
+    fun hours(hours: Hours, times: Times): String {
+        val days = when (hours.days.size) {
+            0 -> "No days"
+            7 -> "Every day"
+            else -> if (hours.days.toSet() == WEEKDAYS) "Weekdays" else times.names(hours.days).joinToString(", ")
+        }
+        return days + " " + times.range(hours.start, hours.end) + ", " + times.zoneName(hours.zone)
+    }
+
+    private val WEEKDAYS = setOf("mon", "tue", "wed", "thu", "fri")
 }

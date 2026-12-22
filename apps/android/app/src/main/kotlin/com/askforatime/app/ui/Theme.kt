@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 import com.askforatime.app.R
 
@@ -38,7 +39,16 @@ object Brand {
         font(R.font.nunito, FontWeight.ExtraBold),
     )
 
-    val Body = TextStyle(fontFamily = Nunito, fontSize = 16.sp, lineHeight = 23.sp, color = Navy)
+    /** Lines stand as tall as the design says, as they do on the web, whatever the font's own height. */
+    private val Lines = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+
+    val Body = TextStyle(
+        fontFamily = Nunito,
+        fontSize = 16.sp,
+        lineHeight = 23.sp,
+        lineHeightStyle = Lines,
+        color = Navy,
+    )
     val Strong = Body.copy(fontWeight = FontWeight.ExtraBold)
     val Small = Body.copy(fontSize = 14.sp, lineHeight = 20.sp, color = Slate)
     val Heading = TextStyle(
@@ -46,6 +56,7 @@ object Brand {
         fontWeight = FontWeight.ExtraBold,
         fontSize = 28.sp,
         lineHeight = 32.sp,
+        lineHeightStyle = Lines,
         color = Navy,
     )
 }

@@ -4,10 +4,12 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -36,7 +38,9 @@ class MainActivity : ComponentActivity(), Phone {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Tim's sky is always light, so the clock and icons stay dark even on a phone in dark mode.
+        val light = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(light, light)
         // A rotation brings the same intent back, and it was already answered.
         if (savedInstanceState == null) answer(intent)
         val times = Times(ZoneId.systemDefault(), resources.configuration.locales[0])

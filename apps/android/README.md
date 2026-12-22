@@ -28,6 +28,11 @@ they set. Hours and lengths then come from the deployment, so Settings only show
 
 Either key is sealed with a key held in the phone's keystore and is left out of backups.
 
+## Design
+
+The screens follow the approved boards at https://claude.ai/artifact/MLKfhjRFXYsz2Y3ff2bE12. Compare
+the pictures in `app/build/screens` with them after changing a screen.
+
 ## Where things are
 
 | Path                         | Holds                                                                           |

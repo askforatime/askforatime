@@ -24,8 +24,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.askforatime.app.AppState
@@ -48,18 +55,18 @@ fun HomeScreen(
 ) = PullToRefreshBox(state.busy, onRefresh, Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tim(Mood.Asking, 48.dp)
             Text(
-                Words.greeting(state.me?.displayName ?: state.service?.owner),
+                Words.greeting(state.owner),
                 Modifier.weight(1f).semantics { heading() },
                 style = Brand.Heading.copy(fontSize = 26.sp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            TextButton("Settings", onSettings)
+            LinkButton("Settings", onSettings)
         }
         if (state.problem != null) Problem(state.problem)
         MainButton("Ask for a time", onAsk, Modifier.fillMaxWidth(), state.canAsk, 64.dp)
@@ -94,7 +101,7 @@ private fun NextFree(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             free.forEach { time ->
                 Text(
-                    times.day(time) + "\n" + times.time(time),
+                    times.soonDay(time) + "\n" + times.time(time),
                     Modifier
                         .weight(1f)
                         .clip(CHIP)
@@ -109,12 +116,18 @@ private fun NextFree(
             }
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Tap one to send just that time.", Modifier.weight(1f), style = Brand.Small)
-        TextButton("Share my link", onShareLink)
-    }
+    val share = LinkAnnotation.Clickable("share", LINK) { onShareLink() }
+    Text(
+        buildAnnotatedString {
+            append(if (free.isNullOrEmpty()) "You can still " else "Tap one to send just that time, or ")
+            withLink(share) { append("share your link") }
+            append(".")
+        },
+        style = Brand.Small,
+    )
 }
 
+private val LINK = TextLinkStyles(SpanStyle(fontWeight = FontWeight.ExtraBold, textDecoration = TextDecoration.Underline))
 private val CHIP = RoundedCornerShape(20.dp)
 
 @Composable
@@ -124,10 +137,9 @@ private fun Waiting(held: List<Booking>, times: Times, onOpen: (Booking) -> Unit
         held.forEach { booking ->
             Card(color = Brand.Cream) {
                 Line(
-                    Words.holder(booking) + " held " + times.dayAndTime(booking.start),
+                    Words.holder(booking) + " held " + times.soonDay(booking.start) + " " + times.time(booking.start),
                     Words.waiting(booking, times),
-                    "›",
-                    { onOpen(booking) },
+                    onClick = { onOpen(booking) },
                 )
             }
         }

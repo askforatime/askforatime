@@ -4,15 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.askforatime.app.AppModel
@@ -34,7 +29,6 @@ interface Phone {
     fun copy(text: String)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun App(model: AppModel, phone: Phone, times: Times) {
     val state by model.state.collectAsStateWithLifecycle()
@@ -47,7 +41,7 @@ fun App(model: AppModel, phone: Phone, times: Times) {
     Box(Modifier.fillMaxSize().background(Brand.Sky).safeDrawingPadding()) {
         val account = state.account
         if (account == null) {
-            WelcomeScreen(state.busy, state.problem, phone::signIn, model::connect) { phone.open(Account.MY) }
+            WelcomeScreen(state.busy, state.problem, phone::signIn, model::connect)
             return@Box
         }
         if (state.screen != Screen.Home) Back(home)
@@ -95,13 +89,10 @@ fun App(model: AppModel, phone: Phone, times: Times) {
         }
     }
     state.ask?.let { ask ->
-        ModalBottomSheet(
-            model::closeAsk,
-            sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
-            containerColor = Color.White,
-        ) {
+        Sheet(model::closeAsk) {
             AskSheet(
                 ask,
+                state.owner,
                 state.service?.eventTypes.orEmpty(),
                 times,
                 model::toggle,

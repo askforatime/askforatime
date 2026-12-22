@@ -36,6 +36,7 @@ data class AppState(
 ) {
     /** A paused or unpaid link answers nothing, so there is nothing to ask it. */
     val isResting get() = me?.takingBookings == false
+    val owner get() = me?.displayName ?: service?.owner
     val canAsk get() = service != null && !isResting
 
     val held get() = bookings.filter { it.isHeld }

@@ -2,6 +2,7 @@ package com.askforatime.app
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.activity.ComponentDialog
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
@@ -21,6 +22,7 @@ import com.askforatime.app.ui.BrandTheme
 import com.askforatime.app.ui.Phone
 import com.askforatime.app.ui.Times
 import java.io.File
+import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -63,7 +65,7 @@ class ScreensTest {
     private fun start() {
         val chicago = ZoneId.of("America/Chicago")
         val model = AppModel(store, { service }, { hosted }) { chicago }
-        compose.setContent { BrandTheme { App(model, phone, Times(chicago, Locale.US)) } }
+        compose.setContent { BrandTheme { App(model, phone, Times(chicago, Locale.US) { NOW }) } }
         compose.waitForIdle()
     }
 
@@ -98,7 +100,7 @@ class ScreensTest {
     @Test
     fun `home shows free times, a hold and what's coming up`() {
         start()
-        compose.onNodeWithText("Claude held Thu Jan 10, 3:00", substring = true).assertExists()
+        compose.onNodeWithText("Claude held Thu 3:00", substring = true).assertExists()
         compose.onNodeWithText("Lunch with sam@example.com").assertExists()
         assertTrue(compose.onAllNodesWithText("al@example.com", substring = true).fetchSemanticsNodes().isEmpty())
         picture("3-home")
@@ -110,7 +112,7 @@ class ScreensTest {
         tap("Ask for a time")
         compose.onNodeWithText("Wed Jan 16 ·", substring = true).performClick()
         picture("4-ask")
-        tap("Send 2 times")
+        tap("Send 2")
         compose.waitForIdle()
         assertEquals(2, service.invited.single().second.size)
         assertTrue(phone.done.single().startsWith("share Here are 2 times that work for me."))
@@ -136,19 +138,39 @@ class ScreensTest {
         store.saved = SIGNED_IN
         start()
         compose.onNodeWithText("Settings").performClick()
-        assertTrue(compose.onAllNodesWithText("Save changes").fetchSemanticsNodes().isEmpty())
-        compose.onNodeWithContentDescription("Friday").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("15 minutes").performScrollTo().performClick()
+        compose.onNodeWithText("Weekdays 9 to 5, Central").assertExists()
+        picture("7-settings")
+        tap("Hours")
+        compose.onNodeWithContentDescription("Friday").performClick()
         picture("8-hours")
-        compose.onNodeWithText("Save changes").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
         compose.waitForIdle()
         assertEquals(listOf("mon", "tue", "wed", "thu"), hosted.me.hours.days)
+        tap("Kinds of meeting")
+        compose.onNodeWithContentDescription("15 minutes").performClick()
+        picture("8-kinds")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForIdle()
         assertEquals(listOf(15, 30, 60), hosted.me.hours.lengths)
+        compose.onNodeWithText("Mon, Tue, Wed, Thu 9 to 5, Central").assertExists()
         compose.onNodeWithText("Ivan’s iPhone").performScrollTo()
         picture("9-account")
         compose.onNodeWithText("Ivan’s iPhone").performClick()
         compose.waitForIdle()
         assertEquals(listOf("this"), hosted.me.devices.map { it.id })
+    }
+
+    @Test
+    fun `closing without saving changes nothing`() {
+        store.saved = SIGNED_IN
+        start()
+        compose.onNodeWithText("Settings").performClick()
+        tap("Hours")
+        compose.onNodeWithContentDescription("Friday").performClick()
+        compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Weekdays 9 to 5, Central").assertExists()
+        assertEquals(5, hosted.me.hours.days.size)
     }
 
     @Test
@@ -169,8 +191,11 @@ class ScreensTest {
         tap("Settings")
         tap("Your link")
         assertEquals("copy https://ivan.askforatime.com", phone.done.single())
-        picture("7-settings")
+        picture("12-own-tim")
         compose.onNodeWithText("Disconnect this phone").performScrollTo().performClick()
         compose.onNodeWithText("Continue with Google").assertExists()
     }
 }
+
+/** A Tuesday, two days before the held booking. */
+private val NOW = Instant.parse("2030-01-08T18:00:00Z")

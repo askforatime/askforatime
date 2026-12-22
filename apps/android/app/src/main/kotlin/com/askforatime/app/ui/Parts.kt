@@ -9,14 +9,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,11 +35,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,6 +54,7 @@ fun MainButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     height: Dp = 52.dp,
+    icon: ImageVector? = null,
 ) {
     val ink = if (enabled) Brand.Navy else Brand.Slate
     Box(
@@ -58,11 +71,14 @@ fun MainButton(
             .padding(horizontal = 22.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            label,
-            style = Brand.Heading.copy(fontSize = if (height > 60.dp) 22.sp else 18.sp, color = ink),
-            textAlign = TextAlign.Center,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) Icon(icon, null, Modifier.size(18.dp), ink)
+            Text(
+                label,
+                style = Brand.Heading.copy(fontSize = if (height > 60.dp) 22.sp else 18.sp, color = ink),
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -87,9 +103,14 @@ fun QuietButton(
     }
 }
 
-/** Words that act like a link, with a full-size touch target. */
+/** Words that act like a button, with a full-size touch target. */
 @Composable
-fun TextButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun TextButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    decoration: TextDecoration = TextDecoration.None,
+) {
     Box(
         modifier
             .clip(RoundedCornerShape(12.dp))
@@ -98,9 +119,14 @@ fun TextButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = Brand.Strong.copy(fontSize = 15.sp))
+        Text(label, style = Brand.Strong.copy(fontSize = 15.sp, textDecoration = decoration))
     }
 }
+
+/** Underlined, as links are on the web. */
+@Composable
+fun LinkButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) =
+    TextButton(label, onClick, modifier, TextDecoration.Underline)
 
 /** The way back, lined up with the text under it. */
 @Composable
@@ -123,7 +149,8 @@ fun Card(
         .fillMaxWidth()
         .clip(CARD)
         .background(color)
-        .border(BorderStroke(2.dp, Brand.Navy), CARD),
+        .border(BorderStroke(2.dp, Brand.Navy), CARD)
+        .padding(vertical = 4.dp),
     content = content,
 )
 
@@ -133,7 +160,7 @@ private val CARD = RoundedCornerShape(20.dp)
 @Composable
 fun Line(
     title: String,
-    detail: String,
+    detail: String? = null,
     trailing: String? = null,
     onClick: (() -> Unit)? = null,
     inset: Dp = 16.dp,
@@ -148,10 +175,40 @@ fun Line(
 ) {
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, style = Brand.Strong)
-        Text(detail, style = Brand.Small)
+        if (detail != null) Text(detail, style = Brand.Small)
     }
     if (trailing != null) Text(trailing, style = Brand.Small.copy(fontWeight = FontWeight.ExtraBold))
 }
+
+/** A white sheet that rises over the sky, with a navy edge along its top. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Sheet(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = ModalBottomSheet(
+    onClose,
+    sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+    shape = SHEET,
+    containerColor = Brand.Navy,
+    dragHandle = null,
+    contentWindowInsets = { WindowInsets() },
+) {
+    Column(
+        Modifier
+            .padding(top = 2.5.dp)
+            .clip(SHEET)
+            .background(Color.White)
+            .safeDrawingPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        content = content,
+    )
+}
+
+private val SHEET = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+
+@Composable
+fun SheetTitle(text: String) =
+    Text(text, Modifier.semantics { heading() }, style = Brand.Heading.copy(fontSize = 20.sp, lineHeight = 24.sp))
 
 @Composable
 fun Rule(inset: Dp = 16.dp) = HorizontalDivider(Modifier.padding(horizontal = inset), 1.dp, Brand.Rule)
