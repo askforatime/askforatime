@@ -12,6 +12,7 @@ import {
 } from '../src/hosted/owner.js';
 import { Console } from '../src/hosted/console.js';
 import { Sessions } from '../src/hosted/session.js';
+import { AppCodes, digest } from '../src/hosted/devices.js';
 import { Billing, form, planChange } from '../src/hosted/stripe.js';
 import { ResendMail } from '../src/core/providers/resend.js';
 import { Branding } from '../src/core/branding.js';
@@ -101,6 +102,7 @@ function hosted({ now = monday } = {}) {
     google,
     billing,
     sessions,
+    codes: new AppCodes(KEY, () => now),
   });
   let cookie = '';
   const call = async (path, { method = 'GET', body, headers = {} } = {}) => {
@@ -132,7 +134,21 @@ function hosted({ now = monday } = {}) {
     }
     return { status: response.status, text: await response.text(), headers: response.headers };
   };
-  return { app, call, directory, owner, owners, sent, checkouts, billing, stripe };
+  /** A phone app's JSON call to the account host. */
+  const api = async (path, { body, key } = {}) => {
+    const response = await app.fetch(
+      new Request(APP + path, {
+        method: body ? 'POST' : 'GET',
+        headers: {
+          ...(body && { 'Content-Type': 'application/json' }),
+          ...(key && { Authorization: 'Bearer ' + key }),
+        },
+        body: body && JSON.stringify(body),
+      }),
+    );
+    return { status: response.status, body: await response.json() };
+  };
+  return { app, call, api, directory, owner, owners, sent, checkouts, billing, stripe };
 }
 
 async function signedUp(h, name = 'sam') {
@@ -568,4 +584,135 @@ test('the session cookie names its owner only while its signature and date hold'
   assert.equal(await s.owner(req(cookie.replace('o1.', 'o2.'))), null);
   now += 31 * 86400000;
   assert.equal(await s.owner(req(cookie)), null);
+});
+
+/** Signs a phone in the way the app does: start, Google, and the code traded for a key. */
+async function phoneSignIn(h, verifier = 'v'.repeat(43), device = 'Sam’s iPhone') {
+  const challenge = await digest(verifier);
+  await h.call('/app/signin?device=' + encodeURIComponent(device) + '&challenge=' + challenge);
+  const back = await h.call('/auth/google?state=st&code=ok');
+  const location = back.headers.get('Location') ?? '';
+  const code = location.startsWith('askforatime://signed-in?code=')
+    ? decodeURIComponent(location.split('code=')[1])
+    : null;
+  return { back, code, verifier };
+}
+
+test('a phone signs in with Google and trades its one-time code for a device key, once', async () => {
+  const h = hosted();
+  await signedUp(h);
+  const { back, code, verifier } = await phoneSignIn(h);
+  assert.equal(back.status, 303);
+  assert.ok(code, 'the app gets a code at its own address');
+  assert.equal(
+    (await h.api('/app/token', { body: { code, verifier: 'w'.repeat(43) } })).status,
+    401,
+  );
+  const first = await h.api('/app/token', { body: { code, verifier } });
+  assert.equal(first.status, 200);
+  assert.match(first.body.device_key, /^d1\./);
+  assert.equal(first.body.link, 'https://sam.askforatime.test');
+  assert.equal(first.body.devices[0].name, 'Sam’s iPhone');
+  assert.equal(JSON.stringify(first.body).includes('ownerToken'), false);
+  assert.equal((await h.api('/app/token', { body: { code, verifier } })).status, 409);
+});
+
+test('a Google account with no link is sent to the web, not back to the app', async () => {
+  const h = hosted();
+  const { back, code } = await phoneSignIn(h);
+  assert.equal(code, null);
+  assert.match(back.text, /Get your link first/);
+  assert.equal(await h.directory.ownerOfSubject(person.subject), null);
+});
+
+test('an expired sign-in code or a bad challenge signs nobody in', async () => {
+  let now = monday;
+  const codes = new AppCodes(KEY, () => now);
+  const challenge = await digest('x'.repeat(43));
+  const code = await codes.issue('o'.repeat(22), 'Phone', challenge);
+  assert.ok(await codes.redeem(code, 'x'.repeat(43)));
+  now += 6 * 60000;
+  assert.equal(await codes.redeem(code, 'x'.repeat(43)), null);
+  assert.equal(await codes.redeem(code.replace(/.$/, 'A'), 'x'.repeat(43)), null);
+  const h = hosted();
+  assert.equal((await h.call('/app/signin?challenge=short')).status, 400);
+});
+
+test('a signed-in phone reads and changes the same hours the web page does, and can sign out', async () => {
+  const h = hosted();
+  await signedUp(h);
+  const { code, verifier } = await phoneSignIn(h);
+  const key = (await h.api('/app/token', { body: { code, verifier } })).body.device_key;
+  assert.equal((await h.api('/app/me')).status, 401);
+  const me = await h.api('/app/me', { key });
+  assert.deepEqual(me.body.settings, DEFAULT_SETTINGS);
+  assert.equal(me.body.devices[0].this_device, true);
+  const hours = {
+    zone: 'Europe/Paris',
+    days: ['mon'],
+    start: '08:00',
+    end: '12:00',
+    lengths: [60],
+  };
+  const changed = await h.api('/app/settings', { key, body: { ...hours, display_name: 'Sam L' } });
+  assert.deepEqual(changed.body.settings, hours);
+  const id = await h.directory.ownerOfName('sam');
+  assert.equal(h.owner(id).record.displayName, 'Sam L');
+  assert.match((await h.call('/')).text, /Europe\/Paris/, 'the web page shows what the phone set');
+  const bad = await h.api('/app/settings', { key, body: { ...hours, end: '07:00' } });
+  assert.equal(bad.status, 422);
+  assert.equal((await h.api('/app/pause', { key, body: { paused: true } })).body.paused, true);
+  assert.equal((await h.api('/app/signout', { key, body: {} })).status, 200);
+  assert.equal((await h.api('/app/me', { key })).status, 401);
+});
+
+test("a device key opens the owner's link as the owner key does, until it is signed out", async () => {
+  const h = hosted();
+  await signedUp(h);
+  const { code, verifier } = await phoneSignIn(h);
+  const { device_key: key, device_id } = (await h.api('/app/token', { body: { code, verifier } }))
+    .body;
+  const owner = h.owner(await h.directory.ownerOfName('sam'));
+  const ask = (auth) =>
+    owner.asOwner(
+      new Request('https://sam.askforatime.test/api/v1/bookings.list', {
+        headers: { Authorization: auth },
+      }),
+    );
+  assert.equal(
+    (await ask('Bearer ' + key)).headers.get('Authorization'),
+    'Bearer ' + owner.record.ownerToken,
+  );
+  const forged = key.slice(0, -1) + (key.endsWith('A') ? 'B' : 'A');
+  assert.equal((await ask('Bearer ' + forged)).headers.get('Authorization'), 'Bearer ' + forged);
+  owner.removeDevice(device_id);
+  assert.equal((await ask('Bearer ' + key)).headers.get('Authorization'), 'Bearer ' + key);
+});
+
+test('the phone apps’ fixtures have the shape the account host really answers with', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const fixture = async (name) =>
+    JSON.parse(await readFile(new URL('../apps/contract/' + name, import.meta.url), 'utf8'));
+  const shape = (value) =>
+    Array.isArray(value)
+      ? value.length
+        ? [shape(value[0])]
+        : []
+      : value && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.keys(value)
+              .filter((k) => !['renews', 'ends'].includes(k))
+              .sort()
+              .map((k) => [k, shape(value[k])]),
+          )
+        : typeof value;
+  const h = hosted();
+  await signedUp(h);
+  const { code, verifier } = await phoneSignIn(h);
+  const token = await h.api('/app/token', { body: { code, verifier } });
+  assert.deepEqual(shape(token.body), shape(await fixture('app-token.json')));
+  const me = await h.api('/app/me', { key: token.body.device_key });
+  assert.deepEqual(shape(me.body), shape(await fixture('app-me.json')));
+  const refused = await h.api('/app/me');
+  assert.deepEqual(refused.body, await fixture('app-error.json'));
 });

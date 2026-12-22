@@ -1,0 +1,21 @@
+{
+  "device_key": "d1.AAAAAAAAAAAAAAAAAAAAAA.Q2xhdWRlUGhvbmUx.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "device_id": "Q2xhdWRlUGhvbmUx",
+  "name": "sam",
+  "link": "https://sam.askforatime.com",
+  "display_name": "Sam",
+  "email": "sam@example.com",
+  "settings": {
+    "zone": "America/Chicago",
+    "days": ["mon", "tue", "wed", "thu", "fri"],
+    "start": "09:00",
+    "end": "17:00",
+    "lengths": [30]
+  },
+  "paused": false,
+  "taking_bookings": false,
+  "plan": { "status": "none" },
+  "devices": [
+    { "id": "Q2xhdWRlUGhvbmUx", "name": "Sam’s iPhone", "created": "2026-12-22T21:00:00.000Z" }
+  ]
+}
