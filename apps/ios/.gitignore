@@ -1,0 +1,5 @@
+AskForATime.xcodeproj/
+AskForATime/Info.plist
+build/
+DerivedData/
+*.xcuserstate
