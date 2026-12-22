@@ -6,33 +6,43 @@ struct WelcomeView: View {
     @State private var connecting = false
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                if connecting {
-                    HStack {
-                        WordButton(label: "‹ Back") { connecting = false; model.problem = nil }.offset(x: -8)
-                        Spacer()
+        GeometryReader { screen in
+            ScrollView {
+                Group {
+                    if connecting {
+                        VStack(spacing: 0) {
+                            HStack {
+                                WordButton(label: "‹ Back") { connecting = false; model.problem = nil }.offset(x: -8)
+                                Spacer()
+                            }
+                            ConnectForm()
+                        }
+                        .padding(24)
+                    } else {
+                        // As on the board: Tim and the words centred in the space above,
+                        // the ways in at the bottom of the screen.
+                        VStack(spacing: 0) {
+                            Spacer(minLength: 40)
+                            greeting
+                            Spacer(minLength: 24)
+                            VStack(spacing: 12) {
+                                if let problem = model.problem { Problem(text: problem) }
+                                GoogleButton(label: model.busy ? "Signing in…" : "Continue with Google", enabled: !model.busy) {
+                                    Task { await model.signInWithGoogle() }
+                                }
+                                WordButton(label: "I run my own Tim") { connecting = true; model.problem = nil }
+                            }
+                            .padding(.bottom, 10)
+                        }
+                        .padding(.horizontal, 24)
+                        .frame(minHeight: screen.size.height)
                     }
-                    ConnectForm()
-                } else {
-                    greeting
-                    Spacer().frame(height: model.problem == nil ? 56 : 20)
-                    if let problem = model.problem {
-                        Problem(text: problem)
-                        Spacer().frame(height: 20)
-                    }
-                    MainButton(label: model.busy ? "Signing in…" : "Continue with Google", enabled: !model.busy) {
-                        Task { await model.signInWithGoogle() }
-                    }
-                    Spacer().frame(height: 8)
-                    WordButton(label: "I run my own Tim") { connecting = true; model.problem = nil }
                 }
+                .frame(maxWidth: 480)
+                .frame(maxWidth: .infinity)
             }
-            .padding(24)
-            .frame(maxWidth: 480)
-            .frame(maxWidth: .infinity, minHeight: UIScreen.main.bounds.height * 0.85)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .scrollBounceBehavior(.basedOnSize)
         .background(Brand.sky.ignoresSafeArea())
     }
 

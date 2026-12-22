@@ -25,6 +25,8 @@ enum Brand {
     /// Nunito at weight 800, for names, times and chips.
     static func strong(_ size: CGFloat = 16) -> Font { variable(bodyFace, size, 800, .body) }
     static func small(_ size: CGFloat = 14) -> Font { body(size) }
+    /// The Google button's label: Google Sans Medium, as Google's sign-in guidelines ask.
+    static func google() -> Font { .custom("GoogleSans-Medium", size: 18, relativeTo: .body) }
 
     /// A weight of one of the bundled variable fonts, scaled with the reader's text size.
     /// Falls back to the system's rounded face if the font can't be found.
@@ -99,6 +101,31 @@ struct QuietButton: View {
     }
 }
 
+/// Google's own light sign-in button, as its branding guidelines lay it out: white, a thin grey
+/// outline, and the official full-colour G, unchanged. Google doesn't allow the G on yellow.
+struct GoogleButton: View {
+    var label: String
+    var enabled = true
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image("GoogleG").resizable().scaledToFit().frame(width: 26, height: 26)
+                    .accessibilityHidden(true)
+                Text(label).font(Brand.google()).foregroundStyle(Color(hex: 0x1F1F1F))
+            }
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(Capsule().fill(.white))
+            .overlay(Capsule().strokeBorder(Color(hex: 0x747775), lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(Pressed())
+        .disabled(!enabled)
+    }
+}
+
 /// Words that act like a link, with a full-size touch target.
 struct WordButton: View {
     var label: String
@@ -106,7 +133,7 @@ struct WordButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(label).font(Brand.strong(15)).foregroundStyle(Brand.navy)
+            Text(label).font(Brand.strong(15)).foregroundStyle(Brand.navy).underline()
                 .frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
