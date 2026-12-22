@@ -11,7 +11,7 @@ enum Brand {
     static func body(_ size: CGFloat = 17) -> Font { .system(size: size, weight: .regular, design: .rounded) }
 }
 
-/// Tim, the yellow clock. His hands say how he feels: up for asking, a tick for booked.
+/// Tim, the yellow clock. His face says how he feels: a smile for asking, a tick for booked.
 struct Tim: View {
     enum Mood { case asking, booked, resting }
     var mood: Mood = .asking
@@ -36,16 +36,23 @@ struct Tim: View {
         let hand = Capsule().fill(Brand.ink)
         switch mood {
         case .asking:
-            hand.frame(width: size * 0.05, height: size * 0.22).offset(y: size * 0.1)
-                .rotationEffect(.degrees(-35), anchor: .top).offset(y: size * 0.06)
-            hand.frame(width: size * 0.05, height: size * 0.22).offset(y: size * 0.1)
-                .rotationEffect(.degrees(35), anchor: .top).offset(y: size * 0.06)
+            Smile().stroke(Brand.ink, style: StrokeStyle(lineWidth: size * 0.06, lineCap: .round))
+                .frame(width: size * 0.34, height: size * 0.12).offset(y: size * 0.14)
         case .booked:
             Image(systemName: "checkmark").font(.system(size: size * 0.24, weight: .black))
                 .foregroundStyle(Brand.ink).offset(y: size * 0.18)
         case .resting:
             hand.frame(width: size * 0.22, height: size * 0.05).offset(y: size * 0.2)
         }
+    }
+}
+
+struct Smile: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        p.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: rect.midX, y: rect.maxY * 1.6))
+        return p
     }
 }
 
