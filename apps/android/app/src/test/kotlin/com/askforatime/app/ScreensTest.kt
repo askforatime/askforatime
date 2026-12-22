@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -41,11 +42,14 @@ class ScreensTest {
     val compose = createComposeRule()
 
     private val service = FakeService()
+    private val hosted = FakeHosted()
     private val store = FakeStore(OWNER)
     private val phone = FakePhone()
 
     private class FakePhone : Phone {
         val done = mutableListOf<String>()
+
+        override fun signIn() { done += "signIn" }
 
         override fun share(text: String) { done += "share $text" }
 
@@ -58,7 +62,7 @@ class ScreensTest {
 
     private fun start() {
         val chicago = ZoneId.of("America/Chicago")
-        val model = AppModel(store, { service }) { chicago }
+        val model = AppModel(store, { service }, { hosted }) { chicago }
         compose.setContent { BrandTheme { App(model, phone, Times(chicago, Locale.US)) } }
         compose.waitForIdle()
     }
@@ -76,11 +80,13 @@ class ScreensTest {
     }
 
     @Test
-    fun `an owner connects their link`() {
+    fun `an owner signs in with Google, or connects their own Tim`() {
         store.saved = null
         start()
         picture("1-welcome")
-        tap("Connect my link")
+        tap("Continue with Google")
+        assertEquals("signIn", phone.done.single())
+        tap("I run my own Tim")
         compose.onNodeWithText("Your link").performTextInput("ivan")
         compose.onNodeWithText("Owner key").performTextInput("owner-secret")
         picture("2-connect")
@@ -126,6 +132,38 @@ class ScreensTest {
     }
 
     @Test
+    fun `a signed-in owner changes their hours and signs out an old phone`() {
+        store.saved = SIGNED_IN
+        start()
+        compose.onNodeWithText("Settings").performClick()
+        assertTrue(compose.onAllNodesWithText("Save changes").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithContentDescription("Friday").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("15 minutes").performScrollTo().performClick()
+        picture("8-hours")
+        compose.onNodeWithText("Save changes").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("mon", "tue", "wed", "thu"), hosted.me.hours.days)
+        assertEquals(listOf(15, 30, 60), hosted.me.hours.lengths)
+        compose.onNodeWithText("Ivan’s iPhone").performScrollTo()
+        picture("9-account")
+        compose.onNodeWithText("Ivan’s iPhone").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("this"), hosted.me.devices.map { it.id })
+    }
+
+    @Test
+    fun `a paused link says so and turns back on`() {
+        store.saved = SIGNED_IN
+        hosted.me = hosted.me.copy(paused = true, takingBookings = false)
+        start()
+        compose.onNodeWithText("Hi Ivan").assertExists()
+        picture("10-paused")
+        tap("Turn on")
+        compose.waitForIdle()
+        compose.onNodeWithText("Lunch with sam@example.com").assertExists()
+    }
+
+    @Test
     fun `settings say how the link is set up, and disconnect it`() {
         start()
         tap("Settings")
@@ -133,6 +171,6 @@ class ScreensTest {
         assertEquals("copy https://ivan.askforatime.com", phone.done.single())
         picture("7-settings")
         compose.onNodeWithText("Disconnect this phone").performScrollTo().performClick()
-        compose.onNodeWithText("Connect my link").assertExists()
+        compose.onNodeWithText("Continue with Google").assertExists()
     }
 }

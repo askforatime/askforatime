@@ -4,17 +4,20 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.askforatime.app.account.SealedAccountStore
 import com.askforatime.app.api.RestBookingService
+import com.askforatime.app.api.RestHostedService
 import com.askforatime.app.ask.guestIn
 import com.askforatime.app.ui.App
 import com.askforatime.app.ui.BrandTheme
@@ -25,7 +28,9 @@ import java.time.ZoneId
 class MainActivity : ComponentActivity(), Phone {
     private val model: AppModel by viewModels {
         viewModelFactory {
-            initializer { AppModel(SealedAccountStore(applicationContext), ::RestBookingService) }
+            initializer {
+                AppModel(SealedAccountStore(applicationContext), ::RestBookingService, { RestHostedService(it) })
+            }
         }
     }
 
@@ -43,11 +48,19 @@ class MainActivity : ComponentActivity(), Phone {
         answer(intent)
     }
 
-    /** Something was shared to Tim: ask for a time with whoever it names. */
     private fun answer(intent: Intent) {
-        if (intent.action == Intent.ACTION_SEND) {
-            model.ask(guestIn(intent.getStringExtra(Intent.EXTRA_TEXT)))
+        when (intent.action) {
+            // Something was shared to Tim: ask for a time with whoever it names.
+            Intent.ACTION_SEND -> model.ask(guestIn(intent.getStringExtra(Intent.EXTRA_TEXT)))
+            // Sign-in is done in the browser.
+            Intent.ACTION_VIEW -> model.finishSignIn(intent.data?.getQueryParameter("code"))
         }
+    }
+
+    override fun signIn() {
+        val page = model.startSignIn(Build.MANUFACTURER.replaceFirstChar(Char::uppercase) + " " + Build.MODEL)
+        val tab = CustomTabsIntent.Builder().setShowTitle(true).build()
+        start(tab.intent.setData(page.toUri()))
     }
 
     override fun share(text: String) {
@@ -70,7 +83,7 @@ class MainActivity : ComponentActivity(), Phone {
         getSystemService(ClipboardManager::class.java)
             .setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), text))
         // From Android 13 the system says so itself.
-        if (android.os.Build.VERSION.SDK_INT < 33) {
+        if (Build.VERSION.SDK_INT < 33) {
             Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
         }
     }

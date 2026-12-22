@@ -17,10 +17,14 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.askforatime.app.AppModel
 import com.askforatime.app.Screen
+import com.askforatime.app.account.Account
 import com.askforatime.app.ask.Messages
 
 /** Other apps this one hands over to. */
 interface Phone {
+    /** Opens Google sign-in in the browser, which comes back to the app. */
+    fun signIn()
+
     fun share(text: String)
 
     fun open(url: String)
@@ -43,7 +47,7 @@ fun App(model: AppModel, phone: Phone, times: Times) {
     Box(Modifier.fillMaxSize().background(Brand.Sky).safeDrawingPadding()) {
         val account = state.account
         if (account == null) {
-            WelcomeScreen(state.busy, state.problem, model::connect) { phone.open(MY) }
+            WelcomeScreen(state.busy, state.problem, phone::signIn, model::connect) { phone.open(Account.MY) }
             return@Box
         }
         if (state.screen != Screen.Home) Back(home)
@@ -57,10 +61,14 @@ fun App(model: AppModel, phone: Phone, times: Times) {
                 onOpen = { model.open(Screen.OneBooking(it.token)) },
                 onSettings = { model.open(Screen.Settings) },
                 onRefresh = model::refresh,
+                onResume = { model.pause(false) },
+                onOpenAccount = { phone.open(Account.MY) },
             )
             Screen.Settings -> SettingsScreen(
                 account,
-                state.service,
+                state,
+                times,
+                HostedActions(model::edit, model::saveHours, model::pause, model::signOut),
                 onCopyLink = { phone.copy(account.origin) },
                 onOpen = phone::open,
                 onDisconnect = model::disconnect,

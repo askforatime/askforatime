@@ -1,12 +1,13 @@
 package com.askforatime.app.ui
 
 import com.askforatime.app.api.Booking
+import com.askforatime.app.api.Plan
 
 /** How Tim words a booking. Every screen that describes one takes its words from here. */
 object Words {
     /** A service with no owner name set calls its owner "the organizer", which is no first name. */
     fun greeting(owner: String?) =
-        if (owner == null || owner == "the organizer") "Hi" else "Hi " + owner.substringBefore(' ')
+        if (owner.isNullOrBlank() || owner == "the organizer") "Hi" else "Hi " + owner.substringBefore(' ')
 
     fun holder(booking: Booking) = booking.agent.ifBlank { "An assistant" }
 
@@ -39,6 +40,20 @@ object Words {
         "awaiting_confirmation" -> Mood.Asking
         "pending", "rescheduling", "cancelling" -> Mood.Checking
         else -> Mood.Gone
+    }
+
+    fun plan(plan: Plan) = when (plan.status) {
+        "trialing" -> "First month"
+        "active" -> "Active"
+        "past_due" -> "The last payment didn’t go through"
+        "canceled" -> "Ended"
+        else -> "No plan yet"
+    }
+
+    fun planDates(plan: Plan, times: Times) = when {
+        plan.ends != null -> "Until " + times.day(plan.ends)
+        plan.renews != null -> "Renews " + times.day(plan.renews)
+        else -> "On my.askforatime.com"
     }
 
     /** What the owner's `bookings.agents` rule means. */

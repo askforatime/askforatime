@@ -19,6 +19,12 @@ interface AccountStore {
     fun save(account: Account)
 
     fun clear()
+
+    /** Keeps the secret of a sign-in under way, since the phone may close the app meanwhile. */
+    fun startSignIn(verifier: String)
+
+    /** The secret of the sign-in under way, once. */
+    fun finishSignIn(): String?
 }
 
 /** Keeps the owner's key sealed with an AES key that never leaves this phone's keystore. */
@@ -43,6 +49,14 @@ class SealedAccountStore(context: Context) : AccountStore {
     }
 
     override fun clear() = saved.edit { clear() }
+
+    override fun startSignIn(verifier: String) = saved.edit { putString(VERIFIER, verifier) }
+
+    override fun finishSignIn(): String? {
+        val verifier = saved.getString(VERIFIER, null)
+        saved.edit { remove(VERIFIER) }
+        return verifier
+    }
 
     /** The origin is authenticated with the key, so a sealed key opens only for its own link. */
     private fun seal(text: String, origin: String): String {
@@ -77,6 +91,7 @@ class SealedAccountStore(context: Context) : AccountStore {
     private companion object {
         const val ORIGIN = "origin"
         const val KEY = "key"
+        const val VERIFIER = "verifier"
         const val KEYSTORE = "AndroidKeyStore"
         const val ALIAS = "account"
         const val CIPHER = "AES/GCM/NoPadding"

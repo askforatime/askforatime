@@ -6,7 +6,8 @@ import { fixture, guest } from './support.js';
 /**
  * The phone apps decode the answers in apps/contract/ in their own unit tests. This keeps those
  * files honest: each must still have the shape the service answers with. After a deliberate
- * change, run `UPDATE_CONTRACT=1 node --test test/apps-contract.test.js`, then `npm run format`.
+ * change to an operation, run `UPDATE_CONTRACT=1 node --test test/apps-contract.test.js`, then `npm run format`.
+ * The `app-*.json` answers come from the account host, so test/hosted.test.js checks those.
  */
 const file = (name) => new URL('../apps/contract/' + name + '.json', import.meta.url);
 

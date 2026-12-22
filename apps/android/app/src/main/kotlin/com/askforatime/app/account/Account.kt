@@ -3,18 +3,22 @@ package com.askforatime.app.account
 import java.net.URI
 import java.net.URISyntaxException
 
-/** The owner's link and the key that proves they own it. */
+/** The owner's link and a key that opens it: this phone's own, or the owner key. */
 data class Account(val origin: String, val key: String) {
     val host: String get() = origin.removePrefix("https://")
 
     /** Whether we run this link, so its plan and rarer settings are on my.askforatime.com. */
     val isHosted: Boolean get() = host.endsWith(".$HOSTED_DOMAIN")
 
+    /** Whether this phone signed in with Google and holds a key of its own. */
+    val isSignedIn: Boolean get() = key.startsWith("d1.")
+
     // The key never reaches a log through a printed account.
     override fun toString() = "Account($origin)"
 
     companion object {
         const val HOSTED_DOMAIN = "askforatime.com"
+        const val MY = "https://my.$HOSTED_DOMAIN"
         private val NAME = Regex("[a-z0-9]([a-z0-9-]*[a-z0-9])?")
 
         /**

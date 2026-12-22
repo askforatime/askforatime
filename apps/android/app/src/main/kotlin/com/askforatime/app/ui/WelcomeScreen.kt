@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 fun WelcomeScreen(
     busy: Boolean,
     problem: String?,
+    onSignIn: () -> Unit,
     onConnect: (link: String, key: String) -> Unit,
     onGetLink: () -> Unit,
 ) {
@@ -53,10 +54,16 @@ fun WelcomeScreen(
             ConnectForm(busy, problem, onConnect)
         } else {
             Greeting()
-            Spacer(Modifier.height(56.dp))
-            MainButton("Connect my link", { connecting = true }, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(if (problem == null) 56.dp else 20.dp))
+            if (problem != null) {
+                Problem(problem)
+                Spacer(Modifier.height(20.dp))
+            }
+            MainButton(if (busy) "Signing in…" else "Continue with Google", onSignIn, Modifier.fillMaxWidth(), !busy)
             Spacer(Modifier.height(12.dp))
             QuietButton("I don’t have a link yet", onGetLink, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            TextButton("I run my own Tim", { connecting = true })
         }
     }
 }
@@ -90,14 +97,14 @@ private fun ConnectForm(busy: Boolean, problem: String?, onConnect: (String, Str
     val connect = { onConnect(link, key.text.toString()) }
     Tim(if (busy) Mood.Checking else Mood.Found, 96.dp)
     Spacer(Modifier.height(8.dp))
-    Text("Connect your link", Modifier.semantics { heading() }, style = Brand.Heading)
+    Text("Connect your Tim", Modifier.semantics { heading() }, style = Brand.Heading)
     Spacer(Modifier.height(16.dp))
     OutlinedTextField(
         link,
         { link = it },
         Modifier.fillMaxWidth(),
         label = { Text("Your link", style = Brand.Small) },
-        placeholder = { Text("sam.askforatime.com", style = Brand.Body, color = Brand.Slate) },
+        placeholder = { Text("book.example.com", style = Brand.Body, color = Brand.Slate) },
         textStyle = Brand.Strong,
         singleLine = true,
         keyboardOptions = KeyboardOptions(
@@ -121,7 +128,7 @@ private fun ConnectForm(busy: Boolean, problem: String?, onConnect: (String, Str
     )
     Spacer(Modifier.height(12.dp))
     Text(
-        "Your owner key is on my.askforatime.com, under Show my owner key. If you run your own Tim, it’s the OWNER_TOKEN you set.",
+        "Use the address you deployed to, and the OWNER_TOKEN you set there.",
         style = Brand.Small,
     )
     if (problem != null) {

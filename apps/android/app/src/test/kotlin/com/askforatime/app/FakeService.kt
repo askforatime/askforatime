@@ -6,15 +6,22 @@ import com.askforatime.app.api.Availability
 import com.askforatime.app.api.Booking
 import com.askforatime.app.api.BookingService
 import com.askforatime.app.api.BookingRules
+import com.askforatime.app.api.Device
 import com.askforatime.app.api.EventType
+import com.askforatime.app.api.HostedService
+import com.askforatime.app.api.Hours
 import com.askforatime.app.api.Invite
+import com.askforatime.app.api.Me
+import com.askforatime.app.api.Plan
 import com.askforatime.app.api.ServiceDescription
 import com.askforatime.app.api.ServiceException
 import com.askforatime.app.api.Slot
+import com.askforatime.app.api.Token
 import java.time.Instant
 import java.time.ZoneId
 
 val OWNER = Account("https://ivan.askforatime.com", "owner-secret")
+val SIGNED_IN = Account("https://ivan.askforatime.com", "d1.owner.device.secret")
 
 /** A calendar that lives in memory. */
 class FakeService : BookingService {
@@ -83,7 +90,56 @@ class FakeService : BookingService {
     }
 }
 
+/** An account on my.askforatime.com that lives in memory. */
+class FakeHosted : HostedService {
+    var me = Me(
+        link = SIGNED_IN.origin,
+        displayName = "Ivan",
+        email = "ivan@example.com",
+        hours = Hours("America/Chicago", listOf("mon", "tue", "wed", "thu", "fri"), "09:00", "17:00", listOf(30, 60)),
+        paused = false,
+        takingBookings = true,
+        plan = Plan("active", renews = Instant.parse("2030-12-20T18:00:00Z")),
+        devices = listOf(
+            Device("this", "Google Pixel 9", Instant.parse("2030-01-02T18:00:00Z"), true),
+            Device("old", "Ivan’s iPhone", Instant.parse("2030-01-01T18:00:00Z")),
+        ),
+    )
+    var refusal: ServiceException? = null
+    val calls = mutableListOf<String>()
+
+    private fun <T> answer(call: String, value: () -> T): T {
+        calls += call
+        refusal?.let { throw it }
+        return value()
+    }
+
+    override suspend fun token(code: String, verifier: String) =
+        answer("token $code $verifier") { Token(SIGNED_IN.key, SIGNED_IN.origin) }
+
+    override suspend fun me() = answer("me") { me }
+
+    override suspend fun update(hours: Hours) = answer("update") { me = me.copy(hours = hours); me }
+
+    override suspend fun pause(paused: Boolean) = answer("pause $paused") {
+        me = me.copy(paused = paused, takingBookings = !paused)
+        me
+    }
+
+    override suspend fun signOut(device: String?) = answer("signOut $device") {
+        me = me.copy(devices = me.devices.filter { it.id != device })
+    }
+}
+
 class FakeStore(var saved: Account? = null) : AccountStore {
+    private var verifier: String? = null
+
+    override fun startSignIn(verifier: String) {
+        this.verifier = verifier
+    }
+
+    override fun finishSignIn() = verifier.also { verifier = null }
+
     override fun load() = saved
 
     override fun save(account: Account) {

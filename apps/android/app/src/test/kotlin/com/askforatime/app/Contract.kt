@@ -1,6 +1,6 @@
 package com.askforatime.app
 
-import com.askforatime.app.api.RestBookingService
+import com.askforatime.app.api.JsonClient
 import java.io.File
 import kotlinx.serialization.DeserializationStrategy
 
@@ -9,5 +9,5 @@ object Contract {
     fun text(name: String) = File(System.getProperty("contract")!!, "$name.json").readText()
 
     fun <T> read(name: String, answer: DeserializationStrategy<T>): T =
-        RestBookingService.JSON.decodeFromString(answer, text(name))
+        JsonClient.JSON.decodeFromString(answer, text(name))
 }

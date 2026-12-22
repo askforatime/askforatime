@@ -1,7 +1,8 @@
 package com.askforatime.app
 
+import com.askforatime.app.account.SignIn
 import com.askforatime.app.api.BookingService
-import com.askforatime.app.api.RestBookingService
+import com.askforatime.app.api.JsonClient
 import com.askforatime.app.api.ServiceException
 import java.time.Instant
 import java.time.ZoneId
@@ -22,6 +23,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppModelTest {
     private val service = FakeService()
+    private val hosted = FakeHosted()
     private val store = FakeStore(OWNER)
 
     @Before
@@ -30,7 +32,7 @@ class AppModelTest {
     @After
     fun reset() = Dispatchers.resetMain()
 
-    private fun model() = AppModel(store, { service }) { ZoneId.of("America/Chicago") }
+    private fun model() = AppModel(store, { service }, { hosted }) { ZoneId.of("America/Chicago") }
 
     private val AppModel.now get() = state.value
 
@@ -52,7 +54,7 @@ class AppModelTest {
             object : BookingService by service {
                 override suspend fun bookings() = throw ServiceException("Unknown operation.", "not_found")
             }
-        })
+        }, { hosted })
         model.connect("ivan", "guess")
         assertEquals(AppModel.WRONG_KEY, model.now.problem)
         assertNull(model.now.account)
@@ -102,7 +104,7 @@ class AppModelTest {
             object : BookingService by service {
                 override suspend fun invite(eventType: String, starts: List<Instant>, guest: String?) = throw taken
             }
-        }) { ZoneId.of("America/Chicago") }
+        }, { hosted }) { ZoneId.of("America/Chicago") }
         model.refresh()
         model.ask()
         service.open = service.open.drop(1)
@@ -135,10 +137,92 @@ class AppModelTest {
     fun `keeps what it knew when the calendar can't be reached`() {
         val model = model()
         model.refresh()
-        service.refusal = ServiceException(RestBookingService.UNREACHABLE)
+        service.refusal = ServiceException(JsonClient.UNREACHABLE)
         model.refresh()
-        assertEquals(RestBookingService.UNREACHABLE, model.now.problem)
+        assertEquals(JsonClient.UNREACHABLE, model.now.problem)
         assertEquals(2, model.now.upcoming.size)
+    }
+
+    @Test
+    fun `signs in with Google and keeps this phone's own key`() {
+        store.saved = null
+        val model = model()
+        val page = model.startSignIn("Google Pixel 9")
+        assertTrue(page.startsWith("https://my.askforatime.com/app/signin?device=Google+Pixel+9&challenge="))
+        model.finishSignIn("one-time")
+        val verifier = hosted.calls.first().removePrefix("token one-time ")
+        assertTrue(page.endsWith(SignIn.challenge(verifier)))
+        assertEquals(SIGNED_IN, store.saved)
+        assertEquals("ivan@example.com", model.now.me!!.email)
+        assertEquals(3, model.now.nextFree!!.size)
+    }
+
+    @Test
+    fun `ignores a code it didn't ask for`() {
+        store.saved = null
+        val model = model()
+        model.finishSignIn("planted")
+        assertNull(model.now.account)
+        assertTrue(hosted.calls.isEmpty())
+    }
+
+    @Test
+    fun `starts over when this phone was signed out elsewhere`() {
+        store.saved = SIGNED_IN
+        hosted.refusal = ServiceException("Please sign in again.", "unauthenticated")
+        val model = model()
+        model.refresh()
+        assertEquals(AppState(problem = AppModel.SIGNED_OUT), model.now)
+        assertNull(store.saved)
+    }
+
+    @Test
+    fun `changes hours only once they are saved`() {
+        store.saved = SIGNED_IN
+        val model = model()
+        model.refresh()
+        model.edit(model.now.me!!.hours.copy(end = "15:00"))
+        assertEquals("17:00", hosted.me.hours.end)
+        model.saveHours()
+        assertEquals("15:00", hosted.me.hours.end)
+        assertNull(model.now.draft)
+    }
+
+    @Test
+    fun `keeps an unsaved change when it is refused`() {
+        store.saved = SIGNED_IN
+        val model = model()
+        model.refresh()
+        model.edit(hosted.me.hours.copy(days = emptyList()))
+        hosted.refusal = ServiceException("Pick at least one day.", "invalid")
+        model.saveHours()
+        assertEquals("Pick at least one day.", model.now.problem)
+        assertEquals(emptyList<String>(), model.now.draft!!.days)
+    }
+
+    @Test
+    fun `a paused link is left alone until it is turned back on`() {
+        store.saved = SIGNED_IN
+        hosted.me = hosted.me.copy(paused = true, takingBookings = false)
+        service.refusal = ServiceException(JsonClient.NOT_TIM, "unreadable")
+        val model = model()
+        model.refresh()
+        assertTrue(model.now.isResting)
+        assertNull(model.now.problem)
+        service.refusal = null
+        model.pause(false)
+        assertTrue(model.now.canAsk)
+        assertEquals(3, model.now.nextFree!!.size)
+    }
+
+    @Test
+    fun `signing out ends this phone's key on the server`() {
+        store.saved = SIGNED_IN
+        val model = model()
+        model.refresh()
+        model.disconnect()
+        assertEquals("signOut null", hosted.calls.last())
+        assertEquals(AppState(), model.now)
     }
 
     @Test

@@ -1,7 +1,10 @@
 package com.askforatime.app
 
 import com.askforatime.app.account.Account
+import com.askforatime.app.api.Hours
+import com.askforatime.app.api.JsonClient
 import com.askforatime.app.api.RestBookingService
+import com.askforatime.app.api.RestHostedService
 import com.askforatime.app.api.ServiceException
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
@@ -39,6 +42,7 @@ class RestBookingServiceTest {
         }
         start()
     }
+    private val hosted = RestHostedService("d1.device", "http://127.0.0.1:${server.address.port}")
     private val service = RestBookingService(Account("http://127.0.0.1:${server.address.port}", "owner-secret"))
 
     @After
@@ -96,16 +100,50 @@ class RestBookingServiceTest {
     @Test
     fun `says so when the address isn't a Tim, and never follows a redirect with the key`() {
         answer = "<html>hello</html>"
-        assertEquals(RestBookingService.NOT_TIM, refusal().message)
+        assertEquals(JsonClient.NOT_TIM, refusal().message)
         status = 302
-        assertEquals(RestBookingService.NOT_TIM, refusal().message)
+        assertEquals(JsonClient.NOT_TIM, refusal().message)
         assertEquals("/api/v1/bookings.list", seen!!.target)
     }
 
     @Test
     fun `says so when nothing answers`() {
         server.stop(0)
-        assertEquals(RestBookingService.UNREACHABLE, refusal().message)
+        assertEquals(JsonClient.UNREACHABLE, refusal().message)
+    }
+
+    @Test
+    fun `trades a sign-in code for this phone's key`() = runBlocking {
+        answer = Contract.text("app-token")
+        val token = hosted.token("code", "verifier")
+        assertEquals("/app/token", seen!!.target)
+        assertEquals("""{"code":"code","verifier":"verifier"}""", seen!!.body)
+        assertTrue(Account(token.link, token.deviceKey).isSignedIn)
+        assertEquals("sam.askforatime.com", Account(token.link, token.deviceKey).host)
+    }
+
+    @Test
+    fun `reads and changes the owner's account`() = runBlocking {
+        answer = Contract.text("app-me")
+        val me = hosted.me()
+        assertEquals("Bearer d1.device", seen!!.key)
+        assertTrue(me.takingBookings && me.devices.single().isThisOne)
+        assertEquals(Hours("America/Chicago", listOf("mon", "tue", "wed", "thu", "fri"), "09:00", "17:00", listOf(30)), me.hours)
+        hosted.update(me.hours.copy(days = listOf("mon"), lengths = listOf(30, 60)))
+        assertEquals(
+            """{"zone":"America/Chicago","days":["mon"],"start":"09:00","end":"17:00","lengths":[30,60]}""",
+            seen!!.body,
+        )
+        hosted.pause(true)
+        assertEquals("/app/pause {\"paused\":true}", seen!!.target + " " + seen!!.body)
+    }
+
+    @Test
+    fun `knows when this phone was signed out`() {
+        status = 401
+        answer = Contract.text("app-error")
+        val refused = assertThrows(ServiceException::class.java) { runBlocking { hosted.me() } }
+        assertEquals("unauthenticated", refused.code)
     }
 
     private fun refusal(): ServiceException =

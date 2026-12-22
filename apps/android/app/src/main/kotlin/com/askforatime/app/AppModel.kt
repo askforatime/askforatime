@@ -4,8 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.askforatime.app.account.Account
 import com.askforatime.app.account.AccountStore
+import com.askforatime.app.account.SignIn
 import com.askforatime.app.api.BookingService
 import com.askforatime.app.api.EventType
+import com.askforatime.app.api.HostedService
+import com.askforatime.app.api.Hours
+import com.askforatime.app.api.Me
 import com.askforatime.app.api.ServiceException
 import com.askforatime.app.ask.Messages
 import com.askforatime.app.ask.Suggestions
@@ -24,6 +28,7 @@ import kotlinx.coroutines.launch
 class AppModel(
     private val accounts: AccountStore,
     private val connect: (Account) -> BookingService,
+    private val hosted: (key: String?) -> HostedService,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) : ViewModel() {
     private val current = MutableStateFlow(AppState(account = accounts.load()))
@@ -34,6 +39,7 @@ class AppModel(
     val shares = outgoing.receiveAsFlow()
 
     private var service = current.value.account?.let(connect)
+    private var mine = current.value.account?.takeIf { it.isSignedIn }?.let { hosted(it.key) }
     private var suggestions: Suggestions? = null
     private var page = 0
     private var refreshing: Job? = null
@@ -44,6 +50,35 @@ class AppModel(
     private var waitingAsk: WaitingAsk? = null
 
     private class WaitingAsk(val guest: String?)
+
+    /** Starts Google sign-in and returns the page to open in the browser. */
+    fun startSignIn(device: String): String {
+        val verifier = SignIn.newVerifier()
+        accounts.startSignIn(verifier)
+        current.update { it.copy(problem = null) }
+        return SignIn.url(verifier, device)
+    }
+
+    /** The browser came back with a one-time [code]. */
+    fun finishSignIn(code: String?) {
+        // Without a sign-in of our own under way, the code is not for us.
+        val verifier = accounts.finishSignIn() ?: return
+        if (code == null || current.value.account != null) return
+        current.update { it.copy(busy = true, problem = null) }
+        viewModelScope.launch {
+            try {
+                val token = hosted(null).token(code, verifier)
+                val account = Account(token.link, token.deviceKey)
+                accounts.save(account)
+                service = connect(account)
+                mine = hosted(account.key)
+                current.value = AppState(account)
+                refresh()
+            } catch (e: ServiceException) {
+                current.update { it.copy(busy = false, problem = e.message) }
+            }
+        }
+    }
 
     /** Signs in with a link and owner key, after checking that the key really is the owner's. */
     fun connect(link: String, key: String) {
@@ -76,14 +111,29 @@ class AppModel(
         }
     }
 
+    /** Signs this phone out. Its key stops working on the server too, when that can be reached. */
     fun disconnect() {
+        mine?.let { mine ->
+            viewModelScope.launch {
+                try {
+                    mine.signOut()
+                } catch (_: ServiceException) {
+                    // The key is gone from this phone, and the owner's other devices can revoke it.
+                }
+            }
+        }
+        forget()
+    }
+
+    private fun forget(problem: String? = null) {
         refreshing?.cancel()
         looking?.cancel()
         acting?.cancel()
         accounts.clear()
         service = null
+        mine = null
         waitingAsk = null
-        current.value = AppState()
+        current.value = AppState(problem = problem)
     }
 
     fun open(screen: Screen) = current.update { it.copy(screen = screen, problem = null) }
@@ -95,6 +145,14 @@ class AppModel(
         refreshing = viewModelScope.launch {
             current.update { it.copy(busy = true, problem = null) }
             try {
+                mine?.let { mine ->
+                    val me = mine.me()
+                    current.update { it.copy(me = me) }
+                    if (!me.takingBookings) {
+                        current.update { it.copy(nextFree = emptyList()) }
+                        return@launch
+                    }
+                }
                 coroutineScope {
                     launch {
                         val bookings = service.bookings()
@@ -108,11 +166,17 @@ class AppModel(
                     current.update { it.copy(nextFree = free) }
                 }
             } catch (e: ServiceException) {
-                current.update { it.copy(problem = e.message) }
+                show(e)
             } finally {
                 current.update { it.copy(busy = false) }
             }
         }
+    }
+
+    /** Shows what went wrong, unless this phone was signed out elsewhere: then it starts over. */
+    private fun show(e: ServiceException) {
+        if (mine != null && e.code == "unauthenticated") forget(SIGNED_OUT)
+        else current.update { it.copy(problem = e.message) }
     }
 
     /** Opens the ask sheet, for a guest when the phone already knows who. */
@@ -210,6 +274,34 @@ class AppModel(
         }
     }
 
+    fun edit(hours: Hours) = current.update {
+        it.copy(draft = hours.takeIf { changed -> changed != it.me?.hours }, problem = null)
+    }
+
+    fun saveHours() {
+        val hours = current.value.draft ?: return
+        account { it.update(hours) }
+    }
+
+    fun pause(paused: Boolean) = account { it.pause(paused) }
+
+    fun signOut(device: String) = account {
+        it.signOut(device)
+        it.me()
+    }
+
+    /** Changes the account, then reads again what the change opened or closed. */
+    private fun account(change: suspend (HostedService) -> Me) {
+        val mine = mine ?: return
+        act {
+            val me = change(mine)
+            current.update { it.copy(me = me, draft = it.draft.takeIf { draft -> draft != me.hours }) }
+            // A refresh that started before the change would put the old answer back.
+            refreshing?.cancel()
+            refresh()
+        }
+    }
+
     private fun act(work: suspend () -> Unit) {
         if (acting?.isActive == true) return
         current.update { it.copy(busy = true, problem = null) }
@@ -217,7 +309,7 @@ class AppModel(
             try {
                 work()
             } catch (e: ServiceException) {
-                current.update { it.copy(problem = e.message) }
+                show(e)
             } finally {
                 current.update { it.copy(busy = false) }
             }
@@ -241,6 +333,7 @@ class AppModel(
 
     companion object {
         const val WRONG_KEY = "That key doesn’t open this link. Copy your owner key again."
+        const val SIGNED_OUT = "This phone was signed out. Please sign in again."
         const val TAKEN = "One of those was just taken, so I looked again."
         private const val WEEKS = 3
     }

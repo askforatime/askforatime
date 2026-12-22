@@ -43,6 +43,8 @@ fun HomeScreen(
     onOpen: (Booking) -> Unit,
     onSettings: () -> Unit,
     onRefresh: () -> Unit,
+    onResume: () -> Unit,
+    onOpenAccount: () -> Unit,
 ) = PullToRefreshBox(state.busy, onRefresh, Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
@@ -51,7 +53,7 @@ fun HomeScreen(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tim(Mood.Asking, 48.dp)
             Text(
-                Words.greeting(state.service?.owner),
+                Words.greeting(state.me?.displayName ?: state.service?.owner),
                 Modifier.weight(1f).semantics { heading() },
                 style = Brand.Heading.copy(fontSize = 26.sp),
                 maxLines = 1,
@@ -60,11 +62,19 @@ fun HomeScreen(
             TextButton("Settings", onSettings)
         }
         if (state.problem != null) Problem(state.problem)
-        MainButton("Ask for a time", onAsk, Modifier.fillMaxWidth(), state.service != null, 64.dp)
-        NextFree(state.nextFree, times, onSendOnly, onShareLink)
+        MainButton("Ask for a time", onAsk, Modifier.fillMaxWidth(), state.canAsk, 64.dp)
+        if (state.isResting) Resting(state.me?.paused == true, onResume, onOpenAccount)
+        else NextFree(state.nextFree, times, onSendOnly, onShareLink)
         if (state.held.isNotEmpty()) Waiting(state.held, times, onOpen)
-        ComingUp(state, times, onOpen)
+        if (!state.isResting) ComingUp(state, times, onOpen)
     }
+}
+
+/** The link takes no bookings, and what turns it back on. */
+@Composable
+private fun Resting(paused: Boolean, onResume: () -> Unit, onOpenAccount: () -> Unit) = Card(color = Brand.Cream) {
+    if (paused) Line("Your link is paused", "Nobody can book until you turn it back on.", "Turn on", onResume)
+    else Line("Your link needs a plan", "Start one on my.askforatime.com, and I’ll take it from there.", "Open", onOpenAccount)
 }
 
 @Composable

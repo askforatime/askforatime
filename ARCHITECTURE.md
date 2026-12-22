@@ -80,7 +80,8 @@ and erases the owner's object and directory rows. `test/hosted.test.js` covers t
 ## The Android app
 
 `apps/android/` is the owner's app, in Kotlin and Jetpack Compose. Like the CLI it is a client of
-REST, so it runs operations and decides nothing about bookings. It signs in with the owner's link
+REST, so it runs operations and decides nothing about bookings. A hosted owner signs in with Google
+through `/app/` on the account host and changes their hours there; a self-hoster gives their link
 and owner key. `apps/contract/` holds real answers from the service, which the app's own tests
 decode, and `test/apps-contract.test.js` fails when the service stops answering in that shape. The
 app has its own workflow, `.github/workflows/android.yml`, and [its own

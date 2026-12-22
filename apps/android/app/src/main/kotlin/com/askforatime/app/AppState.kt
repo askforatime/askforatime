@@ -3,6 +3,8 @@ package com.askforatime.app
 import com.askforatime.app.account.Account
 import com.askforatime.app.api.Booking
 import com.askforatime.app.api.EventType
+import com.askforatime.app.api.Hours
+import com.askforatime.app.api.Me
 import com.askforatime.app.api.ServiceDescription
 import java.time.Instant
 
@@ -19,6 +21,10 @@ data class AppState(
     /** Null until the owner connects their link. */
     val account: Account? = null,
     val screen: Screen = Screen.Home,
+    /** The account on my.askforatime.com, once signed in. Null for an owner key. */
+    val me: Me? = null,
+    /** Hours being changed and not yet saved. */
+    val draft: Hours? = null,
     val service: ServiceDescription? = null,
     val bookings: List<Booking> = emptyList(),
     /** Null while Tim is still looking. */
@@ -28,6 +34,10 @@ data class AppState(
     /** Something went wrong, in words to show. */
     val problem: String? = null,
 ) {
+    /** A paused or unpaid link answers nothing, so there is nothing to ask it. */
+    val isResting get() = me?.takingBookings == false
+    val canAsk get() = service != null && !isResting
+
     val held get() = bookings.filter { it.isHeld }
     val upcoming get() = bookings.filter { it.isUpcoming }
 
