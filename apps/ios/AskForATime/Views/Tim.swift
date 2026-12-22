@@ -102,6 +102,12 @@ struct Tim: View {
 }
 
 private extension GraphicsContext {
+    mutating func rotate(around center: CGPoint, by angle: Angle) {
+        translateBy(x: center.x, y: center.y)
+        rotate(by: angle)
+        translateBy(x: -center.x, y: -center.y)
+    }
+
     func ink(_ path: Path, _ width: CGFloat) {
         stroke(path, with: .color(Brand.navy), style: StrokeStyle(lineWidth: width, lineCap: .round))
     }
