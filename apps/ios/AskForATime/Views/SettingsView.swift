@@ -52,9 +52,10 @@ struct SettingsView: View {
             Rule()
             Line(title: "Calendar", detail: "Google · " + me.email)
         }
-        SectionLabel(text: "Assistants and agents")
-        Card {
-            Line(title: "Assistants can hold times", detail: "The guest confirms by email")
+        if let service = model.service {
+            let rule = Words.assistants(service.bookings.fromAgents)
+            SectionLabel(text: "Assistants and agents")
+            Card { Line(title: rule.0, detail: rule.1) }
         }
         SectionLabel(text: "Plan")
         Card {
@@ -104,12 +105,10 @@ struct SettingsView: View {
                     }
                 }
             }
+            let rule = Words.assistants(service.bookings.fromAgents)
             SectionLabel(text: "Assistants and agents")
-            Card {
-                Line(title: "When an assistant books", detail: Words.assistants(service.bookings.fromAgents))
-                Rule()
-                Line(title: "Time zone", detail: service.timeZone.replacingOccurrences(of: "_", with: " "))
-            }
+            Card { Line(title: rule.0, detail: rule.1) }
+            Card { Line(title: "Time zone", detail: service.timeZone.replacingOccurrences(of: "_", with: " ")) }
             Text("These come from the settings you deployed Tim with.")
                 .font(Brand.small()).foregroundStyle(Brand.slate).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -219,7 +218,8 @@ private struct LengthsSheet: View {
         SheetFrame(title: "Kinds of meeting", canSave: !hours.lengths.isEmpty) {
             if await model.save(hours) { dismiss() }
         } content: {
-            SectionLabel(text: "How long")
+            Text("How long can people book you for?")
+                .font(Brand.small()).foregroundStyle(Brand.slate).frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
                 ForEach(Hours.allLengths, id: \.self) { length in
                     Choice(label: "\(length) min", spoken: "\(length) minutes", picked: hours.lengths.contains(length)) {
@@ -228,8 +228,6 @@ private struct LengthsSheet: View {
                     }
                 }
             }
-            Text("Guests pick from these on your link.")
-                .font(Brand.small()).foregroundStyle(Brand.slate).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

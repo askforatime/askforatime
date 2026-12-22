@@ -77,12 +77,12 @@ enum Words {
         return "On my.askforatime.com"
     }
 
-    /// What the owner's `bookings.agents` rule means.
-    static func assistants(_ rule: String) -> String {
+    /// What the owner's `bookings.agents` rule means, as a title and a detail.
+    static func assistants(_ rule: String) -> (String, String) {
         switch rule {
-        case "direct": "They book straight onto your calendar"
-        case "off": "They can’t book"
-        default: "They hold a time, and the guest confirms by email"
+        case "direct": ("Assistants book directly", "It goes straight onto your calendar")
+        case "off": ("Assistants can’t book", "Guests book on the web")
+        default: ("Assistants can hold times", "The guest confirms by email")
         }
     }
 
@@ -91,9 +91,9 @@ enum Words {
         let weekdays = Array(Hours.allDays.prefix(5))
         let set = Set(hours.days)
         let days: String
-        if set == Set(Hours.allDays) { days = "Every day" }
+        if set.isEmpty { days = "No days" }
+        else if set == Set(Hours.allDays) { days = "Every day" }
         else if set == Set(weekdays) { days = "Weekdays" }
-        else if set == ["sat", "sun"] { days = "Weekends" }
         else { days = Hours.allDays.filter(set.contains).map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: ", ") }
         let zone = TimeZone(identifier: hours.zone)?.localizedName(for: .generic, locale: times.locale)?
             .replacingOccurrences(of: " Time", with: "") ?? hours.zone

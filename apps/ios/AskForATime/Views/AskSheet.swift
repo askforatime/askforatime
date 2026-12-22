@@ -33,7 +33,7 @@ struct AskSheet: View {
                                     }
                                 }
                             }
-                            MainButton(label: "Send \(ask.chosen.count)", enabled: !ask.sending) { Task { await model.send() } }
+                            MainButton(label: ask.sending ? "Sending…" : "Send \(ask.chosen.count)", enabled: !ask.sending) { Task { await model.send() } }
                                 .fixedSize()
                                 .accessibilityLabel(ask.chosen.count == 1 ? "Send 1 time" : "Send \(ask.chosen.count) times")
                         }
