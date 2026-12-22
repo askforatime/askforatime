@@ -6,6 +6,7 @@ import { BookingApp } from '../src/app.js';
 import { Providers } from '../src/core/providers.js';
 import { keys } from '../src/core/crypto.js';
 import { MIN, grid, dayKey } from '../src/core/schedule.js';
+import { RemoteError } from '../src/core/providers/remote.js';
 
 const origin = 'https://book.example.test',
   guest = 'guest@example.test';
@@ -249,6 +250,21 @@ test('the booking page reloads itself while the calendar is updating, and stops 
   const booked = await get(restarted, r.headers.get('Location'));
   assert.equal(booked.status, 200);
   assert.doesNotMatch(await booked.text(), /http-equiv="refresh"/);
+});
+test('a booking step that fails is logged by its stage and reason, never the guest', async (t) => {
+  const { app, provider } = fixture();
+  const logged = [];
+  t.mock.method(console, 'error', (...parts) => logged.push(parts.join(' ')));
+  provider.create = async () => {
+    throw new RemoteError(403, 'google-calendar', 'forbidden');
+  };
+  const a = await offers(app, '/30min');
+  await post(app, '/30min', { action: 'book', email: guest, start: a.slots[0], offer: a.offer });
+  const line = logged.find((l) => l.startsWith('Booking step failed'));
+  assert.ok(line, 'the failure is logged');
+  assert.match(line, /reserved/);
+  assert.match(line, /google-calendar\/403\/forbidden/);
+  assert.ok(!line.includes(guest));
 });
 test('signed offers bind length, listed times, expiry and originating website', async () => {
   const { app, advance, events } = fixture();
