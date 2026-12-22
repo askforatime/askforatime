@@ -2,6 +2,8 @@ import { Branding } from '../core/branding.js';
 import { url64 } from '../core/crypto.js';
 import { markup } from '../surfaces/html.js';
 import { Pages } from '../surfaces/pages.js';
+import { AppApi } from './app-api.js';
+import { APP_RETURN, AppCodes } from './devices.js';
 import { cookies } from './session.js';
 import { normalName } from './names.js';
 import { DAYS, checkSettings, zoneOf } from './owner.js';
@@ -56,7 +58,7 @@ const date = (seconds) =>
  * @param parts.owner (id) => the HostedOwner (or a stub of its object) for an owner id.
  */
 export class Console {
-  constructor({ origin, linkDomain, directory, owner, google, billing, sessions }) {
+  constructor({ origin, linkDomain, directory, owner, google, billing, sessions, codes }) {
     this.origin = origin;
     this.linkDomain = linkDomain;
     this.directory = directory;
@@ -64,7 +66,9 @@ export class Console {
     this.google = google;
     this.billing = billing;
     this.sessions = sessions;
+    this.codes = codes;
     this.pages = new Pages(new Branding({ OWNER_NAME: 'Ask for a time' }));
+    this.api = new AppApi({ directory, owner, codes, link: (name) => this.link(name) });
   }
   page(title, body, status = 200, options) {
     const response = this.pages.page(title, body, status, options);
@@ -100,6 +104,8 @@ export class Console {
           'X-Content-Type-Options': 'nosniff',
         },
       });
+    if (url.pathname.startsWith(AppApi.PREFIX) && url.pathname !== '/app/signin')
+      return this.api.fetch(request, url);
     const font = /^\/fonts\/([a-z0-9-]+)\.woff2$/.exec(url.pathname)?.[1];
     if (font && request.method === 'GET')
       return this.pages.font(font) ?? this.page('Page not found', '', 404, { mood: 'gone' });
@@ -113,6 +119,8 @@ export class Console {
         return this.start(await request.formData());
       case 'GET /signin':
         return this.signIn('');
+      case 'GET /app/signin':
+        return this.appSignIn(url);
       case 'GET /auth/google':
         return this.callback(request, url);
       case 'POST /signout':
@@ -156,18 +164,32 @@ export class Console {
       return this.welcome(name + ' is taken. Try another?');
     return this.signIn(name, zoneOf(form.get('zone')));
   }
-  async signIn(name, zone = '') {
+  /**
+   * A phone app's sign-in: the same Google sign-in, ending in a one-time code sent back to the
+   * app at APP_RETURN instead of a session cookie. Only an owner who already has a link can sign
+   * in this way; a new owner gets their link on the web first.
+   */
+  async appSignIn(url) {
+    const challenge = url.searchParams.get('challenge');
+    if (!AppCodes.challengeOk(challenge))
+      return this.page('Something went wrong', '', 400, { mood: 'gone' });
+    const app = url64(
+      new TextEncoder().encode(JSON.stringify([url.searchParams.get('device') ?? '', challenge])),
+    );
+    return this.signIn('', '', app);
+  }
+  async signIn(name, zone = '', app = '') {
     const { url, state, verifier } = await this.google.start();
     return this.go(
       url,
       OAUTH_COOKIE +
         '=' +
-        [state, verifier, name, encodeURIComponent(zone)].join('.') +
+        [state, verifier, name, encodeURIComponent(zone), app].join('.') +
         '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=900',
     );
   }
   async callback(request, url) {
-    const [state, verifier, wanted, zone] = (cookies(request)[OAUTH_COOKIE] ?? '').split('.');
+    const [state, verifier, wanted, zone, app] = (cookies(request)[OAUTH_COOKIE] ?? '').split('.');
     const clear = OAUTH_COOKIE + '=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0';
     if (!state || url.searchParams.get('state') !== state || !url.searchParams.get('code'))
       return this.go('/', clear);
@@ -180,6 +202,7 @@ export class Console {
         { mood: 'gone', say: 'I couldn’t reach your calendar.' },
       );
     let id = await this.directory.ownerOfSubject(who.subject);
+    if (app) return this.appCallback(id, who, app, clear);
     if (!id) {
       const name = normalName(wanted);
       if (!name) return this.welcome('You don’t have a link yet. Pick a name to start.');
@@ -190,6 +213,25 @@ export class Console {
       await this.owner(id).signIn({ id, name, zone: decodeURIComponent(zone ?? ''), ...who });
     } else await this.owner(id).signIn({ id, ...who });
     return this.go('/', [clear, await this.sessions.cookie(id)]);
+  }
+  async appCallback(id, who, app, clear) {
+    if (!id)
+      return this.withCookie(
+        this.page(
+          'Get your link first',
+          markup`<p>You don’t have a link yet. Get one on the web, then sign in to the app.</p><p><a href="/">Get your link</a></p>`,
+          200,
+          { mood: 'asking', say: 'Let’s get you a link first.' },
+        ),
+        clear,
+      );
+    await this.owner(id).signIn({ id, ...who });
+    const text = atob(app.replaceAll('-', '+').replaceAll('_', '/'));
+    const [device, challenge] = JSON.parse(
+      new TextDecoder().decode(Uint8Array.from(text, (c) => c.charCodeAt(0))),
+    );
+    const code = await this.codes.issue(id, device, challenge);
+    return this.go(APP_RETURN + '?code=' + encodeURIComponent(code), clear);
   }
   async home(id, url) {
     const record = await this.owner(id).describe();

@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { Branding } from '../core/branding.js';
 import { Pages } from '../surfaces/pages.js';
 import { Console } from './console.js';
+import { AppCodes } from './devices.js';
 import { Directory } from './directory.js';
 import { GoogleSignIn } from './google.js';
 import { nameOfHost } from './names.js';
@@ -40,6 +41,15 @@ export class OwnerCalendar extends DurableObject {
   }
   newKey() {
     this.owner.newKey();
+  }
+  addDevice(id, name) {
+    return this.owner.addDevice(id, name);
+  }
+  async deviceOf(key) {
+    return this.owner.deviceOf(key);
+  }
+  removeDevice(id) {
+    this.owner.removeDevice(id);
   }
   erase() {
     return this.owner.erase();
@@ -95,6 +105,7 @@ export default {
         directory,
         owner,
         sessions: new Sessions(env.HOSTED_KEY),
+        codes: new AppCodes(env.HOSTED_KEY),
         google: new GoogleSignIn({
           clientId: env.GOOGLE_CLIENT_ID,
           clientSecret: env.GOOGLE_CLIENT_SECRET,

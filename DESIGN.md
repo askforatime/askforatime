@@ -15,6 +15,12 @@ this file in the same pull request and say why.
   also calendar consent), pays through Stripe's own pages and has one settings page at
   my.askforatime.com. Guests still see only the slot picker and the manage link, and an owner's
   booking service is the same code a self-hoster runs.
+- **The phone apps bend it the same way, for owners only.** An owner's app has three screens of
+  its own: Home (what's next and the times to offer), a booking, and Settings. Its settings are
+  the account page's own record, read and written through `/app/` on the account host, so the web
+  and the phone cannot disagree. Each phone signs in with Google once and gets its own device key,
+  which the owner can sign out on its own; the booking service still sees only the owner key.
+  Guests never need the app: every ask is a link that opens the slot picker or an App Clip.
 - **A person stays in charge.** A booking an agent asks for is held until the guest confirms it on
   the web, from the email it gets. Only a pass the owner issued lets an agent book directly.
   Confirming a hold is web-only, on every surface, Slack included.
