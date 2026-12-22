@@ -1,167 +1,122 @@
 import SwiftUI
 
-/// Home: the times to offer, ready to send, and what's coming up.
+enum Route: Hashable {
+    case settings
+    case booking(String)
+}
+
+/// Home: Ask for a time, your next free times, what's waiting and what's coming up.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
-    @State private var showSettings = false
+    @Environment(\.openURL) private var openURL
+    @State private var path: [Route] = []
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    AskCard()
-                }
-                .listRowBackground(Brand.sky.opacity(0.6))
-                Section("Coming up") {
-                    if model.bookings.isEmpty {
-                        Text(model.loading ? "Checking your calendar…" : "Nothing booked yet.")
-                            .font(Brand.body()).foregroundStyle(.secondary)
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(spacing: 18) {
+                    HStack(spacing: 12) {
+                        Tim(mood: .asking, size: 48)
+                        Text(Words.greeting(model.me?.displayName ?? model.service?.owner))
+                            .font(Brand.heading(26)).foregroundStyle(Brand.navy).lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityAddTraits(.isHeader)
+                        WordButton(label: "Settings") { path.append(.settings) }
                     }
-                    ForEach(model.bookings) { booking in
-                        NavigationLink(value: booking) { BookingRow(booking: booking, zone: model.zone) }
-                    }
+                    if let problem = model.problem { Problem(text: problem) }
+                    MainButton(label: "Ask for a time", height: 64, enabled: model.canAsk) { model.startAsk() }
+                    if model.isResting { resting } else { nextFree }
+                    if !model.held.isEmpty { waiting }
+                    if !model.isResting { comingUp }
                 }
-                if let problem = model.problem {
-                    Section { Text(problem).foregroundStyle(Brand.coral) }
-                }
+                .padding(.horizontal, 20).padding(.vertical, 12)
             }
-            .navigationTitle(greeting)
-            .navigationDestination(for: Booking.self) { BookingView(booking: $0) }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
-                        .accessibilityLabel("Settings")
-                }
-            }
-            .sheet(isPresented: $showSettings) { SettingsView() }
+            .background(Brand.sky.ignoresSafeArea())
             .refreshable { await model.refresh() }
-            .task { await model.refresh() }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .settings: SettingsView()
+                case .booking(let token): BookingView(token: token)
+                }
+            }
+        }
+        .sheet(isPresented: Binding(get: { model.ask != nil }, set: { if !$0 { model.ask = nil } })) {
+            AskSheet().presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
     }
 
-    private var greeting: String {
-        if let me = model.me { return "Hi, \(me.displayName)" }
-        return "Ask for a time"
-    }
-}
-
-extension Booking: Hashable {
-    func hash(into hasher: inout Hasher) { hasher.combine(booking) }
-}
-
-struct BookingRow: View {
-    var booking: Booking
-    var zone: TimeZone
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(booking.start.formatted(in: zone, .dateTime.weekday(.wide).month().day().hour().minute()))
-                .font(Brand.body().weight(.semibold))
-            HStack(spacing: 6) {
-                Text(booking.guestEmail)
-                if booking.status == "awaiting_confirmation" {
-                    Text("Waiting for them to confirm").foregroundStyle(Brand.coral)
+    /// The link takes no bookings, and what turns it back on.
+    @ViewBuilder private var resting: some View {
+        Card(color: Brand.cream) {
+            if model.me?.paused == true {
+                Line(title: "Your link is paused", detail: "Nobody can book until you turn it back on.", trailing: "Turn on") {
+                    Task { await model.pause(false) }
                 }
-            }
-            .font(Brand.body(14)).foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 4)
-    }
-}
-
-/// Three open times as chips, and one button that turns the chosen ones into a link to send.
-struct AskCard: View {
-    @Environment(AppModel.self) private var model
-    @State private var type: EventType?
-    @State private var ordered: [Slot] = []
-    @State private var page = 0
-    @State private var chosen: Set<Slot> = []
-    @State private var invite: Invite?
-    @State private var working = false
-    @State private var problem: String?
-
-    private var shown: [Slot] { Suggestions.page(ordered, page) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                Tim(mood: model.me?.takingBookings == false ? .resting : .asking, size: 44)
-                Text(model.me?.takingBookings == false ? "Your link is resting." : "Who are we asking?")
-                    .font(Brand.title(20))
-            }
-            if model.eventTypes.count > 1 {
-                Picker("Meeting", selection: $type) {
-                    ForEach(model.eventTypes) { Text("\($0.minutes) min").tag(Optional($0)) }
-                }
-                .pickerStyle(.segmented)
-            }
-            if shown.isEmpty {
-                Text(working ? "Finding open times…" : "No open times in the next three weeks.")
-                    .font(Brand.body(15)).foregroundStyle(.secondary)
             } else {
-                ViewThatFits {
-                    HStack { chips }
-                    VStack(alignment: .leading) { chips }
+                Line(title: "Your link needs a plan", detail: "Start one on my.askforatime.com, and I’ll take it from there.", trailing: "Open") {
+                    openURL(AccountAPI.origin)
                 }
-                Button("Other times") {
-                    page = Suggestions.page(ordered, page + 1).isEmpty ? 0 : page + 1
-                    chosen = Set(shown)
-                }
-                .font(Brand.body(15))
             }
-            if let invite {
-                ShareLink(item: invite.url, message: Text("Do any of these work? Pick one and you’re booked.")) {
-                    Label("Send these times", systemImage: "square.and.arrow.up")
+        }
+    }
+
+    private var nextFree: some View {
+        VStack(spacing: 8) {
+            SectionLabel(text: "Your next free times")
+            if let free = model.nextFree, !free.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(free, id: \.self) { time in
+                        Button { Task { await model.sendOnly(time) } } label: {
+                            Text(model.times.shortDay(time) + "\n" + model.times.time(time))
+                                .font(Brand.strong(14)).foregroundStyle(Brand.navy).multilineTextAlignment(.center)
+                                .frame(maxWidth: .infinity, minHeight: 48).padding(10)
+                                .background(RoundedRectangle(cornerRadius: 20).fill(.white))
+                                .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Brand.navy, lineWidth: 2))
+                        }
+                        .buttonStyle(Pressed())
+                        .accessibilityHint("Sends just this time")
+                    }
                 }
-                .buttonStyle(PrimaryStyle())
             } else {
-                Button("Make my link") { Task { await makeInvite() } }
-                    .buttonStyle(PrimaryStyle()).disabled(chosen.isEmpty || working)
+                Text(model.nextFree == nil ? "Let me check your calendar…" : "Nothing is open in the next three weeks.")
+                    .font(Brand.small()).foregroundStyle(Brand.slate).frame(maxWidth: .infinity, alignment: .leading)
             }
-            if let problem { Text(problem).font(Brand.body(14)).foregroundStyle(Brand.coral) }
+            // "share your link" is the tap target, as on the board.
+            Text("Tap one to send just that time, or [share your link](askforatime-share:link).")
+                .font(Brand.small()).foregroundStyle(Brand.slate).tint(Brand.navy)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .environment(\.openURL, OpenURLAction { _ in model.shareLink(); return .handled })
+                .accessibilityAction(named: "Share your link") { model.shareLink() }
         }
-        .padding(.vertical, 8)
-        .task(id: model.eventTypes) { if type == nil || !model.eventTypes.contains(type!) { type = model.eventTypes.first } }
-        .task(id: type) { await load() }
-        .onChange(of: chosen) { invite = nil }
     }
 
-    @ViewBuilder private var chips: some View {
-        ForEach(shown, id: \.self) { slot in
-            Button(slot.start.formatted(in: model.zone, .dateTime.weekday(.abbreviated).hour().minute())) {
-                if chosen.contains(slot) { chosen.remove(slot) } else { chosen.insert(slot) }
+    private var waiting: some View {
+        VStack(spacing: 8) {
+            SectionLabel(text: "Waiting on")
+            ForEach(model.held) { booking in
+                Card(color: Brand.cream) {
+                    Line(title: Words.holder(booking) + " held " + model.times.chip(booking.start),
+                         detail: Words.waiting(booking, model.times), trailing: "›") { path.append(.booking(booking.booking)) }
+                }
             }
-            .buttonStyle(ChipStyle(selected: chosen.contains(slot)))
         }
     }
 
-    /// Reads weeks 0 to 2 and orders them by the shared rule.
-    private func load() async {
-        guard let type, let link = model.link else { return }
-        working = true
-        defer { working = false }
-        var slots: [Slot] = []
-        for number in 0...2 {
-            guard let week = try? await link.availability(type.name, week: number, zone: model.zone.identifier) else { break }
-            slots += week.slots
-            if week.week >= week.lastWeek { break }
-        }
-        ordered = Suggestions.order(slots, zone: model.zone)
-        page = 0
-        chosen = Set(Suggestions.page(ordered, 0))
-        invite = nil
-    }
-
-    private func makeInvite() async {
-        guard let type, let link = model.link else { return }
-        working = true
-        defer { working = false }
-        do {
-            invite = try await link.invite(type.name, starts: chosen.map(\.start).sorted(), guestEmail: nil)
-            problem = nil
-        } catch {
-            problem = error.localizedDescription
-            if (error as? ServiceError)?.status == 409 { await load() }
+    private var comingUp: some View {
+        VStack(spacing: 0) {
+            SectionLabel(text: "Coming up")
+            if model.upcoming.isEmpty {
+                Text(model.nextFree == nil ? "One moment…" : "Nothing yet. Ask someone for a time!")
+                    .font(Brand.small()).foregroundStyle(Brand.slate)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+            }
+            ForEach(Array(model.upcoming.enumerated()), id: \.element.id) { index, booking in
+                if index > 0 { Rule(inset: 0) }
+                Line(title: model.title(of: booking.eventType) + " with " + booking.guestEmail,
+                     detail: model.times.dayAndTime(booking.start) + " · " + Words.booked(booking),
+                     trailing: "›", inset: 0) { path.append(.booking(booking.booking)) }
+            }
         }
     }
 }

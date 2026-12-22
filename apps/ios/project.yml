@@ -33,6 +33,8 @@ targets:
       properties:
         CFBundleDisplayName: Ask for a time
         UILaunchScreen: {}
+        # Copied flat into the bundle from AskForATime/Fonts. Both are variable fonts (OFL).
+        UIAppFonts: [Baloo2.ttf, Nunito.ttf]
         CFBundleURLTypes:
           - CFBundleURLName: com.askforatime.app.signin
             CFBundleURLSchemes: [askforatime]

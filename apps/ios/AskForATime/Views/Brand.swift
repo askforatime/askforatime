@@ -1,89 +1,207 @@
 import SwiftUI
+import UIKit
 
-/// Tim's colors (direction C): sunny yellow, navy ink, sky and coral.
+/// The brand, as DESIGN.md and the approved Tim board give it. The same values as the Android
+/// app's Theme.kt: Baloo 2 for headings, Nunito for words, Tim's yellow on sky, navy ink.
 enum Brand {
-    static let sun = Color(red: 1.0, green: 0.784, blue: 0.239) // #FFC83D
-    static let ink = Color(red: 0.122, green: 0.137, blue: 0.251) // #1F2340
-    static let sky = Color(red: 0.875, green: 0.945, blue: 1.0) // #DFF1FF
-    static let coral = Color(red: 1.0, green: 0.42, blue: 0.369) // #FF6B5E
+    static let yellow = Color(hex: 0xFFC83D)
+    static let navy = Color(hex: 0x1F2340)
+    static let sky = Color(hex: 0xDFF1FF)
+    static let coral = Color(hex: 0xFF6B5E)
+    static let cream = Color(hex: 0xFFF8E1)
+    static let slate = Color(hex: 0x4A5170)
+    static let rule = Color(hex: 0xE3ECF5)
+    static let red = Color(hex: 0xB3261E)
 
-    static func title(_ size: CGFloat = 28) -> Font { .system(size: size, weight: .heavy, design: .rounded) }
-    static func body(_ size: CGFloat = 17) -> Font { .system(size: size, weight: .regular, design: .rounded) }
+    /// Baloo 2 at weight 800.
+    static func heading(_ size: CGFloat = 28) -> Font { variable("Baloo 2", size, 800, .title1) }
+    /// Nunito at weight 400.
+    static func body(_ size: CGFloat = 16) -> Font { variable("Nunito", size, 400, .body) }
+    /// Nunito at weight 800, for names, times and chips.
+    static func strong(_ size: CGFloat = 16) -> Font { variable("Nunito", size, 800, .body) }
+    static func small(_ size: CGFloat = 14) -> Font { body(size) }
+
+    /// A weight of one of the bundled variable fonts, scaled with the reader's text size.
+    /// Falls back to the system's rounded face if the font can't be found.
+    private static func variable(_ family: String, _ size: CGFloat, _ weight: CGFloat, _ style: UIFont.TextStyle) -> Font {
+        guard let name = UIFont.fontNames(forFamilyName: family).first, let base = UIFont(name: name, size: size) else {
+            return .system(size: size, weight: weight >= 700 ? .heavy : .regular, design: .rounded)
+        }
+        let wght = 0x7767_6874 // 'wght'
+        let descriptor = base.fontDescriptor.addingAttributes([
+            UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [wght: weight],
+        ])
+        let font = UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(descriptor: descriptor, size: size))
+        return Font(font)
+    }
 }
 
-/// Tim, the yellow clock. His face says how he feels: a smile for asking, a tick for booked.
-struct Tim: View {
-    enum Mood { case asking, booked, resting }
-    var mood: Mood = .asking
-    var size: CGFloat = 96
+extension Color {
+    init(hex: UInt32) {
+        self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+}
+
+/// Tim's yellow button with its navy ledge. One per screen: the thing to do next.
+struct MainButton: View {
+    var label: String
+    var height: CGFloat = 52
+    var enabled = true
+    var action: () -> Void
 
     var body: some View {
-        ZStack {
-            Circle().fill(Brand.sun)
-            Circle().strokeBorder(Brand.ink, lineWidth: size * 0.06)
-            HStack(spacing: size * 0.18) {
-                Capsule().fill(Brand.ink).frame(width: size * 0.07, height: size * 0.13)
-                Capsule().fill(Brand.ink).frame(width: size * 0.07, height: size * 0.13)
+        let ink = enabled ? Brand.navy : Brand.slate
+        Button(action: action) {
+            Text(label)
+                .font(Brand.heading(height > 60 ? 22 : 18))
+                .foregroundStyle(ink)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: height)
+                .padding(.horizontal, 22)
+                .background(Capsule().fill(enabled ? Brand.yellow : .white))
+                .overlay(Capsule().strokeBorder(ink, lineWidth: 2.5))
+                .background(Capsule().fill(ink).offset(y: 4))
+                .padding(.bottom, 4)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(Pressed())
+        .disabled(!enabled)
+    }
+}
+
+struct QuietButton: View {
+    var label: String
+    var color: Color = Brand.navy
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .font(Brand.strong())
+                .foregroundStyle(color)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .padding(.horizontal, 22)
+                .background(Capsule().fill(.white))
+                .overlay(Capsule().strokeBorder(color, lineWidth: 2))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(Pressed())
+    }
+}
+
+/// Words that act like a link, with a full-size touch target.
+struct WordButton: View {
+    var label: String
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(label).font(Brand.strong(15)).foregroundStyle(Brand.navy)
+                .frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle())
+        }
+        .buttonStyle(Pressed())
+    }
+}
+
+struct Pressed: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+struct SectionLabel: View {
+    var text: String
+    var body: some View {
+        Text(text.uppercased())
+            .font(Brand.strong(13)).tracking(0.8).foregroundStyle(Brand.slate)
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A white card with Tim's navy outline.
+struct Card<Content: View>: View {
+    var color: Color = .white
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: 0) { content }
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 20).fill(color))
+            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Brand.navy, lineWidth: 2))
+            .clipShape(RoundedRectangle(cornerRadius: 20))
+    }
+}
+
+/// One line of a list or card: what it is, a detail, and what a tap does.
+struct Line: View {
+    var title: String
+    var detail: String? = nil
+    var trailing: String?
+    var inset: CGFloat = 16
+    var action: (() -> Void)?
+
+    private var row: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(Brand.strong()).foregroundStyle(Brand.navy)
+                if let detail { Text(detail).font(Brand.small()).foregroundStyle(Brand.slate) }
             }
-            .offset(y: -size * 0.1)
-            hands
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let trailing { Text(trailing).font(Brand.strong(14)).foregroundStyle(Brand.slate) }
         }
-        .frame(width: size, height: size)
-        .accessibilityLabel("Tim")
+        .multilineTextAlignment(.leading)
+        .padding(.horizontal, inset).padding(.vertical, 12)
+        .frame(minHeight: 48)
+        .contentShape(Rectangle())
     }
 
-    @ViewBuilder private var hands: some View {
-        let hand = Capsule().fill(Brand.ink)
-        switch mood {
-        case .asking:
-            Smile().stroke(Brand.ink, style: StrokeStyle(lineWidth: size * 0.06, lineCap: .round))
-                .frame(width: size * 0.34, height: size * 0.12).offset(y: size * 0.14)
-        case .booked:
-            Image(systemName: "checkmark").font(.system(size: size * 0.24, weight: .black))
-                .foregroundStyle(Brand.ink).offset(y: size * 0.18)
-        case .resting:
-            hand.frame(width: size * 0.22, height: size * 0.05).offset(y: size * 0.2)
+    var body: some View {
+        if let action {
+            Button(action: action) { row }.buttonStyle(Pressed())
+        } else {
+            row
         }
     }
 }
 
-struct Smile: Shape {
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        p.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: rect.midX, y: rect.maxY * 1.6))
-        return p
+struct Rule: View {
+    var inset: CGFloat = 16
+    var body: some View { Brand.rule.frame(height: 1).padding(.horizontal, inset) }
+}
+
+/// Something went wrong, in Tim's words.
+struct Problem: View {
+    var text: String
+    var body: some View {
+        HStack(spacing: 10) {
+            Tim(mood: .gone, size: 40)
+            Text(text).font(Brand.body(15)).foregroundStyle(Brand.navy).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 20).fill(Brand.cream))
+        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Brand.navy, lineWidth: 2))
     }
 }
 
-struct ChipStyle: ButtonStyle {
-    var selected: Bool
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Brand.body(16).weight(.semibold))
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(selected ? Brand.sun : Brand.sky, in: Capsule())
-            .foregroundStyle(Brand.ink)
-            .overlay(Capsule().strokeBorder(Brand.ink.opacity(selected ? 1 : 0.15), lineWidth: 1.5))
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-    }
-}
+/// A round choice: a day, a length, a kind of meeting.
+struct Choice: View {
+    var label: String
+    var spoken: String
+    var picked: Bool
+    var action: () -> Void
 
-struct PrimaryStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Brand.body(17).weight(.bold))
-            .frame(maxWidth: .infinity).padding(.vertical, 14)
-            .background(Brand.ink, in: RoundedRectangle(cornerRadius: 16))
-            .foregroundStyle(Brand.sun)
-            .opacity(configuration.isPressed ? 0.85 : 1)
-    }
-}
-
-extension Date {
-    func formatted(in zone: TimeZone, _ style: Date.FormatStyle) -> String {
-        var style = style
-        style.timeZone = zone
-        return formatted(style)
+    var body: some View {
+        Button(action: action) {
+            Text(label).font(Brand.strong(14)).foregroundStyle(picked ? .white : Brand.navy)
+                .frame(maxWidth: .infinity, minHeight: 48).padding(.horizontal, 6)
+                .background(Capsule().fill(picked ? Brand.navy : .white))
+                .overlay(Capsule().strokeBorder(Brand.navy, lineWidth: 2))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(Pressed())
+        .accessibilityLabel(spoken)
+        .accessibilityAddTraits(picked ? .isSelected : [])
     }
 }

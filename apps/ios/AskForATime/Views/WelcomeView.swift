@@ -1,48 +1,99 @@
 import SwiftUI
 
-/// The first screen: sign in with Google for a hosted link, or connect your own copy.
+/// Welcome: Tim, the wordmark, the tagline, and the ways in.
 struct WelcomeView: View {
     @Environment(AppModel.self) private var model
-    @State private var selfHosted = false
-    @State private var link = ""
-    @State private var ownerKey = ""
-    @State private var working = false
+    @State private var connecting = false
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 24) {
-                Tim(mood: .asking, size: 128).padding(.top, 48)
-                Text("Hi, I’m Tim.").font(Brand.title(34)).foregroundStyle(Brand.ink)
-                Text("Ask anyone for a time in one tap. I find the times you’re free and they pick one.")
-                    .font(Brand.body()).multilineTextAlignment(.center).foregroundStyle(Brand.ink.opacity(0.8))
-                Button {
-                    Task { working = true; await model.signInWithGoogle(); working = false }
-                } label: {
-                    Label("Sign in with Google", systemImage: "person.crop.circle")
-                }
-                .buttonStyle(PrimaryStyle()).disabled(working)
-                Text("New here? Get your link at my.askforatime.com first.")
-                    .font(Brand.body(14)).foregroundStyle(Brand.ink.opacity(0.6))
-                DisclosureGroup("I run my own copy", isExpanded: $selfHosted) {
-                    VStack(spacing: 12) {
-                        TextField("https://book.example.com", text: $link)
-                            .textContentType(.URL).keyboardType(.URL).textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        SecureField("Owner key", text: $ownerKey)
-                        Button("Connect") {
-                            Task { working = true; await model.connect(link: link, ownerKey: ownerKey); working = false }
-                        }
-                        .buttonStyle(PrimaryStyle()).disabled(working || link.isEmpty || ownerKey.isEmpty)
+            VStack(spacing: 0) {
+                if connecting {
+                    HStack {
+                        WordButton(label: "‹ Back") { connecting = false; model.problem = nil }.offset(x: -8)
+                        Spacer()
                     }
-                    .textFieldStyle(.roundedBorder).padding(.top, 8)
-                }
-                .font(Brand.body(15)).foregroundStyle(Brand.ink)
-                if let problem = model.problem {
-                    Text(problem).font(Brand.body(15)).foregroundStyle(Brand.coral).multilineTextAlignment(.center)
+                    ConnectForm()
+                } else {
+                    greeting
+                    Spacer().frame(height: model.problem == nil ? 56 : 20)
+                    if let problem = model.problem {
+                        Problem(text: problem)
+                        Spacer().frame(height: 20)
+                    }
+                    MainButton(label: model.busy ? "Signing in…" : "Continue with Google", enabled: !model.busy) {
+                        Task { await model.signInWithGoogle() }
+                    }
+                    Spacer().frame(height: 8)
+                    WordButton(label: "I run my own Tim") { connecting = true; model.problem = nil }
                 }
             }
             .padding(24)
+            .frame(maxWidth: 480)
+            .frame(maxWidth: .infinity, minHeight: UIScreen.main.bounds.height * 0.85)
         }
-        .background(Brand.sky.opacity(0.5).ignoresSafeArea())
+        .scrollBounceBehavior(.basedOnSize)
+        .background(Brand.sky.ignoresSafeArea())
+    }
+
+    private var greeting: some View {
+        VStack(spacing: 0) {
+            Tim(mood: .asking, size: 168)
+            Spacer().frame(height: 18)
+            Text("ask for a time").font(Brand.heading(44)).foregroundStyle(Brand.navy)
+            Spacer().frame(height: 14)
+            Text("Need a time? Ask Tim.").font(Brand.heading(26)).foregroundStyle(Brand.navy)
+                .accessibilityAddTraits(.isHeader)
+            Spacer().frame(height: 10)
+            Text("I find times that suit you and ask for you, right inside your chats. One tap, and it’s booked.")
+                .font(Brand.body(17)).foregroundStyle(Brand.navy).lineSpacing(4)
+                .frame(maxWidth: 300)
+        }
+        .multilineTextAlignment(.center)
+    }
+}
+
+private struct ConnectForm: View {
+    @Environment(AppModel.self) private var model
+    @State private var link = ""
+    @State private var key = ""
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Tim(mood: model.busy ? .checking : .found, size: 96)
+            Spacer().frame(height: 8)
+            Text("Connect your Tim").font(Brand.heading()).foregroundStyle(Brand.navy).accessibilityAddTraits(.isHeader)
+            Spacer().frame(height: 16)
+            field("Your link") {
+                TextField("book.example.com", text: $link)
+                    .textContentType(.URL).keyboardType(.URL)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+            }
+            Spacer().frame(height: 12)
+            field("Owner key") { SecureField("", text: $key).textContentType(.password) }
+            Spacer().frame(height: 12)
+            Text("Use the address you deployed to, and the OWNER_TOKEN you set there.")
+                .font(Brand.small()).foregroundStyle(Brand.slate).frame(maxWidth: .infinity, alignment: .leading)
+            if let problem = model.problem {
+                Spacer().frame(height: 12)
+                Problem(text: problem)
+            }
+            Spacer().frame(height: 20)
+            MainButton(label: model.busy ? "Checking…" : "Connect", enabled: !model.busy) {
+                Task { await model.connect(link: link, ownerKey: key) }
+            }
+        }
+    }
+
+    private func field(_ label: String, @ViewBuilder input: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(Brand.small()).foregroundStyle(Brand.slate)
+            input()
+                .font(Brand.strong())
+                .foregroundStyle(Brand.navy)
+                .padding(.horizontal, 14).frame(minHeight: 52)
+                .background(RoundedRectangle(cornerRadius: 14).fill(.white))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Brand.navy, lineWidth: 1.5))
+        }
     }
 }

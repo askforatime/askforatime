@@ -1,58 +1,81 @@
 import SwiftUI
 
-/// One booking: when, who, the meeting link, and the two things an owner does with it.
-/// Moving it asks the guest again with their own manage link, so they pick the new time.
+/// One booking: when, who, where, and what the owner can do with it.
 struct BookingView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
-    var booking: Booking
-    @State private var confirmCancel = false
+    var token: String
+    @State private var cancelling = false
 
     var body: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(booking.start.formatted(in: model.zone, .dateTime.weekday(.wide).month(.wide).day()))
-                        .font(Brand.title(24))
-                    Text("\(booking.start.formatted(in: model.zone, .dateTime.hour().minute())) – \(booking.end.formatted(in: model.zone, .dateTime.hour().minute())), \(booking.minutes) min")
-                        .font(Brand.body())
-                    Text(booking.guestEmail).font(Brand.body()).foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 6)
-            }
-            if booking.status == "awaiting_confirmation", let by = booking.confirmBy {
-                Section {
-                    Text("An assistant asked for this time. It’s held until they confirm by \(by.formatted(in: model.zone, .dateTime.hour().minute())).")
-                        .font(Brand.body(15))
-                }
-            }
-            if let meeting = booking.meetingUrl {
-                Section { Link("Join the meeting", destination: meeting) }
-            }
-            Section {
-                ShareLink(item: booking.manageUrl,
-                          message: Text("Something came up. Could you pick another time that works for you?")) {
-                    Label("Move it", systemImage: "arrow.triangle.2.circlepath")
-                }
-                Button(role: .destructive) { confirmCancel = true } label: {
-                    Label("Cancel the meeting", systemImage: "xmark.circle")
-                }
-            } footer: {
-                Text("Moving it sends them their own link to pick a new time.")
-            }
-            if let agent = booking.agent, !agent.isEmpty {
-                Section("Booked by") { Text(agent) }
-            }
+        Group {
+            if let booking = model.booking(token) { content(booking) } else { Color.clear.onAppear { dismiss() } }
         }
-        .navigationTitle("Meeting")
+        .background(Brand.sky.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Cancel this meeting?", isPresented: $confirmCancel, titleVisibility: .visible) {
-            Button("Cancel the meeting", role: .destructive) {
-                Task { if await model.cancel(booking) { dismiss() } }
+    }
+
+    private func content(_ booking: Booking) -> some View {
+        let times = model.times
+        return ScrollView {
+            VStack(spacing: 16) {
+                HStack(spacing: 12) {
+                    Tim(mood: Words.mood(booking), size: 64)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(model.title(of: booking.eventType)).font(Brand.heading()).foregroundStyle(Brand.navy)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(times.span(booking.start, booking.end)).font(Brand.strong()).foregroundStyle(Brand.navy)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if let problem = model.problem { Problem(text: problem) }
+                Card {
+                    Line(title: booking.guestEmail, trailing: "Guest")
+                    if let others = booking.additionalEmails, !others.isEmpty {
+                        Rule()
+                        Line(title: "Also invited", detail: others.joined(separator: ", "))
+                    }
+                    if let meeting = booking.meetingUrl {
+                        Rule()
+                        Line(title: "Where", detail: meeting.absoluteString.replacingOccurrences(of: "https://", with: ""),
+                             trailing: "Join") { openURL(meeting) }
+                    }
+                    Rule()
+                    Line(title: booking.isHeld ? "Held" : "Booked", detail: Words.how(booking))
+                }
+                VStack(spacing: 10) {
+                    if booking.status == "confirmed" {
+                        MainButton(label: "Move it") { model.outgoing = Outgoing(text: Messages.move(booking, times)) }
+                        Text("Your guest gets a link to pick another time.")
+                            .font(Brand.small()).foregroundStyle(Brand.slate).multilineTextAlignment(.center)
+                    }
+                    QuietButton(label: "Email the guest") {
+                        if let mail = URL(string: "mailto:" + booking.guestEmail) { openURL(mail) }
+                    }
+                    if booking.canCancel {
+                        QuietButton(label: booking.isHeld ? "Let this time go" : "Cancel the meeting", color: Brand.red) {
+                            cancelling = true
+                        }
+                    }
+                }
+                SectionLabel(text: "What happened")
+                // The service keeps no history yet, so this is one sentence about where it stands.
+                Text(Words.status(booking, times))
+                    .font(Brand.body()).foregroundStyle(Brand.navy)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 20).padding(.vertical, 8)
+        }
+        .alert(booking.isHeld ? "Let it go?" : "Cancel it?", isPresented: $cancelling) {
+            Button(booking.isHeld ? "Let it go" : "Cancel the meeting", role: .destructive) {
+                Task { await model.cancel(booking) }
             }
             Button("Keep it", role: .cancel) {}
         } message: {
-            Text("\(booking.guestEmail) will get a cancellation.")
+            Text(booking.isHeld
+                ? "\(times.dayAndTime(booking.start)) opens up for someone else."
+                : "I’ll take it off both calendars and tell \(booking.guestEmail).")
         }
     }
 }

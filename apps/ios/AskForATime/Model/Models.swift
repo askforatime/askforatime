@@ -57,6 +57,7 @@ struct Booking: Codable, Equatable, Identifiable {
     var end: Date
     var timeZone: String
     var guestEmail: String
+    var additionalEmails: [String]?
     var meetingUrl: URL?
     var confirmBy: Date?
     var manageUrl: URL
@@ -64,7 +65,9 @@ struct Booking: Codable, Equatable, Identifiable {
     var agent: String?
 
     var id: String { booking }
-    var isLive: Bool { ["confirmed", "pending", "awaiting_confirmation", "rescheduling"].contains(status) }
+    var isHeld: Bool { status == "awaiting_confirmation" }
+    var isUpcoming: Bool { ["confirmed", "pending", "rescheduling"].contains(status) }
+    var canCancel: Bool { isHeld || isUpcoming }
 }
 
 struct BookingList: Codable { var bookings: [Booking] }
@@ -73,7 +76,19 @@ struct EventType: Codable, Equatable, Identifiable, Hashable {
     var name: String
     var title: String
     var minutes: Int
+    var bookingPage: URL?
     var id: String { name }
+}
+
+/// `service.describe`: whose calendar this is, what it offers and how assistants book it.
+struct ServiceDescription: Codable, Equatable {
+    struct Rules: Codable, Equatable {
+        var fromAgents: String
+    }
+    var owner: String
+    var timeZone: String
+    var eventTypes: [EventType]
+    var bookings: Rules
 }
 
 struct EventTypeList: Codable { var eventTypes: [EventType] }

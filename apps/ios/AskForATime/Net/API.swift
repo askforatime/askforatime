@@ -101,6 +101,10 @@ struct LinkAPI {
         return parts.url!
     }
 
+    func describe() async throws -> ServiceDescription {
+        try await client.get(url("service.describe"), key: key)
+    }
+
     func eventTypes() async throws -> [EventType] {
         let list: EventTypeList = try await client.get(url("event-types.list"), key: key)
         return list.eventTypes
