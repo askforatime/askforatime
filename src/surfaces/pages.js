@@ -45,8 +45,9 @@ export class Pages {
   /**
    * One page. `title` names it in the tab and, on branded pages, above Tim's line; `say` is
    * what Tim says as the heading and `mood` how he looks. Plain pages use `title` alone.
+   * `refresh` reloads the page after that many seconds, for a state that settles by itself.
    */
-  page(title, body, status = 200, { mood = 'asking', say } = {}) {
+  page(title, body, status = 200, { mood = 'asking', say, refresh } = {}) {
     const { owner, privacyUrl } = this.brand;
     const privacy = privacyUrl ? link(privacyUrl, 'Booking privacy') : '';
     const main = this.branded
@@ -54,7 +55,7 @@ export class Pages {
       : markup`<p>${owner}</p><h1>${title}</h1>${body}${privacy && markup`<footer><p>${privacy}</p></footer>`}`;
     const style = raw(this.branded ? timStyle : plainStyle);
     return new Response(
-      markup`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · ${owner}</title><style>${style}</style><main>${main}</main></html>`
+      markup`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${refresh && markup`<meta http-equiv="refresh" content="${refresh}">`}<title>${title} · ${owner}</title><style>${style}</style><main>${main}</main></html>`
         .text,
       { status, headers },
     );
@@ -160,7 +161,8 @@ export class Pages {
         'Booking change in progress',
         markup`<p>${link(path, 'Check booking status')}</p>`,
         202,
-        { mood: 'checking', say: "Hang on, I'm updating the calendar." },
+        // Google makes the Meet link in a few seconds; the guest shouldn't have to click.
+        { mood: 'checking', say: "Hang on, I'm updating the calendar.", refresh: 3 },
       );
     const aside = this.tim(
       markup`<p>Something came up? No hard feelings. I can move it or call it off.</p>`,

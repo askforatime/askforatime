@@ -404,8 +404,15 @@ export class BookingEngine {
             await this.remind(id);
             return result;
           })
-          .catch(() => {
+          .catch((error) => {
             const row = this.row(id);
+            // Loud but impersonal: the state and the provider's stage/status/reason, or the
+            // engine's own fixed message, never the guest or the event.
+            console.error(
+              'Booking step failed:',
+              row?.state ?? 'gone',
+              error?.diagnostic ?? (error?.name === 'Error' ? error.message : error?.name),
+            );
             if (row) {
               const retry = Math.min(60 * MIN, 15000 * 2 ** Math.min(row.attempts, 8));
               this.sql.exec(

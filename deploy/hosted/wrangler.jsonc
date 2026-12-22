@@ -18,7 +18,8 @@
   "compatibility_date": "2026-09-01",
   "workers_dev": false,
   "preview_urls": false,
-  "observability": { "enabled": false },
+  // Workers Logs: the engine logs a failed booking step by stage and reason only (DESIGN.md).
+  "observability": { "enabled": true },
   "vars": {
     "APP_HOST": "my.askforatime.com",
     "HOSTED_DOMAIN": "askforatime.com",
