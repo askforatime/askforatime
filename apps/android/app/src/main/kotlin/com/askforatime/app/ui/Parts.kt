@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
@@ -35,7 +34,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -54,7 +52,6 @@ fun MainButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     height: Dp = 52.dp,
-    icon: ImageVector? = null,
 ) {
     val ink = if (enabled) Brand.Navy else Brand.Slate
     Box(
@@ -71,14 +68,11 @@ fun MainButton(
             .padding(horizontal = 22.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) Icon(icon, null, Modifier.size(18.dp), ink)
-            Text(
-                label,
-                style = Brand.Heading.copy(fontSize = if (height > 60.dp) 22.sp else 18.sp, color = ink),
-                textAlign = TextAlign.Center,
-            )
-        }
+        Text(
+            label,
+            style = Brand.Heading.copy(fontSize = if (height > 60.dp) 22.sp else 18.sp, color = ink),
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

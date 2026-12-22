@@ -1,15 +1,23 @@
 package com.askforatime.app.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
@@ -26,17 +34,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.askforatime.app.R
 
 @Composable
 fun WelcomeScreen(
@@ -59,12 +71,41 @@ fun WelcomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (problem != null) Problem(problem)
-            val label = if (busy) "Signing in…" else "Continue with Google"
-            MainButton(label, onSignIn, Modifier.fillMaxWidth(), !busy, icon = GOOGLE)
+            GoogleButton(busy, onSignIn)
             LinkButton("I run my own Tim", { connecting = true })
         }
     }
 }
+
+/**
+ * Google's own light button, 1.3 times its drawn size. Its colours, font and logo are Google's to
+ * set, so they stay out of the brand: https://developers.google.com/identity/branding-guidelines
+ */
+@Composable
+private fun GoogleButton(busy: Boolean, onSignIn: () -> Unit) = Row(
+    Modifier
+        .fillMaxWidth()
+        .clip(CircleShape)
+        .background(Color.White)
+        .border(1.dp, Color(0xFF747775), CircleShape)
+        .clickable(!busy, role = Role.Button, onClick = onSignIn)
+        .heightIn(min = 52.dp)
+        .padding(horizontal = 16.dp),
+    horizontalArrangement = Arrangement.spacedBy(13.dp, Alignment.CenterHorizontally),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Image(painterResource(R.drawable.google_g), null, Modifier.size(26.dp))
+    Text(
+        if (busy) "Signing in…" else "Continue with Google",
+        fontFamily = GOOGLE_SANS,
+        fontWeight = FontWeight.Medium,
+        fontSize = 18.sp,
+        lineHeight = 26.sp,
+        color = Color(0xFF1F1F1F),
+    )
+}
+
+private val GOOGLE_SANS = FontFamily(Font(R.font.google_sans_medium, FontWeight.Medium))
 
 /** Centred, and scrolls when the phone is short or its text is large. */
 @Composable
@@ -80,7 +121,6 @@ private fun Greeting() {
     Tim(Mood.Asking, 168.dp)
     Spacer(Modifier.height(10.dp))
     Text("ask for a time", style = Brand.Heading.copy(fontSize = 44.sp, lineHeight = 44.sp), textAlign = TextAlign.Center)
-    Spacer(Modifier.height(10.dp))
     Text(
         "Need a time? Ask Tim.",
         Modifier.semantics { heading() },
@@ -145,14 +185,6 @@ private fun ConnectForm(busy: Boolean, problem: String?, onConnect: (String, Str
     Spacer(Modifier.height(20.dp))
     MainButton(if (busy) "Checking…" else "Connect", connect, Modifier.fillMaxWidth(), !busy)
 }
-
-private val GOOGLE = ImageVector.Builder("Google", 18.dp, 18.dp, 24f, 24f)
-    .addPath(
-        addPathNodes("M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 M12 12 H20"),
-        stroke = SolidColor(Brand.Navy),
-        strokeLineWidth = 2.4f,
-    )
-    .build()
 
 private val FIELD = RoundedCornerShape(14.dp)
 
