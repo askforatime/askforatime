@@ -2,6 +2,7 @@ import { BookingApp } from '../app.js';
 import { Branding } from '../core/branding.js';
 import { b64, bytes, keys, seal, unseal } from '../core/crypto.js';
 import { Pages } from '../surfaces/pages.js';
+import { MAX_DEVICES, digest, newDevice, parseDeviceKey, sameText } from './devices.js';
 import { GOOGLE_SCOPES, GoogleSignIn } from './google.js';
 
 export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -152,6 +153,44 @@ export class HostedOwner {
     if (!record) throw Error('Unknown owner');
     return this.save({ ...record, ...changes });
   }
+  /**
+   * Signs in one phone or tablet and returns its device key, which is shown to the app once.
+   * The id comes from the sign-in code, so the same code never makes a second device.
+   */
+  async addDevice(id, name) {
+    const record = this.record;
+    if (!record) throw Error('Unknown owner');
+    const devices = record.devices ?? [];
+    if (devices.some((d) => d.id === id)) return null;
+    const { key, entry } = await newDevice(record.id, id, name, Date.now());
+    this.update({ devices: [...devices, entry].slice(-MAX_DEVICES) });
+    return key;
+  }
+  /** The signed-in device a device key names, or null. */
+  async deviceOf(key) {
+    const parsed = parseDeviceKey(key);
+    const record = this.record;
+    if (!parsed || !record || parsed.owner !== record.id) return null;
+    const entry = (record.devices ?? []).find((d) => d.id === parsed.device);
+    return entry && sameText(entry.hash, await digest(parsed.secret)) ? entry : null;
+  }
+  /** Signs a device out: its key stops working at once. */
+  removeDevice(id) {
+    const record = this.record;
+    if (!record) return;
+    this.update({ devices: (record.devices ?? []).filter((d) => d.id !== id) });
+  }
+  /**
+   * A phone signs in to its owner's link with its own device key. The booking service knows only
+   * the owner key, so a request carrying a valid device key is passed on carrying the owner key.
+   */
+  async asOwner(request) {
+    const bearer = /^Bearer (d1\.\S+)$/.exec(request.headers.get('Authorization') ?? '')?.[1];
+    if (!bearer || !(await this.deviceOf(bearer))) return request;
+    const headers = new Headers(request.headers);
+    headers.set('Authorization', 'Bearer ' + this.record.ownerToken);
+    return new Request(request, { headers });
+  }
   /** Records what Stripe says about the owner's plan. */
   billing(state) {
     return this.update({ billing: { ...this.record.billing, ...state } });
@@ -213,7 +252,7 @@ export class HostedOwner {
         say: 'This link isn’t taking bookings right now.',
       });
     }
-    return (await this.app()).fetch(request);
+    return (await this.app()).fetch(await this.asOwner(request));
   }
   async alarm() {
     if (this.record) return (await this.app()).alarm();
