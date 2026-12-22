@@ -67,6 +67,15 @@ and erases the owner's object and directory rows. `test/hosted.test.js` covers t
 | `cli/askforatime.js`      | The CLI, a client of REST                                                                                                                                                                                                                                                                                                                                                                             |
 | `site/`                   | askforatime.com: the homepage, the guides in `docs/guides/` and the privacy policy and terms in `docs/legal/`, rendered to static pages by `build.mjs`. `worker.js` adds one form, the early list, which stores addresses in a Resend segment. Deployed apart from every booking Worker with `deploy/site/wrangler.jsonc`                                                                             |
 
+## The Android app
+
+`apps/android/` is the owner's app, in Kotlin and Jetpack Compose. Like the CLI it is a client of
+REST, so it runs operations and decides nothing about bookings. It signs in with the owner's link
+and owner key. `apps/contract/` holds real answers from the service, which the app's own tests
+decode, and `test/apps-contract.test.js` fails when the service stops answering in that shape. The
+app has its own workflow, `.github/workflows/android.yml`, and [its own
+README](apps/android/README.md).
+
 ## An operation
 
 ```js

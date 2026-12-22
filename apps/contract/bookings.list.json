@@ -1,0 +1,38 @@
+{
+  "bookings": [
+    {
+      "booking": "71b13d642bbf4c5ea0912870adb19277.AuDNIV4-RVBup4dem3FtOwYSiriDKsekIoZC-U7GyEM",
+      "status": "awaiting_confirmation",
+      "event_type": "30min",
+      "minutes": 30,
+      "start": "2026-12-21T15:00:00.000Z",
+      "end": "2026-12-21T15:30:00.000Z",
+      "time_zone": "America/Chicago",
+      "guest_email": "guest@example.test",
+      "additional_emails": [],
+      "confirm_by": "2026-12-14T14:00:00.000Z",
+      "manage_url": "https://book.example.test/manage/71b13d642bbf4c5ea0912870adb19277.AuDNIV4-RVBup4dem3FtOwYSiriDKsekIoZC-U7GyEM",
+      "revision": 0,
+      "next": "Nothing is on the calendar yet. The guest was sent this manage link by email and must open it and confirm before confirm_by, or the time is released.",
+      "channel": "api",
+      "agent": "Claude"
+    },
+    {
+      "booking": "30d4aaf15654464698ed437372c38e20.iMKMxh6-GEDvWviqmYtB6-zovbVJdtu2zdjnybZD9Fk",
+      "status": "confirmed",
+      "event_type": "30min",
+      "minutes": 30,
+      "start": "2026-12-21T15:30:00.000Z",
+      "end": "2026-12-21T16:00:00.000Z",
+      "time_zone": "America/Chicago",
+      "guest_email": "guest@example.test",
+      "additional_emails": ["also@example.test"],
+      "meeting_url": "https://meet.google.com/abc-defg-hij",
+      "manage_url": "https://book.example.test/manage/30d4aaf15654464698ed437372c38e20.iMKMxh6-GEDvWviqmYtB6-zovbVJdtu2zdjnybZD9Fk",
+      "revision": 1,
+      "next": "The meeting is on the calendar and the guest has an invitation.",
+      "channel": "api",
+      "agent": ""
+    }
+  ]
+}

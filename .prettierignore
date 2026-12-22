@@ -3,3 +3,6 @@ package-lock.json
 site/dist/
 # Written by release-please
 CHANGELOG.md
+# Android build output
+apps/android/.gradle/
+apps/android/**/build/

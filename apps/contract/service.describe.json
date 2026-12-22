@@ -1,0 +1,28 @@
+{
+  "owner": "the organizer",
+  "time_zone": "America/Chicago",
+  "event_types": [
+    {
+      "name": "30min",
+      "title": "30-minute meeting",
+      "minutes": 30,
+      "booking_page": "https://book.example.test/30min"
+    },
+    {
+      "name": "60min",
+      "title": "60-minute meeting",
+      "minutes": 60,
+      "booking_page": "https://book.example.test/60min"
+    }
+  ],
+  "bookings": {
+    "from_agents": "confirm",
+    "confirmation_window_minutes": 120
+  },
+  "how_to_book": [
+    "Call availability.list with an event_type to get open times and an offer.",
+    "Call bookings.create with that offer, one of its start times and the guest_email of the person the meeting is for.",
+    "The guest receives an email and confirms through the manage link. Until then nothing is on the calendar. A pass from the owner skips this step.",
+    "Keep the returned booking token: bookings.get, bookings.reschedule and bookings.cancel take it."
+  ]
+}

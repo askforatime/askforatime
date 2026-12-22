@@ -1,0 +1,26 @@
+name: Android
+
+on:
+  pull_request:
+    paths: ['apps/android/**', 'apps/contract/**', '.github/workflows/android.yml']
+  push:
+    branches: [main]
+    paths: ['apps/android/**', 'apps/contract/**', '.github/workflows/android.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: ./gradlew testDebugUnitTest lintDebug assembleRelease
