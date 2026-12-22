@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.1](https://github.com/askforatime/askforatime/compare/v0.5.0...v0.5.1) (2026-12-22)
+
+
+### Fixes
+
+* **hosted:** log failed booking steps and turn on Workers Logs ([#30](https://github.com/askforatime/askforatime/issues/30)) ([238caf2](https://github.com/askforatime/askforatime/commit/238caf221da42a9aafd31407d1c91d55d88ac983))
+* **pages:** refresh the booking page until the calendar confirms ([#32](https://github.com/askforatime/askforatime/issues/32)) ([88ec2af](https://github.com/askforatime/askforatime/commit/88ec2afb27842679ef5d82aa85cd3b7dff42c467))
+
 ## [0.5.0](https://github.com/askforatime/askforatime/compare/v0.4.0...v0.5.0) (2026-12-20)
 
 
