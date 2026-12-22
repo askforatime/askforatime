@@ -13,26 +13,35 @@ enum Brand {
     static let rule = Color(hex: 0xE3ECF5)
     static let red = Color(hex: 0xB3261E)
 
+    /// PostScript names. iOS files this Nunito under the family "Nunito ExtraLight", so a lookup
+    /// by family name misses it.
+    static let headingFace = "Baloo2-Regular"
+    static let bodyFace = "Nunito-Regular"
+
     /// Baloo 2 at weight 800.
-    static func heading(_ size: CGFloat = 28) -> Font { variable("Baloo 2", size, 800, .title1) }
+    static func heading(_ size: CGFloat = 28) -> Font { variable(headingFace, size, 800, .title1) }
     /// Nunito at weight 400.
-    static func body(_ size: CGFloat = 16) -> Font { variable("Nunito", size, 400, .body) }
+    static func body(_ size: CGFloat = 16) -> Font { variable(bodyFace, size, 400, .body) }
     /// Nunito at weight 800, for names, times and chips.
-    static func strong(_ size: CGFloat = 16) -> Font { variable("Nunito", size, 800, .body) }
+    static func strong(_ size: CGFloat = 16) -> Font { variable(bodyFace, size, 800, .body) }
     static func small(_ size: CGFloat = 14) -> Font { body(size) }
 
     /// A weight of one of the bundled variable fonts, scaled with the reader's text size.
     /// Falls back to the system's rounded face if the font can't be found.
-    private static func variable(_ family: String, _ size: CGFloat, _ weight: CGFloat, _ style: UIFont.TextStyle) -> Font {
-        guard let name = UIFont.fontNames(forFamilyName: family).first, let base = UIFont(name: name, size: size) else {
+    private static func variable(_ face: String, _ size: CGFloat, _ weight: CGFloat, _ style: UIFont.TextStyle) -> Font {
+        guard let font = bundled(face, size, weight) else {
             return .system(size: size, weight: weight >= 700 ? .heavy : .regular, design: .rounded)
         }
+        return Font(UIFontMetrics(forTextStyle: style).scaledFont(for: font))
+    }
+
+    static func bundled(_ face: String, _ size: CGFloat, _ weight: CGFloat) -> UIFont? {
+        guard let base = UIFont(name: face, size: size) else { return nil }
         let wght = 0x7767_6874 // 'wght'
         let descriptor = base.fontDescriptor.addingAttributes([
             UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [wght: weight],
         ])
-        let font = UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(descriptor: descriptor, size: size))
-        return Font(font)
+        return UIFont(descriptor: descriptor, size: size)
     }
 }
 
