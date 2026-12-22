@@ -17,6 +17,7 @@ enum Brand {
     /// by family name misses it.
     static let headingFace = "Baloo2-Regular"
     static let bodyFace = "Nunito-Regular"
+    static let googleFace = "GoogleSans-Medium"
 
     /// Baloo 2 at weight 800.
     static func heading(_ size: CGFloat = 28) -> Font { variable(headingFace, size, 800, .title1) }
@@ -26,7 +27,7 @@ enum Brand {
     static func strong(_ size: CGFloat = 16) -> Font { variable(bodyFace, size, 800, .body) }
     static func small(_ size: CGFloat = 14) -> Font { body(size) }
     /// The Google button's label: Google Sans Medium, as Google's sign-in guidelines ask.
-    static func google() -> Font { .custom("GoogleSans-Medium", size: 18, relativeTo: .body) }
+    static func google() -> Font { .custom(googleFace, size: 18, relativeTo: .body) }
 
     /// A weight of one of the bundled variable fonts, scaled with the reader's text size.
     /// Falls back to the system's rounded face if the font can't be found.

@@ -28,6 +28,8 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
         ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+        # No app icon drawn yet. XcodeGen asks for "AppIcon" by default, which fails the build.
+        ASSETCATALOG_COMPILER_APPICON_NAME: ''
     info:
       path: AskForATime/Info.plist
       properties:

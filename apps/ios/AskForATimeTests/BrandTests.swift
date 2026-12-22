@@ -8,4 +8,9 @@ final class BrandTests: XCTestCase {
         XCTAssertEqual(Brand.bundled(Brand.bodyFace, 16, 400)?.fontName, "Nunito-Regular")
         XCTAssertEqual(Brand.bundled(Brand.bodyFace, 16, 800)?.fontName, "Nunito-ExtraBold")
     }
+
+    func testGoogleButtonHasItsOwnFontAndLogo() {
+        XCTAssertEqual(UIFont(name: Brand.googleFace, size: 18)?.fontName, "GoogleSans-Medium")
+        XCTAssertNotNil(UIImage(named: "GoogleG"))
+    }
 }
