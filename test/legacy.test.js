@@ -230,6 +230,26 @@ test('lost create response survives object restart and uses the existing provide
   assert.equal(events.size, 1);
   assert.equal(sent.length, 1);
 });
+test('the booking page reloads itself while the calendar is updating, and stops once booked', async () => {
+  const { app, provider, storage, env, options, advance } = fixture();
+  const a = await offers(app, '/30min');
+  provider.writeThenThrow = true;
+  const r = await post(app, '/30min', {
+    action: 'book',
+    email: guest,
+    start: a.slots[0],
+    offer: a.offer,
+  });
+  const waiting = await get(app, r.headers.get('Location'));
+  assert.equal(waiting.status, 202);
+  assert.match(await waiting.text(), /<meta http-equiv="refresh" content="3">/);
+  advance(MIN);
+  const restarted = new BookingApp(storage, env, options);
+  await restarted.alarm();
+  const booked = await get(restarted, r.headers.get('Location'));
+  assert.equal(booked.status, 200);
+  assert.doesNotMatch(await booked.text(), /http-equiv="refresh"/);
+});
 test('signed offers bind length, listed times, expiry and originating website', async () => {
   const { app, advance, events } = fixture();
   const a = await offers(app, '/30min');
