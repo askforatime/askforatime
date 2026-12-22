@@ -44,31 +44,38 @@ test(
         },
       }),
     };
-    const entry = `import {Providers} from './providers.js';
-    import {keys} from './crypto.js';
+    const entry = `import {Providers} from './core/providers.js';
+    import {keys} from './core/crypto.js';
+    import {Branding} from './core/branding.js';
+    import {drawMail} from './core/providers/mail.js';
     export default {async fetch(request,env){
+      if(new URL(request.url).pathname==='/mail'){const {row,url}=await request.json();return Response.json(drawMail(row,'confirm',url,new Branding({OWNER_NAME:'Sam'})));}
       const sql={exec(){return {toArray(){return []}}}};
       const instance=new Providers(env,sql,keys(btoa('k'.repeat(32))));
       try{return Response.json(await instance.busy(1800000000000,1800003600000));}
       catch(error){return new Response(error.diagnostic??'unexpected',{status:503});}
     }};`;
-    const core = join(__dirname, '..', 'src', 'core');
+    const src = join(__dirname, '..', 'src');
     const modules = [
-      'providers.js',
-      'providers/remote.js',
-      'providers/grants.js',
-      'providers/availability.js',
-      'providers/google-calendar.js',
-      'providers/mail.js',
-      'providers/resend.js',
-      'schedule.js',
-      'guests.js',
-      'crypto.js',
-      'branding.js',
+      'core/providers.js',
+      'core/providers/remote.js',
+      'core/providers/grants.js',
+      'core/providers/availability.js',
+      'core/providers/google-calendar.js',
+      'core/providers/mail.js',
+      'core/providers/resend.js',
+      'core/schedule.js',
+      'core/guests.js',
+      'core/crypto.js',
+      'core/branding.js',
+      'mail/letter.js',
+      'mail/render.js',
+      'mail/scenes.js',
+      'surfaces/html.js',
     ].map((name) => ({
       type: 'ESModule',
-      path: join(core, name),
-      contents: readFileSync(join(core, name), 'utf8'),
+      path: join(src, name),
+      contents: readFileSync(join(src, name), 'utf8'),
     }));
     let redirect = false,
       redirectFollowed = false,
@@ -78,9 +85,9 @@ test(
       compatibilityDate: '2026-09-01',
       cf: false,
       bindings: config,
-      modulesRoot: core,
+      modulesRoot: src,
       modules: [
-        { type: 'ESModule', path: join(core, 'adapter-entry.js'), contents: entry },
+        { type: 'ESModule', path: join(src, 'adapter-entry.js'), contents: entry },
         ...modules,
       ],
       outboundService: async (req) => {
@@ -126,6 +133,21 @@ test(
       assert.equal(failed.status, 503);
       assert.equal(await failed.text(), 'google-refresh/302/redirect');
       assert.equal(redirectFollowed, false);
+
+      // Dates come from the runtime's own Intl, so mail must read the same in workerd as here.
+      const { drawMail } = await import('../src/core/providers/mail.js');
+      const { Branding } = await import('../src/core/branding.js');
+      const url = 'https://service.example.test/manage/x',
+        start = Date.parse('2026-12-14T12:00:00Z'),
+        row = { start, minutes: 30, guest_zone: 'America/New_York', expires: start - 3600000 };
+      const drawn = await mf.dispatchFetch('https://service.example.test/mail', {
+        method: 'POST',
+        body: JSON.stringify({ row, url }),
+      });
+      assert.deepEqual(
+        await drawn.json(),
+        drawMail(row, 'confirm', url, new Branding({ OWNER_NAME: 'Sam' })),
+      );
     } finally {
       await mf.dispose();
     }

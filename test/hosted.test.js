@@ -549,9 +549,14 @@ test('Resend mail comes from the service, answers to the owner and carries the i
   assert.equal(body.from, 'Sam via Ask for a time <tim@askforatime.test>');
   assert.deepEqual(body.to, [guest]);
   assert.equal(body.reply_to, 'sam@example.test');
+  assert.match(body.html, /src="https:\/\/sam\.askforatime\.test\/mail\/confirmed\.gif"/);
+  assert.match(body.text, /You’re booked!/);
   assert.equal(body.attachments[0].filename, 'invitation.ics');
   assert.match(atob(body.attachments[0].content), /ORGANIZER:mailto:sam@example\.test/);
-  assert.equal(mail.message(row, 'reminder', null, 'u').attachments, undefined);
+  assert.equal(
+    mail.message(row, 'reminder', null, 'https://sam.askforatime.test/manage/x').attachments,
+    undefined,
+  );
 });
 
 test('the session cookie names its owner only while its signature and date hold', async () => {

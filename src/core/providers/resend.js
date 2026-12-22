@@ -1,7 +1,13 @@
 import { b64, bytes } from '../crypto.js';
 import { recipients } from '../guests.js';
-import { carriesInvitation, invitationIcs, messageText, subjectOf } from './mail.js';
+import { carriesInvitation, drawMail, invitationIcs } from './mail.js';
 import { request } from './remote.js';
+
+/** A name in front of an address, quoted when it holds a character that would split it. */
+const displayName = (name) => {
+  const text = name.replace(/[\r\n]+/g, ' ');
+  return /[()<>[\]:;@\\,."]/.test(text) ? '"' + text.replace(/["\\]/g, '\\$&') + '"' : text;
+};
 
 /**
  * Booking mail sent through Resend instead of the organizer's Gmail, so a hosted owner grants
@@ -21,11 +27,10 @@ export class ResendMail {
   message(row, kind, event, url) {
     const { brand, destination } = this;
     const body = {
-      from: brand.owner + ' via Ask for a time <' + this.from + '>',
+      from: displayName(brand.owner + ' via Ask for a time') + ' <' + this.from + '>',
       to: recipients(row),
       reply_to: destination,
-      subject: subjectOf(kind, brand),
-      text: messageText(row, kind, url, brand),
+      ...drawMail(row, kind, url, brand),
     };
     if (carriesInvitation(kind))
       body.attachments = [

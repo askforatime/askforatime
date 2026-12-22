@@ -1,15 +1,10 @@
 import { b64, bytes } from '../crypto.js';
 import { MIN } from '../schedule.js';
 import { recipients } from '../guests.js';
+import { letter } from '../../mail/letter.js';
+import { letterHtml, letterText } from '../../mail/render.js';
 import { iso, parse } from './remote.js';
 
-const SUBJECTS = {
-  confirmed: 'Invitation',
-  rescheduled: 'Updated invitation',
-  cancelled: 'Canceled',
-  reminder: 'Reminder',
-  confirm: 'Please confirm',
-};
 /** The kinds of mail that carry the calendar invitation as an attachment. */
 const INVITATIONS = new Set(['confirmed', 'rescheduled']);
 
@@ -19,44 +14,42 @@ const mimeBase64 = (text) =>
     .join('\r\n');
 
 export const carriesInvitation = (kind) => INVITATIONS.has(kind);
-/** The subject line of one mail about a booking. */
-export const subjectOf = (kind, brand) => SUBJECTS[kind] + ': ' + brand.title;
-
-/** The plain-text body of one mail about a booking, in the guest's time zone. */
-export function messageText(row, kind, url, brand) {
-  const zone = row.guest_zone || brand.zone,
-    call = brand.titleInSentence;
-  const date = new Intl.DateTimeFormat('en-US', {
-    dateStyle: 'full',
-    timeStyle: 'short',
-    timeZone: zone,
-  }).format(row.start);
-  const opening = {
-    confirm:
-      (row.agent ? 'An assistant (' + row.agent + ')' : 'An assistant') +
-      ' asked to book ' +
-      call +
-      ' for you. Nothing is scheduled until you confirm.',
-    cancelled: 'Your call has been canceled.',
-    reminder: 'This is your reminder for your ' + call + '.',
+/** Every version of one mail about a booking: its subject, its HTML and its plain text. */
+export function drawMail(row, kind, url, brand) {
+  const words = letter(row, kind, url, brand);
+  return {
+    subject: words.subject,
+    html: letterHtml(words, { brand, origin: new URL(url).origin }),
+    text: letterText(words, { brand }),
   };
-  const closing = {
-    confirm:
-      '\n\nConfirm or decline: ' +
-      url +
-      '\n\nIf you did not ask for this, ignore this message and the hold will lapse.',
-    cancelled: '',
-  };
-  return (
-    (opening[kind] ?? 'Your ' + call + ' is scheduled.') +
-    '\n\n' +
-    date +
-    ' (' +
-    zone +
-    ')' +
-    (closing[kind] ?? '\n\nJoin Google Meet: ' + row.meet + '\n\nReschedule or cancel: ' + url)
-  );
 }
+
+/**
+ * A header value as RFC 2047 encoded words when it is not plain ASCII. Each word holds whole
+ * characters and stays under the 75-character limit.
+ */
+export function headerText(value) {
+  const text = value.replace(/[\r\n]+/g, ' ');
+  if (/^[\x20-\x7e]*$/.test(text)) return text;
+  return text
+    .match(/.{1,10}/gu)
+    .map((part) => '=?UTF-8?B?' + b64(bytes(part)) + '?=')
+    .join('\r\n ');
+}
+
+const part = (type, text) => [
+  'Content-Type: ' + type + '; charset=UTF-8',
+  'Content-Transfer-Encoding: base64',
+  '',
+  mimeBase64(text),
+];
+const multipart = (type, boundary, parts) => [
+  'Content-Type: multipart/' + type + '; boundary="' + boundary + '"',
+  '',
+  ...parts.flatMap((lines) => ['--' + boundary, ...lines]),
+  '--' + boundary + '--',
+  '',
+];
 
 /** An iCalendar REQUEST for the booking, carrying the provider event's UID and sequence. */
 export function invitationIcs(row, event, url, { brand, destination }) {
@@ -95,11 +88,11 @@ export function invitationIcs(row, event, url, { brand, destination }) {
  * first.
  */
 export function composeMessage(row, kind, event, url, { brand, destination }) {
-  const text = messageText(row, kind, url, brand);
+  const { subject, html, text } = drawMail(row, kind, url, brand);
   const headers = [
     'From: ' + destination,
     'To: ' + recipients(row).join(',\r\n '),
-    'Subject: ' + subjectOf(kind, brand),
+    'Subject: ' + headerText(subject),
     'Message-ID: <booking.' +
       row.id +
       '.' +
@@ -111,34 +104,24 @@ export function composeMessage(row, kind, event, url, { brand, destination }) {
       '>',
     'MIME-Version: 1.0',
   ];
-  if (!carriesInvitation(kind))
-    return headers
-      .concat([
-        'Content-Type: text/plain; charset=UTF-8',
-        'Content-Transfer-Encoding: base64',
-        '',
-        mimeBase64(text),
-      ])
-      .join('\r\n');
-  const ics = invitationIcs(row, event, url, { brand, destination });
-  const boundary = 'booking-' + row.id;
+  // The last alternative is the one a client prefers, so the plain text comes first.
+  const words = multipart('alternative', 'words-' + row.id, [
+    part('text/plain', text),
+    part('text/html', html),
+  ]);
+  if (!carriesInvitation(kind)) return headers.concat(words).join('\r\n');
   return headers
-    .concat([
-      'Content-Type: multipart/mixed; boundary="' + boundary + '"',
-      '',
-      '--' + boundary,
-      'Content-Type: text/plain; charset=UTF-8',
-      'Content-Transfer-Encoding: base64',
-      '',
-      mimeBase64(text),
-      '--' + boundary,
-      'Content-Type: text/calendar; charset=UTF-8; method=REQUEST',
-      'Content-Disposition: attachment; filename="invitation.ics"',
-      'Content-Transfer-Encoding: base64',
-      '',
-      mimeBase64(ics),
-      '--' + boundary + '--',
-      '',
-    ])
+    .concat(
+      multipart('mixed', 'booking-' + row.id, [
+        words,
+        [
+          'Content-Type: text/calendar; charset=UTF-8; method=REQUEST',
+          'Content-Disposition: attachment; filename="invitation.ics"',
+          'Content-Transfer-Encoding: base64',
+          '',
+          mimeBase64(invitationIcs(row, event, url, { brand, destination })),
+        ],
+      ]),
+    )
     .join('\r\n');
 }

@@ -85,8 +85,8 @@ Each kind of rule has one home (see the table in ARCHITECTURE.md). In short:
 - **Name things instead of repeating literals.** Booking states come from `State`, never a string.
 - **Comments say why**, and what a reader cannot see from the code. A comment that repeats the
   code is removed.
-- **Copy is data.** Wording lives in tables or in one module per voice (`mail.js`, Slack's
-  `tim.js`), not in nested ternaries.
+- **Copy is data.** Wording lives in tables or in one module per voice (`src/mail/letter.js`,
+  Slack's `tim.js`), not in nested ternaries.
 - **Tests describe behaviour** in sentences a person can read, run against the real app with an
   in-memory calendar, and never get skipped to turn CI green.
 - **Formatting is Prettier's.** `npm run lint` must pass.
@@ -102,7 +102,13 @@ Each kind of rule has one home (see the table in ARCHITECTURE.md). In short:
   "Need a time? Ask Tim."
 - Tim's moods (asking, checking, found, booked, gone) each have a short CSS loop that stops under
   `prefers-reduced-motion`.
-- `THEME=plain` keeps the unbranded pages for a deployment that is not ready to switch.
+- **Mail is a screen too.** Every email gets the same care as a page: Tim, the time in the guest's
+  own zone, one clear next step, and dark mode. Never send bare text. The facts stay live text, so
+  an email still works with its pictures blocked.
+- **Mail keeps guests private.** Its pictures come from the owner's own origin at an address every
+  guest shares, so there is no open tracking. It never quotes a note, because anyone can ask for a
+  time in someone else's name.
+- `THEME=plain` keeps the unbranded pages and mail for a deployment that is not ready to switch.
 
 ## Working on it
 
