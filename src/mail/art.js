@@ -1,3 +1,4 @@
+import { picture } from '../surfaces/picture.js';
 import { BANNERS } from './banners.js';
 
 /**
@@ -7,14 +8,5 @@ import { BANNERS } from './banners.js';
 export function mailArt(url) {
   const name = /^\/mail\/([a-z]+\.(?:gif|png))$/.exec(url.pathname)?.[1];
   if (!name || !Object.hasOwn(BANNERS, name)) return null;
-  return new Response(
-    Uint8Array.from(atob(BANNERS[name]), (c) => c.charCodeAt(0)),
-    {
-      headers: {
-        'Content-Type': 'image/' + name.split('.')[1],
-        'Cache-Control': 'public, max-age=604800',
-        'X-Content-Type-Options': 'nosniff',
-      },
-    },
-  );
+  return picture(BANNERS[name], 'image/' + name.split('.')[1]);
 }
