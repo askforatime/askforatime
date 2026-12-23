@@ -17,7 +17,7 @@ android {
         targetSdk = 37
         // Google Play takes each build number once, and only upwards.
         versionCode = providers.environmentVariable("BUILD_NUMBER").map(String::toInt).getOrElse(1)
-        versionName = "0.5.1" // x-release-please-version
+        versionName = "0.6.0" // x-release-please-version
     }
 
     // Only a release build on GitHub has the upload key. Everywhere else a release stays unsigned.
