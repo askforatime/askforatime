@@ -2,6 +2,7 @@ import { FONTS } from './fonts.js';
 import { face, style as timStyle, tim } from './tim.js';
 
 import { link, markup, raw } from './html.js';
+import { CARD, ICON } from './previews.js';
 
 export { link };
 const headers = {
@@ -9,7 +10,7 @@ const headers = {
   'Cache-Control': 'private, no-store',
   'Referrer-Policy': 'strict-origin',
   'Content-Security-Policy':
-    "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
   'X-Content-Type-Options': 'nosniff',
   'X-Robots-Tag': 'noindex',
 };
@@ -25,6 +26,27 @@ function timeFormat(zone) {
     timeZoneName: 'shortOffset',
   });
 }
+/** "Wed Dec 23 at 3:45 PM Central": a time as a preview's title, which can't know the guest's zone. */
+function previewTime(time, zone) {
+  const part = (options) =>
+    new Intl.DateTimeFormat('en-US', { timeZone: zone, ...options }).formatToParts(time);
+  const value = (parts, type) => parts.find((p) => p.type === type).value,
+    day = part({ weekday: 'short', month: 'short', day: 'numeric' }),
+    clock = part({ hour: 'numeric', minute: '2-digit' }),
+    name = value(part({ timeZoneName: 'longGeneric' }), 'timeZoneName');
+  return (
+    ['weekday', 'month', 'day'].map((type) => value(day, type)).join(' ') +
+    ' at ' +
+    value(clock, 'hour') +
+    ':' +
+    value(clock, 'minute') +
+    ' ' +
+    value(clock, 'dayPeriod') +
+    ' ' +
+    // "Central Time" is clear without its last word; "India Standard Time" is not.
+    (zone === 'UTC' ? zone : name.replace(/^(\w+) Time$/, '$1'))
+  );
+}
 const plainStyle =
   'html{font:1.08rem/1.55 system-ui;color:#171717;background:#fafafa}main{max-width:36rem;margin:5vh auto;padding:1.5rem}h1{font:normal 2.6rem/1.05 Georgia,serif}a{color:inherit}label,select,input,textarea,button{display:block;margin:.6rem 0}select,input,textarea,button{font:inherit;max-width:100%;padding:.55rem .8rem}button{background:#171717;color:white;border:0;cursor:pointer}hr{margin:2rem 0;border:0;border-top:1px solid #aaa}';
 
@@ -34,8 +56,10 @@ const plainStyle =
  * the calendar; `THEME=plain` keeps the original unbranded pages.
  */
 export class Pages {
-  constructor(brand, theme = 'tim') {
+  /** `origin` is where the pages are served, for the addresses in a link preview. */
+  constructor(brand, theme = 'tim', origin) {
     this.brand = brand;
+    this.origin = origin;
     this.branded = theme !== 'plain';
   }
   /** Markup only the branded pages show. */
@@ -43,19 +67,65 @@ export class Pages {
     return this.branded ? content : '';
   }
   /**
+   * What a chat app shows for a link to the page. `preview` (`{ title, say, path }`) is its own
+   * title, the line under it and the page's address; without one the page's title stands.
+   */
+  previewTags(title, preview) {
+    const { origin } = this;
+    const tag = (name, content) => markup`<meta property="${name}" content="${content}">`;
+    return [
+      tag('og:type', 'website'),
+      tag('og:title', preview?.title ?? title),
+      preview && [tag('og:description', preview.say), tag('og:url', origin + preview.path)],
+      this.branded && [
+        tag('og:site_name', 'Ask for a time'),
+        origin && [
+          tag('og:image', origin + CARD.path),
+          tag('og:image:width', CARD.width),
+          tag('og:image:height', CARD.height),
+          tag('og:image:alt', CARD.alt),
+          markup`<meta name="twitter:card" content="summary_large_image">`,
+        ],
+        markup`<link rel="apple-touch-icon" href="${ICON.path}">`,
+      ],
+    ];
+  }
+  /** The preview of a link that takes bookings: the one time an owner offers, how many, or any. */
+  bookingPreview(path, { minutes, slots = [], zone, invited } = {}) {
+    const who = this.brand.firstName,
+      tims = this.tim(' Tim sorts out the rest.'),
+      length = ' · ' + minutes + ' min';
+    if (invited && slots.length === 1)
+      return {
+        path,
+        title: previewTime(slots[0], zone) + length + ' with ' + who,
+        say: 'Tap to book it.' + tims,
+      };
+    return {
+      path,
+      title:
+        invited && slots.length
+          ? slots.length + ' times with ' + who + length
+          : 'Book a time with ' + who,
+      say: this.branded ? 'Pick a time and Tim sorts out the rest.' : 'Pick a time that suits you.',
+    };
+  }
+  /**
    * One page. `title` names it in the tab and, on branded pages, above Tim's line; `say` is
    * what Tim says as the heading and `mood` how he looks. Plain pages use `title` alone.
    * `refresh` reloads the page after that many seconds, for a state that settles by itself.
+   * `preview` is what a chat app shows for a link to it (see previewTags).
    */
-  page(title, body, status = 200, { mood = 'asking', say, refresh } = {}) {
+  page(title, body, status = 200, { mood = 'asking', say, refresh, preview } = {}) {
     const { owner, privacyUrl } = this.brand;
     const privacy = privacyUrl ? link(privacyUrl, 'Booking privacy') : '';
     const main = this.branded
       ? markup`<div class="card">${raw(tim(mood))}<p class="eyebrow">${owner}${say && markup` · ${title}`}</p><h1>${say ?? title}</h1>${body}</div><footer><span>${privacy}</span><span class="brand">${raw(face)}ask for a time</span></footer>`
       : markup`<p>${owner}</p><h1>${title}</h1>${body}${privacy && markup`<footer><p>${privacy}</p></footer>`}`;
     const style = raw(this.branded ? timStyle : plainStyle);
+    const name = title + ' · ' + owner;
     return new Response(
-      markup`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${refresh && markup`<meta http-equiv="refresh" content="${refresh}">`}<title>${title} · ${owner}</title><style>${style}</style><main>${main}</main></html>`
+      markup`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${refresh && markup`<meta http-equiv="refresh" content="${refresh}">`}<title>${name}</title>${this.previewTags(name, preview)}<style>${style}</style><main>${main}</main></html>`
         .text,
       { status, headers },
     );
@@ -121,7 +191,11 @@ export class Pages {
       target + ' · ' + minutes + ' minutes',
       markup`${invited ? nudge : this.tim(nudge)}${zoneForm}${form}${detectZone && markup`<script src="/timezone.js" defer></script>`}<p>${pager}</p>${managed && markup`<hr>${link(path, 'Back to booking')}`}`,
       200,
-      { mood: slots.length ? 'found' : 'gone', say },
+      {
+        mood: slots.length ? 'found' : 'gone',
+        say,
+        preview: managed ? undefined : this.bookingPreview(path, { minutes, slots, zone, invited }),
+      },
     );
   }
   management(row, path, zone, slug) {

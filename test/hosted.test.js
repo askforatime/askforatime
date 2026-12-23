@@ -13,6 +13,7 @@ import {
 import { Console } from '../src/hosted/console.js';
 import { Sessions } from '../src/hosted/session.js';
 import { AppCodes, digest } from '../src/hosted/devices.js';
+import { GoogleSignIn } from '../src/hosted/google.js';
 import { Billing, form, planChange } from '../src/hosted/stripe.js';
 import { ResendMail } from '../src/core/providers/resend.js';
 import { Branding } from '../src/core/branding.js';
@@ -584,6 +585,16 @@ test('the session cookie names its owner only while its signature and date hold'
   assert.equal(await s.owner(req(cookie.replace('o1.', 'o2.'))), null);
   now += 31 * 86400000;
   assert.equal(await s.owner(req(cookie)), null);
+});
+
+test('Google always asks which account to use, then for the calendar', async () => {
+  const google = new GoogleSignIn({
+    clientId: 'client',
+    clientSecret: 'secret',
+    redirect: APP + '/auth/google',
+  });
+  const { url } = await google.start();
+  assert.equal(new URL(url).searchParams.get('prompt'), 'select_account consent');
 });
 
 /** Signs a phone in the way the app does: start, Google, and the code traded for a key. */

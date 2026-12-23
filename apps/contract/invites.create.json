@@ -1,0 +1,8 @@
+{
+  "invite": "i1.MzB8MTc5Nzg1NDQwMDAwMHwxNzk3ODc2MDAwMDAwLDE3OTc4Nzc4MDAwMDAsMTc5Nzg3OTYwMDAwMHw.DnWVJMkwcqDnwR6KEjC8rhGaJLv3ESIe0zKQsHSdHk4",
+  "url": "https://book.example.test/i/i1.MzB8MTc5Nzg1NDQwMDAwMHwxNzk3ODc2MDAwMDAwLDE3OTc4Nzc4MDAwMDAsMTc5Nzg3OTYwMDAwMHw.DnWVJMkwcqDnwR6KEjC8rhGaJLv3ESIe0zKQsHSdHk4",
+  "event_type": "30min",
+  "minutes": 30,
+  "starts": ["2026-12-21T18:00:00.000Z", "2026-12-21T18:30:00.000Z", "2026-12-21T19:00:00.000Z"],
+  "expires": "2026-12-21T12:00:00.000Z"
+}

@@ -104,6 +104,7 @@ export class HumanSurface {
     const list = this.engine.types.all().map((t) => markup`<p>${link('/' + t.slug, t.title)}</p>`);
     return this.pages.page('Book a meeting', list, 200, {
       say: "Hi, I'm Tim. Which meeting with " + this.pages.brand.owner + '?',
+      preview: this.pages.bookingPreview('/'),
     });
   }
   async picker(url, type, row) {

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tim waving on his sky, with the shapes of ui/Tim.kt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <path
+        android:fillColor="#DFF1FF"
+        android:pathData="M0 0H120V120H0Z" />
+    <group
+        android:scaleX="0.8"
+        android:scaleY="0.8"
+        android:translateX="12"
+        android:translateY="10">
+        <path
+            android:pathData="M50 96L48 112M70 96L72 112M30 70L18 82M90 52L105 32"
+            android:strokeColor="#1F2340"
+            android:strokeLineCap="round"
+            android:strokeWidth="5" />
+        <path
+            android:fillColor="#FF6B5E"
+            android:pathData="M100 32a5 5 0 1 0 10 0a5 5 0 1 0 -10 0"
+            android:strokeColor="#1F2340"
+            android:strokeLineCap="round"
+            android:strokeWidth="3" />
+        <path
+            android:fillColor="#FFC83D"
+            android:pathData="M24 62a36 36 0 1 0 72 0a36 36 0 1 0 -72 0"
+            android:strokeColor="#1F2340"
+            android:strokeLineCap="round"
+            android:strokeWidth="5" />
+        <path
+            android:pathData="M60 31V36M60 88V93M29 62H34M86 62H91"
+            android:strokeColor="#1F2340"
+            android:strokeLineCap="round"
+            android:strokeWidth="3" />
+        <path
+            android:fillColor="#1F2340"
+            android:pathData="M44.5 57a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0M66.5 57a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0" />
+        <path
+            android:pathData="M49 70Q60 81 71 70"
+            android:strokeColor="#1F2340"
+            android:strokeLineCap="round"
+            android:strokeWidth="4" />
+    </group>
+</vector>

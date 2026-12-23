@@ -114,6 +114,9 @@ Each kind of rule has one home (see the table in ARCHITECTURE.md). In short:
 - **Mail keeps guests private.** Its pictures come from the owner's own origin at an address every
   guest shares, so there is no open tracking. It never quotes a note, because anyone can ask for a
   time in someone else's name.
+- **A link is a screen too.** A booking link pasted into a chat shows Tim and, for an invite with
+  one time, that time with its zone named. A preview never carries the guest's address, and its
+  picture comes from the owner's own origin at an address every guest shares.
 - `THEME=plain` keeps the unbranded pages and mail for a deployment that is not ready to switch.
 
 ## Working on it

@@ -35,7 +35,8 @@ export class GoogleSignIn {
       response_type: 'code',
       scope: ['openid', 'email', 'profile', ...GOOGLE_SCOPES.slice(1)].join(' '),
       access_type: 'offline',
-      prompt: 'consent',
+      // Without select_account Google signs in whoever the browser already knows, with no choice.
+      prompt: 'select_account consent',
       include_granted_scopes: 'false',
       state,
       code_challenge: await challenge(verifier),
