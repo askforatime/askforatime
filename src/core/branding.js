@@ -8,6 +8,10 @@ export class Branding {
     this.branded = env.THEME !== 'plain';
     this.zone = Branding.ownerZone(env.POLICY_JSON);
   }
+  /** "Ivan" for Ivan Novak, for a line with little room. A service with no name keeps its words. */
+  get firstName() {
+    return this.owner === 'the organizer' ? this.owner : this.owner.trim().split(/\s+/)[0];
+  }
   static ownerZone(policyJson) {
     try {
       const policy = JSON.parse(policyJson);

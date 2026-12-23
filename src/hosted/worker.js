@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { Branding } from '../core/branding.js';
 import { mailArt } from '../mail/art.js';
 import { Pages } from '../surfaces/pages.js';
+import { previewArt } from '../surfaces/previews.js';
 import { Console } from './console.js';
 import { AppCodes } from './devices.js';
 import { Directory } from './directory.js';
@@ -98,8 +99,9 @@ export default {
     // www belongs to the website. The wildcard route can still catch it, so send it home.
     if (url.hostname === 'www.' + env.HOSTED_DOMAIN)
       return Response.redirect('https://' + env.HOSTED_DOMAIN + url.pathname + url.search, 301);
-    // Mail outlives a paused or deleted link, so its pictures are served without asking the owner.
-    const art = request.method === 'GET' && url.protocol === 'https:' && mailArt(url);
+    // Mail and chats outlive a paused or deleted link, so their pictures don't ask the owner.
+    const art =
+      request.method === 'GET' && url.protocol === 'https:' && (mailArt(url) || previewArt(url));
     if (art) return art;
     const { origin, directory, owner } = parts(env);
     if (url.protocol === 'https:' && url.hostname === env.APP_HOST)
