@@ -19,7 +19,8 @@ struct HomeView: View {
     var body: some View {
         NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: $column) {
             home
-                .navigationSplitViewColumnWidth(min: 320, ideal: 390, max: 440)
+                // Wide enough to reach the fold, 475 points in, so half open neither pane crosses it.
+                .navigationSplitViewColumnWidth(min: 320, ideal: 390, max: 520)
         } detail: {
             NavigationStack {
                 Group {
