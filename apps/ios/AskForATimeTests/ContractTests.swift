@@ -63,3 +63,35 @@ final class SuggestionTests: XCTestCase {
                        "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
     }
 }
+
+final class ShareTitleTests: XCTestCase {
+    private let times = Times(zone: TimeZone(identifier: "America/Chicago")!, locale: Locale(identifier: "en_US"))
+    private func at(_ text: String) -> Date { ISO8601.plain.date(from: text)! }
+    /// iOS puts a narrow space before AM and PM.
+    private func plain(_ text: String) -> String { text.replacingOccurrences(of: "\u{202F}", with: " ") }
+
+    func testNamesWhatIsBeingShared() {
+        let now = at("2026-12-23T17:00:00Z")
+        let wednesday = at("2026-12-23T21:30:00Z")
+        XCTAssertEqual(plain(ShareTitle.invite([wednesday], times, now: now)), "Wed, Dec 23 at 3:30 PM")
+        XCTAssertEqual(plain(ShareTitle.invite([wednesday, at("2026-12-24T15:00:00Z"), at("2027-01-04T15:00:00Z")], times, now: now)),
+                       "3 times: Wed 3:30 PM, Thu 9:00 AM, Mon, Jan 4 9:00 AM")
+        let booking = Booking(booking: "b1", status: "confirmed", eventType: "intro", minutes: 30,
+                              start: wednesday, end: wednesday.addingTimeInterval(1800), timeZone: "America/Chicago",
+                              guestEmail: "sam@example.com", manageUrl: URL(string: "https://sam.askforatime.com/manage/b1")!)
+        XCTAssertEqual(plain(ShareTitle.move(booking, times, now: now)), "Move Wed 3:30 PM")
+        XCTAssertEqual(ShareTitle.link, "Your booking link")
+    }
+
+    @MainActor func testSharesTheSameTextUnderTheHeader() throws {
+        let url = try XCTUnwrap(URL(string: "https://sam.askforatime.com/i/abc"))
+        let item = ShareItem(Outgoing(text: Messages.invite(url, count: 1), title: "Wed", url: url))
+        let sheet = UIActivityViewController(activityItems: [item], applicationActivities: nil)
+        XCTAssertEqual(item.activityViewController(sheet, itemForActivityType: .message) as? String,
+                       "Does this time work for you? Tap to book it: https://sam.askforatime.com/i/abc")
+        let header = try XCTUnwrap(item.activityViewControllerLinkMetadata(sheet))
+        XCTAssertEqual(header.title, "Wed")
+        XCTAssertEqual(header.originalURL, url)
+        XCTAssertNotNil(header.iconProvider)
+    }
+}

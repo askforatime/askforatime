@@ -125,6 +125,21 @@ enum Messages {
     }
 }
 
+/// What the share sheet's header says is being sent. Only the owner sees it.
+enum ShareTitle {
+    static let link = "Your booking link"
+
+    static func invite(_ chosen: [Date], _ times: Times, now: Date = .now) -> String {
+        if chosen.count == 1 { return times.dayAtTime(chosen[0]) }
+        return "\(chosen.count) times: " + chosen.map { times.chip($0, now: now) }.joined(separator: ", ")
+    }
+
+    /// The short form, since iPhone Duo's sheet cuts a longer one off before the time.
+    static func move(_ booking: Booking, _ times: Times, now: Date = .now) -> String {
+        "Move " + times.chip(booking.start, now: now)
+    }
+}
+
 /// Writes times the way this phone does, in the phone's own zone.
 struct Times {
     var zone: TimeZone = .current
@@ -143,6 +158,8 @@ struct Times {
     /// "12:30 PM", as this phone writes times.
     func time(_ at: Date) -> String { format(at, "jmm") }
     func dayAndTime(_ at: Date) -> String { day(at) + ", " + time(at) }
+    /// "Wed, Dec 23 at 3:30 PM".
+    func dayAtTime(_ at: Date) -> String { day(at) + " at " + time(at) }
     /// "Dec 20, 2030".
     func date(_ at: Date) -> String { format(at, "MMMdyyyy") }
 

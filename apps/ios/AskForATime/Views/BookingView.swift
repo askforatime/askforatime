@@ -46,7 +46,10 @@ struct BookingView: View {
                 }
                 VStack(spacing: 10) {
                     if booking.status == "confirmed" {
-                        MainButton(label: "Move it") { model.outgoing = Outgoing(text: Messages.move(booking, times)) }
+                        MainButton(label: "Move it") {
+                            model.outgoing = Outgoing(text: Messages.move(booking, times),
+                                                      title: ShareTitle.move(booking, times), url: booking.manageUrl)
+                        }
                         Text("Your guest gets a link to pick another time.")
                             .font(Brand.small()).foregroundStyle(Brand.slate).multilineTextAlignment(.center)
                     }

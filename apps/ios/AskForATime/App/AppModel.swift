@@ -15,10 +15,12 @@ struct Ask: Equatable {
     var chosen: [Date] { (times ?? []).filter { !leftOut.contains($0) } }
 }
 
-/// Text handed to the share sheet.
+/// Text handed to the share sheet, with what the sheet's header says about it.
 struct Outgoing: Identifiable {
     let id = UUID()
     var text: String
+    var title: String
+    var url: URL
 }
 
 /// Everything the screens share: who is signed in, their account, their bookings and the ask.
@@ -227,7 +229,8 @@ final class AppModel {
         do {
             let invite = try await link.invite(ask.eventType.name, starts: ask.chosen, guestEmail: nil)
             self.ask = nil
-            outgoing = Outgoing(text: Messages.invite(invite.url, count: ask.chosen.count))
+            outgoing = Outgoing(text: Messages.invite(invite.url, count: ask.chosen.count),
+                                title: ShareTitle.invite(ask.chosen, times), url: invite.url)
         } catch let error as ServiceError where error.status == 409 {
             update { $0.times = nil; $0.leftOut = []; $0.sending = false }
             await lookForAsk(ask.eventType, problem: Words.taken)
@@ -241,7 +244,7 @@ final class AppModel {
         guard let link, let type = service?.eventTypes.first else { return }
         do {
             let invite = try await link.invite(type.name, starts: [time], guestEmail: nil)
-            outgoing = Outgoing(text: Messages.invite(invite.url, count: 1))
+            outgoing = Outgoing(text: Messages.invite(invite.url, count: 1), title: ShareTitle.invite([time], times), url: invite.url)
         } catch {
             show(error)
         }
@@ -249,7 +252,8 @@ final class AppModel {
 
     func shareLink() {
         guard let credentials else { return }
-        outgoing = Outgoing(text: Messages.link(me?.link ?? credentials.link))
+        let url = me?.link ?? credentials.link
+        outgoing = Outgoing(text: Messages.link(url), title: ShareTitle.link, url: url)
     }
 
     private func update(_ change: (inout Ask) -> Void) {
