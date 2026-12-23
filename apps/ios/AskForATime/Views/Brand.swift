@@ -171,6 +171,38 @@ struct Card<Content: View>: View {
     }
 }
 
+/// Things side by side, one above the other at the accessibility text sizes, where a shared
+/// line would break words in the middle.
+struct Row<Content: View>: View {
+    var spacing: CGFloat = 12
+    var stackedSpacing: CGFloat = 4
+    @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        let layout = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: stackedSpacing))
+            : AnyLayout(HStackLayout(spacing: spacing))
+        layout { content }
+    }
+}
+
+/// Choices in equal columns, fewer at the accessibility text sizes.
+struct Choices<Content: View>: View {
+    var columns: Int
+    var largeTextColumns: Int
+    var spacing: CGFloat
+    @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        let count = textSize.isAccessibilitySize ? largeTextColumns : columns
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing), count: count), spacing: spacing) {
+            content
+        }
+    }
+}
+
 /// One line of a list or card: what it is, a detail, and what a tap does.
 struct Line: View {
     var title: String
@@ -179,14 +211,19 @@ struct Line: View {
     var inset: CGFloat = 16
     var action: (() -> Void)?
 
+    @ViewBuilder private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(Brand.strong()).foregroundStyle(Brand.navy)
+            if let detail { Text(detail).font(Brand.small()).foregroundStyle(Brand.slate) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if let trailing { Text(trailing).font(Brand.strong(14)).foregroundStyle(Brand.slate) }
+    }
+
     private var row: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(Brand.strong()).foregroundStyle(Brand.navy)
-                if let detail { Text(detail).font(Brand.small()).foregroundStyle(Brand.slate) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let trailing { Text(trailing).font(Brand.strong(14)).foregroundStyle(Brand.slate) }
+        Group {
+            // An arrow stays at the end of its line at any size.
+            if trailing == "›" { HStack(spacing: 12) { words } } else { Row { words } }
         }
         .multilineTextAlignment(.leading)
         .padding(.horizontal, inset).padding(.vertical, 12)

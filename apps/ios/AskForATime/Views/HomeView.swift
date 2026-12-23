@@ -12,6 +12,7 @@ struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var selected: Route?
     @State private var twoPanes = false
 
@@ -135,10 +136,10 @@ struct HomeView: View {
         VStack(spacing: 8) {
             SectionLabel(text: "Your next free times")
             if let free = model.nextFree, !free.isEmpty {
-                HStack(spacing: 8) {
+                Row(spacing: 8, stackedSpacing: 8) {
                     ForEach(free, id: \.self) { time in
                         Button { Task { await model.sendOnly(time) } } label: {
-                            Text(model.times.shortDay(time) + "\n" + model.times.time(time))
+                            Text(model.times.shortDay(time) + (textSize.isAccessibilitySize ? " " : "\n") + model.times.time(time))
                                 .font(Brand.strong(14)).foregroundStyle(Brand.navy).multilineTextAlignment(.center)
                                 .frame(maxWidth: .infinity, minHeight: 48).padding(10)
                                 .background(RoundedRectangle(cornerRadius: 20).fill(.white))

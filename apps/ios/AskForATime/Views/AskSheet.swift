@@ -92,7 +92,7 @@ struct AskSheet: View {
 
     private func header(_ ask: Ask) -> some View {
         let mood: Mood = ask.times == nil ? .checking : ask.times!.isEmpty ? .gone : .found
-        return HStack(spacing: 12) {
+        return Row {
             Tim(mood: mood, size: 56)
             VStack(alignment: .leading, spacing: 2) {
                 Text(mood == .checking ? "Let me look…" : mood == .gone ? "I found nothing open" : Words.suits(model.me?.displayName ?? model.service?.owner))
@@ -118,13 +118,13 @@ private struct TimeChoice: View {
     var body: some View {
         let ink = included ? Brand.navy : Brand.slate
         Button(action: action) {
-            HStack {
-                Text(label).font(Brand.strong())
-                Spacer()
+            Row(stackedSpacing: 2) {
+                Text(label).font(Brand.strong()).frame(maxWidth: .infinity, alignment: .leading)
                 Text(included ? "Included" : "Left out").font(Brand.strong(14))
             }
+            .multilineTextAlignment(.leading)
             .foregroundStyle(ink)
-            .padding(.horizontal, 14).frame(minHeight: 48)
+            .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 48)
             .background(RoundedRectangle(cornerRadius: 14).fill(included ? Brand.sky : .white))
             .overlay(RoundedRectangle(cornerRadius: 14)
                 .strokeBorder(ink, style: StrokeStyle(lineWidth: included ? 2 : 1.5, dash: included ? [] : [5, 4])))

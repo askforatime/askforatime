@@ -20,7 +20,7 @@ struct BookingView: View {
         let times = model.times
         return ScrollView {
             VStack(spacing: 16) {
-                HStack(spacing: 12) {
+                Row {
                     Tim(mood: Words.mood(booking), size: 64)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.title(of: booking.eventType)).font(Brand.heading()).foregroundStyle(Brand.navy)

@@ -162,7 +162,7 @@ private struct HoursSheet: View {
         } content: {
             let calendar = Calendar(identifier: .gregorian)
             SectionLabel(text: "When you meet")
-            HStack(spacing: 6) {
+            Choices(columns: 7, largeTextColumns: 4, spacing: 6) {
                 ForEach(Array(Hours.allDays.enumerated()), id: \.element) { index, day in
                     // Mon is index 0; the calendar's symbols start on Sunday.
                     let weekday = (index + 1) % 7
@@ -175,11 +175,9 @@ private struct HoursSheet: View {
                 }
             }
             Card {
-                DatePicker("From", selection: $from, displayedComponents: .hourAndMinute)
-                    .font(Brand.strong()).foregroundStyle(Brand.navy).padding(.horizontal, 16).padding(.vertical, 8)
+                ClockLine(label: "From", time: $from)
                 Rule()
-                DatePicker("Until", selection: $until, displayedComponents: .hourAndMinute)
-                    .font(Brand.strong()).foregroundStyle(Brand.navy).padding(.horizontal, 16).padding(.vertical, 8)
+                ClockLine(label: "Until", time: $until)
                 Rule()
                 let here = TimeZone.current.identifier
                 if hours.zone == here {
@@ -208,6 +206,20 @@ private struct HoursSheet: View {
     }
 }
 
+private struct ClockLine: View {
+    var label: String
+    @Binding var time: Date
+
+    var body: some View {
+        Row {
+            Text(label).font(Brand.strong()).foregroundStyle(Brand.navy)
+                .frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
+            DatePicker(label, selection: $time, displayedComponents: .hourAndMinute).labelsHidden()
+        }
+        .padding(.horizontal, 16).padding(.vertical, 8)
+    }
+}
+
 private struct LengthsSheet: View {
     @State var hours: Hours
     @Environment(AppModel.self) private var model
@@ -219,7 +231,7 @@ private struct LengthsSheet: View {
         } content: {
             Text("How long can people book you for?")
                 .font(Brand.small()).foregroundStyle(Brand.slate).frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 8) {
+            Choices(columns: 4, largeTextColumns: 2, spacing: 8) {
                 ForEach(Hours.allLengths, id: \.self) { length in
                     Choice(label: "\(length) min", spoken: "\(length) minutes", picked: hours.lengths.contains(length)) {
                         let on = !hours.lengths.contains(length)
