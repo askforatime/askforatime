@@ -15,9 +15,12 @@ final class StoreAnswersTests: XCTestCase {
         XCTAssertEqual(manifest["NSPrivacyTracking"] as? Bool, false)
         XCTAssertEqual((manifest["NSPrivacyTrackingDomains"] as? [String])?.count, 0)
         XCTAssertEqual((manifest["NSPrivacyAccessedAPITypes"] as? [Any])?.count, 0)
+        // Keep these in step with "What we collect" in docs/legal/privacy.md.
         let collected = try XCTUnwrap(manifest["NSPrivacyCollectedDataTypes"] as? [[String: Any]])
         XCTAssertEqual(Set(collected.compactMap { $0["NSPrivacyCollectedDataType"] as? String }),
-                       ["NSPrivacyCollectedDataTypeEmailAddress", "NSPrivacyCollectedDataTypeName"])
+                       ["NSPrivacyCollectedDataTypeEmailAddress", "NSPrivacyCollectedDataTypeName",
+                        "NSPrivacyCollectedDataTypeUserID", "NSPrivacyCollectedDataTypeOtherUserContent",
+                        "NSPrivacyCollectedDataTypeOtherDataTypes"])
         for type in collected {
             XCTAssertEqual(type["NSPrivacyCollectedDataTypeLinked"] as? Bool, true)
             XCTAssertEqual(type["NSPrivacyCollectedDataTypeTracking"] as? Bool, false)
