@@ -1,0 +1,32 @@
+name: iOS
+
+# Builds the iPhone app and runs its tests whenever the app or the shared contract changes.
+# It signs and uploads nothing.
+on:
+  pull_request:
+    paths: ['apps/ios/**', 'apps/contract/**', '.github/workflows/ios.yml']
+  push:
+    branches: [main]
+    paths: ['apps/ios/**', 'apps/contract/**', '.github/workflows/ios.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/ios
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install xcodegen
+      - run: xcodegen
+      - name: Test on an iPhone simulator
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')
+          echo "Testing on $device"
+          xcodebuild -scheme AskForATime -destination "platform=iOS Simulator,name=$device" \
+            CODE_SIGNING_ALLOWED=NO test | tail -40
+          exit ${PIPESTATUS[0]}
