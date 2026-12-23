@@ -36,6 +36,8 @@ targets:
       properties:
         CFBundleDisplayName: Ask for a time
         UILaunchScreen: {}
+        # Only HTTPS and Apple's own SHA-256, which are exempt from the export paperwork.
+        ITSAppUsesNonExemptEncryption: false
         # Copied flat into the bundle from AskForATime/Fonts. All three are under the SIL Open Font License.
         UIAppFonts: [Baloo2.ttf, Nunito.ttf, GoogleSans-Medium.ttf]
         CFBundleURLTypes:
