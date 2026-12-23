@@ -73,14 +73,22 @@ final class ShareTitleTests: XCTestCase {
     func testNamesWhatIsBeingShared() {
         let now = at("2026-12-23T17:00:00Z")
         let wednesday = at("2026-12-23T21:30:00Z")
-        XCTAssertEqual(plain(ShareTitle.invite([wednesday], times, now: now)), "Wed, Dec 23 at 3:30 PM")
+        XCTAssertEqual(plain(ShareTitle.invite([wednesday], times, now: now)), "Wed Dec 23 at 3:30 PM")
         XCTAssertEqual(plain(ShareTitle.invite([wednesday, at("2026-12-24T15:00:00Z"), at("2027-01-04T15:00:00Z")], times, now: now)),
-                       "3 times: Wed 3:30 PM, Thu 9:00 AM, Mon, Jan 4 9:00 AM")
+                       "3 times: Wed 3:30 PM, Thu 9:00 AM, Mon Jan 4 9:00 AM")
         let booking = Booking(booking: "b1", status: "confirmed", eventType: "intro", minutes: 30,
                               start: wednesday, end: wednesday.addingTimeInterval(1800), timeZone: "America/Chicago",
                               guestEmail: "sam@example.com", manageUrl: URL(string: "https://sam.askforatime.com/manage/b1")!)
         XCTAssertEqual(plain(ShareTitle.move(booking, times, now: now)), "Move Wed 3:30 PM")
         XCTAssertEqual(ShareTitle.link, "Your booking link")
+    }
+
+    func testWritesDaysAsTheBoardsDoInEnglishOnly() {
+        let day = at("2026-12-29T18:30:00Z")
+        XCTAssertEqual(times.day(day), "Tue Dec 29")
+        XCTAssertEqual(plain(times.dayAndTime(day)), "Tue Dec 29, 12:30 PM")
+        let german = Times(zone: times.zone, locale: Locale(identifier: "de_DE"))
+        XCTAssertEqual(german.day(day), "Di. 29. Dez.")
     }
 
     @MainActor func testSharesTheSameTextUnderTheHeader() throws {

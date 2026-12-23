@@ -69,9 +69,8 @@ struct SettingsView: View {
                     Text("Nobody can book until you turn it back on").font(Brand.small()).foregroundStyle(Brand.slate)
                 }
             }
-            .tint(Brand.navy)
+            .toggleStyle(BrandSwitch())
             .disabled(model.busy)
-            .padding(.horizontal, 16).padding(.vertical, 12)
         }
         SectionLabel(text: "Signed-in phones")
         Card {

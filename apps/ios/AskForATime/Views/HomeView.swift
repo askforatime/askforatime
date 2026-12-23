@@ -167,7 +167,7 @@ struct HomeView: View {
             ForEach(model.held) { booking in
                 Card(color: isOpen(.booking(booking.booking)) ? .white : Brand.cream) {
                     Line(title: Words.holder(booking) + " held " + model.times.chip(booking.start),
-                         detail: Words.waiting(booking, model.times), trailing: "›") { open(.booking(booking.booking)) }
+                         detail: Words.waiting(booking, model.times)) { open(.booking(booking.booking)) }
                 }
             }
         }

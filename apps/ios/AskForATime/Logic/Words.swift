@@ -153,12 +153,19 @@ struct Times {
         return f.string(from: date)
     }
 
-    /// "Tue Dec 29".
-    func day(_ at: Date) -> String { format(at, "EEEMMMd") }
+    /// "Tue Dec 29", as the boards write it. The phone's own English form adds a comma.
+    func day(_ at: Date) -> String {
+        guard locale.language.languageCode == .english else { return format(at, "EEEMMMd") }
+        let f = DateFormatter()
+        f.locale = locale
+        f.timeZone = zone
+        f.dateFormat = "EEE MMM d"
+        return f.string(from: at)
+    }
     /// "12:30 PM", as this phone writes times.
     func time(_ at: Date) -> String { format(at, "jmm") }
     func dayAndTime(_ at: Date) -> String { day(at) + ", " + time(at) }
-    /// "Wed, Dec 23 at 3:30 PM".
+    /// "Wed Dec 23 at 3:30 PM".
     func dayAtTime(_ at: Date) -> String { day(at) + " at " + time(at) }
     /// "Dec 20, 2030".
     func date(_ at: Date) -> String { format(at, "MMMdyyyy") }

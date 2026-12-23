@@ -203,6 +203,30 @@ struct Line: View {
     }
 }
 
+/// Tim's switch, as a card's row: the whole row flips it.
+struct BrandSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let on = configuration.isOn
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 12) {
+                configuration.label.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                Circle().fill(Brand.yellow)
+                    .overlay(Circle().strokeBorder(Brand.navy, lineWidth: 2))
+                    .padding(4)
+                    .frame(width: 51, height: 31, alignment: on ? .trailing : .leading)
+                    .background(Capsule().fill(on ? Brand.navy : .white))
+                    .overlay(Capsule().strokeBorder(Brand.navy, lineWidth: 2))
+                    .animation(.easeInOut(duration: 0.2), value: on)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(Pressed())
+        .accessibilityValue(on ? "On" : "Off")
+        .accessibilityAddTraits(.isToggle)
+    }
+}
+
 struct Rule: View {
     var inset: CGFloat = 16
     var body: some View { Brand.rule.frame(height: 1).padding(.horizontal, inset) }
