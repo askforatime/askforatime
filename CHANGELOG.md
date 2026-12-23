@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.6.0](https://github.com/askforatime/askforatime/compare/v0.5.1...v0.6.0) (2026-12-23)
+
+
+### Features
+
+* **android:** add the owner's Android app ([#37](https://github.com/askforatime/askforatime/issues/37)) ([75f32a8](https://github.com/askforatime/askforatime/commit/75f32a8e3d7ed4216a1f12ead8cab7e4d73050e2))
+* **hosted:** sign the phone apps in with their own device keys ([#35](https://github.com/askforatime/askforatime/issues/35)) ([90ba2f1](https://github.com/askforatime/askforatime/commit/90ba2f19257d2590eb2659de4df2462326897401))
+* **ios:** add the iPhone app for owners ([#36](https://github.com/askforatime/askforatime/issues/36)) ([f3b0ff7](https://github.com/askforatime/askforatime/commit/f3b0ff7d1be0235aae8e767c4c2f8cafb393b8ef))
+* **mail:** give every booking email Tim, a clear next step and dark mode ([#31](https://github.com/askforatime/askforatime/issues/31)) ([bf3332a](https://github.com/askforatime/askforatime/commit/bf3332a11f9245bcac9ff08d1d2dee1ff49dde1d))
+* **pages:** rich link previews for booking and invite links ([#38](https://github.com/askforatime/askforatime/issues/38)) ([f7156ea](https://github.com/askforatime/askforatime/commit/f7156ea6b6054176a1b78959542deb505a3bcbf9))
+
+
+### Fixes
+
+* **hosted:** let people choose which Google account to sign in with ([#39](https://github.com/askforatime/askforatime/issues/39)) ([cef0e1a](https://github.com/askforatime/askforatime/commit/cef0e1aca3b74412303f767a2f5e73aed1f7bd14))
+
 ## [0.5.1](https://github.com/askforatime/askforatime/compare/v0.5.0...v0.5.1) (2026-12-22)
 
 
