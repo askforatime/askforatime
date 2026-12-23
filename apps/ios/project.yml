@@ -9,7 +9,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    MARKETING_VERSION: '0.1.0'
+    # The release PR sets this one, and a release build passes its own CURRENT_PROJECT_VERSION.
+    MARKETING_VERSION: '0.5.1' # x-release-please-version
     CURRENT_PROJECT_VERSION: '1'
     DEVELOPMENT_TEAM: ''
     CODE_SIGN_STYLE: Automatic

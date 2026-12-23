@@ -1,24 +1,126 @@
 name: Release
 
 # Reads the Conventional Commits on main since the last tag and keeps one release PR open that
-# bumps the version (package.json, src/version.js) and writes CHANGELOG.md. Merging that PR tags
-# vX.Y.Z and publishes a GitHub release. It deploys nothing.
+# bumps the version (package.json, src/version.js and both phone apps) and writes CHANGELOG.md.
+# Merging that PR tags vX.Y.Z and publishes a GitHub release. It deploys nothing.
 #
 # While the version is 0.x: feat bumps the minor, fix the patch, and a breaking change
 # (feat!: or a BREAKING CHANGE: footer) the minor. From 1.0.0 on, a breaking change bumps the major.
+#
+# A release also sends both apps to their owner's own testers, never to the public. Each app stays
+# off until its repository variable says "on": see docs/app-releases.md. Running this workflow by
+# hand sends the current main. The run number is the build number, so it only ever goes up.
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      released: ${{ steps.release.outputs.release_created }}
     steps:
-      - uses: googleapis/release-please-action@v5
+      - id: release
+        uses: googleapis/release-please-action@v5
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  android:
+    name: Android to internal testing
+    needs: release-please
+    if: >-
+      vars.GOOGLE_PLAY == 'on' && github.ref == 'refs/heads/main' &&
+      (needs.release-please.outputs.released == 'true' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: google-play
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build and sign the bundle
+        working-directory: apps/android
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          KEYSTORE: ${{ secrets.UPLOAD_KEYSTORE }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+        run: |
+          export UPLOAD_KEYSTORE="$RUNNER_TEMP/upload.p12"
+          printf %s "$KEYSTORE" | base64 --decode > "$UPLOAD_KEYSTORE"
+          ./gradlew testDebugUnitTest bundleRelease
+          rm "$UPLOAD_KEYSTORE"
+      # Google Play wants an app's very first bundle by hand, so it is kept here too.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-${{ github.run_number }}
+          path: apps/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
+      # GitHub proves which repository this is, so no Google key is stored anywhere.
+      - id: google
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GOOGLE_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GOOGLE_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: Send it to internal testing
+        env:
+          GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: node scripts/release/play.mjs apps/android/app/build/outputs/bundle/release/app-release.aab
+
+  iphone:
+    name: iPhone to TestFlight
+    needs: release-please
+    if: >-
+      vars.TESTFLIGHT == 'on' && github.ref == 'refs/heads/main' &&
+      (needs.release-please.outputs.released == 'true' || github.event_name == 'workflow_dispatch')
+    runs-on: macos-26
+    timeout-minutes: 45
+    environment: testflight
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/ios
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install xcodegen
+      - run: xcodegen
+      # Signed on export instead, by Apple's own distribution certificate. Signing here would make
+      # a new development certificate on every run.
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild archive -scheme AskForATime -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO | tail -40
+      - name: Sign it and send it to TestFlight
+        env:
+          TEAM: ${{ vars.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          KEY_ID: ${{ vars.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ vars.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/key.p8"' EXIT
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.p8"
+          cp ExportOptions.plist "$RUNNER_TEMP/options.plist"
+          plutil -insert teamID -string "$TEAM" "$RUNNER_TEMP/options.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$RUNNER_TEMP/options.plist" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"

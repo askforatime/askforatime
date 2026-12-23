@@ -124,6 +124,6 @@ Each kind of rule has one home (see the table in ARCHITECTURE.md). In short:
 - Every change gets its own branch, its own git worktree off the newest `main` and an early draft
   pull request. Pull requests are squash-merged one at a time.
 - Pull request titles are Conventional Commits. They decide the next version (see
-  [CONTRIBUTING.md](CONTRIBUTING.md)). A release tags a version and deploys nothing.
+  [CONTRIBUTING.md](CONTRIBUTING.md)). A release tags a version, sends the phone apps to internal testers and deploys nothing.
 - Deploying to production, merging and changing production secrets are a person's decision. Test
   deploys go to separate test Workers.

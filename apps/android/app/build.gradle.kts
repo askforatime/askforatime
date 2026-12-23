@@ -15,12 +15,24 @@ android {
         applicationId = "com.askforatime.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        // Google Play takes each build number once, and only upwards.
+        versionCode = providers.environmentVariable("BUILD_NUMBER").map(String::toInt).getOrElse(1)
+        versionName = "0.5.1" // x-release-please-version
+    }
+
+    // Only a release build on GitHub has the upload key. Everywhere else a release stays unsigned.
+    val uploadKey = providers.environmentVariable("UPLOAD_KEYSTORE").orNull?.let { keystore ->
+        signingConfigs.create("upload") {
+            storeFile = file(keystore)
+            storePassword = providers.environmentVariable("UPLOAD_KEYSTORE_PASSWORD").get()
+            keyAlias = "upload"
+            keyPassword = storePassword
+        }
     }
 
     buildTypes {
         release {
+            signingConfig = uploadKey
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

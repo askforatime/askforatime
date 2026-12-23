@@ -22,9 +22,11 @@ A scope is optional: `refactor(engine): name the booking states`.
 ## Releases
 
 On every push to `main`, the Release workflow keeps one release pull request up to date. It
-bumps `package.json` and `src/version.js` and adds the new entries to `CHANGELOG.md`. Merging
-it tags `vX.Y.Z` and publishes a GitHub release. Releasing does not deploy anything; deploys
-stay a separate, deliberate step (see `docs/cutover.md` for book.ivannovak.com).
+bumps `package.json`, `src/version.js` and both phone apps, and adds the new entries to
+`CHANGELOG.md`. Merging it tags `vX.Y.Z` and publishes a GitHub release. Once they are set up, it
+also sends both apps to internal testers (see [docs/app-releases.md](docs/app-releases.md)).
+Releasing does not deploy anything; deploys stay a separate, deliberate step (see
+`docs/cutover.md` for book.ivannovak.com).
 
 ## Checks
 
