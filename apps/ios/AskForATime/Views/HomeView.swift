@@ -19,8 +19,10 @@ struct HomeView: View {
     var body: some View {
         NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: $column) {
             home
-                // Wide enough to reach the fold, 475 points in, so half open neither pane crosses it.
-                .navigationSplitViewColumnWidth(min: 320, ideal: 390, max: 520)
+                // Home always shows on a phone. An upright iPad can hide it, so it keeps the button.
+                .toolbar(removing: Self.isPhone ? .sidebarToggle : nil)
+                // Last, or the split view doesn't see it.
+                .navigationSplitViewColumnWidth(Self.homeWidth)
         } detail: {
             NavigationStack {
                 Group {
@@ -40,6 +42,10 @@ struct HomeView: View {
             AskSheet().presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
     }
+
+    /// On a phone, half of iPhone Duo opened (951 points), so the panes meet at the fold.
+    private static let homeWidth: CGFloat = isPhone ? 475.5 : 390
+    private static let isPhone = UIDevice.current.userInterfaceIdiom == .phone
 
     private func open(_ route: Route) {
         selected = route
