@@ -5,45 +5,92 @@ enum Route: Hashable {
     case booking(String)
 }
 
-/// Home: Ask for a time, your next free times, what's waiting and what's coming up.
+/// Home, with what you pick beside it: one screen at a time on a phone, two panes where there's
+/// room, as on iPhone Duo opened (boards 17 and 18). The split view moves its panes clear of
+/// the fold on its own.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
-    @State private var path: [Route] = []
+    @Environment(\.horizontalSizeClass) private var width
+    @State private var selected: Route?
+    @State private var column = NavigationSplitViewColumn.sidebar
+    @State private var visibility = NavigationSplitViewVisibility.all
 
     var body: some View {
-        NavigationStack(path: $path) {
-            ScrollView {
-                VStack(spacing: 18) {
-                    HStack(spacing: 12) {
-                        Tim(mood: .asking, size: 48)
-                        Text(Words.greeting(model.me?.displayName ?? model.service?.owner))
-                            .font(Brand.heading(26)).foregroundStyle(Brand.navy).lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityAddTraits(.isHeader)
-                        WordButton(label: "Settings") { path.append(.settings) }
+        NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: $column) {
+            home
+                .navigationSplitViewColumnWidth(min: 320, ideal: 390, max: 440)
+        } detail: {
+            NavigationStack {
+                Group {
+                    switch selected {
+                    case .settings: SettingsView()
+                    case .booking(let token): BookingView(token: token)
+                    case nil: nothingPicked
                     }
-                    if let problem = model.problem { Problem(text: problem) }
-                    MainButton(label: "Ask for a time", height: 64, enabled: model.canAsk) { model.startAsk() }
-                    if model.isResting { resting } else { nextFree }
-                    if !model.held.isEmpty { waiting }
-                    if !model.isResting { comingUp }
                 }
-                .padding(.horizontal, 20).padding(.vertical, 12)
-            }
-            .background(Brand.sky.ignoresSafeArea())
-            .refreshable { await model.refresh() }
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: Route.self) { route in
-                switch route {
-                case .settings: SettingsView()
-                case .booking(let token): BookingView(token: token)
-                }
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
+                .background(Brand.sky.ignoresSafeArea())
             }
         }
+        .navigationSplitViewStyle(.balanced)
         .sheet(isPresented: Binding(get: { model.ask != nil }, set: { if !$0 { model.ask = nil } })) {
             AskSheet().presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
+    }
+
+    private func open(_ route: Route) {
+        selected = route
+        column = .detail
+    }
+
+    /// Picked, and showing beside Home: only true where both panes show.
+    private func isOpen(_ route: Route) -> Bool { width == .regular && selected == route }
+
+    private var home: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                HStack(spacing: 12) {
+                    Tim(mood: .asking, size: 48)
+                    Text(Words.greeting(model.me?.displayName ?? model.service?.owner))
+                        .font(Brand.heading(26)).foregroundStyle(Brand.navy).lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                if let problem = model.problem { Problem(text: problem) }
+                MainButton(label: "Ask for a time", height: 64, enabled: model.canAsk) { model.startAsk() }
+                if model.isResting { resting } else { nextFree }
+                if !model.held.isEmpty { waiting }
+                if !model.isResting { comingUp }
+            }
+            .padding(.horizontal, 20).padding(.bottom, 12)
+        }
+        .background(Brand.sky.ignoresSafeArea())
+        .refreshable { await model.refresh() }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Brand.sky, for: .navigationBar)
+        .toolbar {
+            // A standard toolbar item, with a title and a symbol, so iPhone Duo can place it
+            // along the side when closed.
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { open(.settings) } label: { Label("Settings", systemImage: "gearshape") }
+                    .tint(Brand.navy)
+            }
+        }
+    }
+
+    /// The right pane before anything is picked.
+    private var nothingPicked: some View {
+        VStack(spacing: 14) {
+            Tim(mood: .asking, size: 120)
+            Text("Pick a meeting to see it here.").font(Brand.heading(24)).foregroundStyle(Brand.navy)
+            Text("Or tap Ask for a time, and I’ll find times that suit you.")
+                .font(Brand.body(15)).foregroundStyle(Brand.slate)
+        }
+        .multilineTextAlignment(.center)
+        .padding(40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// The link takes no bookings, and what turns it back on.
@@ -95,9 +142,9 @@ struct HomeView: View {
         VStack(spacing: 8) {
             SectionLabel(text: "Waiting on")
             ForEach(model.held) { booking in
-                Card(color: Brand.cream) {
+                Card(color: isOpen(.booking(booking.booking)) ? .white : Brand.cream) {
                     Line(title: Words.holder(booking) + " held " + model.times.chip(booking.start),
-                         detail: Words.waiting(booking, model.times), trailing: "›") { path.append(.booking(booking.booking)) }
+                         detail: Words.waiting(booking, model.times), trailing: "›") { open(.booking(booking.booking)) }
                 }
             }
         }
@@ -115,7 +162,9 @@ struct HomeView: View {
                 if index > 0 { Rule(inset: 0) }
                 Line(title: model.title(of: booking.eventType) + " with " + booking.guestEmail,
                      detail: model.times.dayAndTime(booking.start) + " · " + Words.booked(booking),
-                     trailing: "›", inset: 0) { path.append(.booking(booking.booking)) }
+                     trailing: "›", inset: 10) { open(.booking(booking.booking)) }
+                    .background(RoundedRectangle(cornerRadius: 14).fill(isOpen(.booking(booking.booking)) ? Color.white : .clear))
+                    .padding(.horizontal, -10)
             }
         }
     }
