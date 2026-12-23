@@ -57,6 +57,8 @@ class ScreensTest {
 
         override fun signIn() { done += "signIn" }
 
+        override var signInPrivately: (() -> Unit)? = { done += "signInPrivately" }
+
         override fun share(outgoing: Outgoing) { done += "share ${outgoing.text}" }
 
         override fun open(url: String) { done += "open $url" }
@@ -66,11 +68,12 @@ class ScreensTest {
         override fun copy(text: String) { done += "copy $text" }
     }
 
-    private fun start() {
+    private fun start(): AppModel {
         val chicago = ZoneId.of("America/Chicago")
         val model = AppModel(store, { service }, { hosted }) { chicago }
         compose.setContent { BrandTheme { App(model, phone, Times(chicago, Locale.US) { NOW }) } }
         compose.waitForIdle()
+        return model
     }
 
     private fun tap(label: String) = compose.onNodeWithText(label, substring = true).performClick()
@@ -99,6 +102,17 @@ class ScreensTest {
         compose.onAllNodesWithText("Connect").onLast().performScrollTo().performClick()
         compose.onNodeWithText("Hi Ivan").assertExists()
         assertEquals(OWNER, store.saved)
+    }
+
+    @Test
+    fun `an owner who comes back from Google without signing in can use another account`() {
+        store.saved = null
+        val model = start()
+        compose.onNodeWithText("Use another Google account").assertDoesNotExist()
+        model.startSignIn("Google Pixel 9")
+        picture("1-welcome-again")
+        tap("Use another Google account")
+        assertEquals("signInPrivately", phone.done.single())
     }
 
     @Test

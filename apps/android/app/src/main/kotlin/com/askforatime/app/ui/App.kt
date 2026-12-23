@@ -21,6 +21,12 @@ interface Phone {
     /** Opens Google sign-in in the browser, which comes back to the app. */
     fun signIn()
 
+    /**
+     * Opens it in a private tab that knows none of the phone's Google accounts. Null when no
+     * browser here has one.
+     */
+    val signInPrivately: (() -> Unit)?
+
     fun share(outgoing: Outgoing)
 
     fun open(url: String)
@@ -42,7 +48,13 @@ fun App(model: AppModel, phone: Phone, times: Times) {
     Box(Modifier.fillMaxSize().background(Brand.Sky).safeDrawingPadding()) {
         val account = state.account
         if (account == null) {
-            WelcomeScreen(state.busy, state.problem, phone::signIn, model::connect)
+            WelcomeScreen(
+                state.busy,
+                state.problem,
+                phone::signIn,
+                phone.signInPrivately.takeIf { state.triedGoogle },
+                model::connect,
+            )
             return@Box
         }
         if (state.screen != Screen.Home) Back(home)

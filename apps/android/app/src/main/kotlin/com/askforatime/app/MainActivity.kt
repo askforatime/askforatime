@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -13,6 +14,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.browser.auth.AuthTabIntent
+import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.initializer
@@ -58,15 +61,39 @@ class MainActivity : ComponentActivity(), Phone {
             // Something was shared to Tim: ask for a time with whoever it names.
             Intent.ACTION_SEND -> model.ask(guestIn(intent.getStringExtra(Intent.EXTRA_TEXT)))
             // Sign-in is done in the browser.
-            Intent.ACTION_VIEW -> model.finishSignIn(intent.data?.getQueryParameter("code"))
+            Intent.ACTION_VIEW -> finishSignIn(intent.data)
         }
     }
 
     override fun signIn() {
-        val page = model.startSignIn(Build.MANUFACTURER.replaceFirstChar(Char::uppercase) + " " + Build.MODEL)
         val tab = CustomTabsIntent.Builder().setShowTitle(true).build()
-        start(tab.intent.setData(page.toUri()))
+        start(tab.intent.setData(signInPage()))
     }
+
+    private fun signInPage() =
+        model.startSignIn(Build.MANUFACTURER.replaceFirstChar(Char::uppercase) + " " + Build.MODEL).toUri()
+
+    /**
+     * Chrome shares the phone's Google accounts with its tabs. When one of them needs its password
+     * again, Android asks for that before Google can offer another account. A private tab has none.
+     */
+    override val signInPrivately: (() -> Unit)?
+        get() {
+            val browser = listOfNotNull(CustomTabsClient.getPackageName(this, null), CHROME)
+                .firstOrNull { CustomTabsClient.isEphemeralBrowsingSupported(this, it) } ?: return null
+            return {
+                val tab = AuthTabIntent.Builder().setEphemeralBrowsingEnabled(true).build()
+                tab.intent.setPackage(browser)
+                tab.launch(privateSignIn, signInPage(), "askforatime")
+            }
+        }
+
+    // A private tab answers here. Any other tab answers with an intent.
+    private val privateSignIn = AuthTabIntent.registerActivityResultLauncher(this) {
+        if (it.resultCode == AuthTabIntent.RESULT_OK) finishSignIn(it.resultUri)
+    }
+
+    private fun finishSignIn(answer: Uri?) = model.finishSignIn(answer?.getQueryParameter("code"))
 
     override fun share(outgoing: Outgoing) = startActivity(ShareMenu.of(this, outgoing))
 
@@ -93,5 +120,9 @@ class MainActivity : ComponentActivity(), Phone {
         } catch (_: ActivityNotFoundException) {
             Toast.makeText(this, "I couldn’t find an app for that.", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private companion object {
+        const val CHROME = "com.android.chrome"
     }
 }

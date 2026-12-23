@@ -49,6 +49,10 @@
     </application>
 
     <queries>
+        <!-- To ask browsers whether they have private tabs for sign-in. -->
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.SENDTO" />
             <data android:scheme="mailto" />

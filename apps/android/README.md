@@ -23,6 +23,10 @@ The screen tests run on the JVM with Robolectric, so no emulator is needed.
 `askforatime://signed-in` with a one-time code. The app trades the code, and a secret only it knows
 (PKCE), for a key of this phone's own. The owner can sign out any of their phones from Settings.
 
+Chrome shares the phone's Google accounts with that page. When one of them needs its password again,
+Android asks for it before Google can list any other. So after a first try the screen also offers
+**Use another Google account**, in a private tab that knows none of the phone's accounts.
+
 A self-hoster picks **I run my own Tim** and enters their Worker's address and the `OWNER_TOKEN`
 they set. Hours and lengths then come from the deployment, so Settings only shows them.
 

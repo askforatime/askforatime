@@ -30,6 +30,8 @@ data class AppState(
     /** Null while Tim is still looking. */
     val nextFree: List<Instant>? = null,
     val ask: Ask? = null,
+    /** Google was opened from here, and nobody is signed in yet. */
+    val triedGoogle: Boolean = false,
     val busy: Boolean = false,
     /** Something went wrong, in words to show. */
     val problem: String? = null,

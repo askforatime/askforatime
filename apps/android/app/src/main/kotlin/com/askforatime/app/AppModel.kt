@@ -55,7 +55,7 @@ class AppModel(
     fun startSignIn(device: String): String {
         val verifier = SignIn.newVerifier()
         accounts.startSignIn(verifier)
-        current.update { it.copy(problem = null) }
+        current.update { it.copy(triedGoogle = true, problem = null) }
         return SignIn.url(verifier, device)
     }
 

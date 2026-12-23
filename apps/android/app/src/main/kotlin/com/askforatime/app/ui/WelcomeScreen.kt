@@ -55,6 +55,8 @@ fun WelcomeScreen(
     busy: Boolean,
     problem: String?,
     onSignIn: () -> Unit,
+    /** Offered once the first way in has been tried. */
+    onOtherAccount: (() -> Unit)?,
     onConnect: (link: String, key: String) -> Unit,
 ) {
     var connecting by rememberSaveable { mutableStateOf(false) }
@@ -72,6 +74,7 @@ fun WelcomeScreen(
         ) {
             if (problem != null) Problem(problem)
             GoogleButton(busy, onSignIn)
+            if (onOtherAccount != null && !busy) LinkButton("Use another Google account", onOtherAccount)
             LinkButton("I run my own Tim", { connecting = true })
         }
     }
