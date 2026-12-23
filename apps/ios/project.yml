@@ -27,7 +27,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Ask for a time
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         # Not portrait-only: iPhone Duo opened ignores it, and every screen lays out by width.
-        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: 'UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight'
         ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
         # No app icon drawn yet. XcodeGen asks for "AppIcon" by default, which fails the build.
         ASSETCATALOG_COMPILER_APPICON_NAME: ''
