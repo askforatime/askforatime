@@ -4,7 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentDialog
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import com.askforatime.app.ask.Outgoing
 import com.askforatime.app.ui.App
 import com.askforatime.app.ui.BrandTheme
 import com.askforatime.app.ui.Phone
@@ -25,6 +28,7 @@ import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -53,7 +57,7 @@ class ScreensTest {
 
         override fun signIn() { done += "signIn" }
 
-        override fun share(text: String) { done += "share $text" }
+        override fun share(outgoing: Outgoing) { done += "share ${outgoing.text}" }
 
         override fun open(url: String) { done += "open $url" }
 
@@ -116,6 +120,21 @@ class ScreensTest {
         compose.waitForIdle()
         assertEquals(2, service.invited.single().second.size)
         assertTrue(phone.done.single().startsWith("share Here are 2 times that work for me."))
+    }
+
+    @Test
+    fun `the ask sheet keeps its height when the times arrive`() {
+        start()
+        val answer = CompletableDeferred<Unit>()
+        service.looking = answer
+        tap("Ask for a time")
+        compose.onNodeWithText("Let me look…").assertExists()
+        compose.onNodeWithText("Send").assertIsNotEnabled()
+        picture("4-ask-looking")
+        val before = compose.onNodeWithText("30 min").getBoundsInRoot()
+        answer.complete(Unit)
+        compose.onNodeWithText("Send 3").assertExists()
+        assertEquals(before, compose.onNodeWithText("30 min").getBoundsInRoot())
     }
 
     @Test

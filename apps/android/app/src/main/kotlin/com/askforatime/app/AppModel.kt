@@ -11,7 +11,7 @@ import com.askforatime.app.api.HostedService
 import com.askforatime.app.api.Hours
 import com.askforatime.app.api.Me
 import com.askforatime.app.api.ServiceException
-import com.askforatime.app.ask.Messages
+import com.askforatime.app.ask.SignedTimes
 import com.askforatime.app.ask.Suggestions
 import java.time.Instant
 import java.time.ZoneId
@@ -34,8 +34,8 @@ class AppModel(
     private val current = MutableStateFlow(AppState(account = accounts.load()))
     val state = current.asStateFlow()
 
-    /** Text to hand to the phone's share sheet, once each. */
-    private val outgoing = Channel<String>(Channel.BUFFERED)
+    /** Invites to hand to the phone's share menu, once each. */
+    private val outgoing = Channel<SignedTimes>(Channel.BUFFERED)
     val shares = outgoing.receiveAsFlow()
 
     private var service = current.value.account?.let(connect)
@@ -235,12 +235,12 @@ class AppModel(
     fun send() {
         val ask = current.value.ask ?: return
         val service = service ?: return
-        if (ask.sending || ask.chosen.isEmpty()) return
+        if (!ask.canSend) return
         updateAsk { it.copy(sending = true, problem = null) }
         looking = viewModelScope.launch {
             try {
                 val invite = service.invite(ask.eventType.name, ask.chosen, ask.guest)
-                outgoing.send(Messages.invite(invite.url, ask.chosen.size))
+                outgoing.send(SignedTimes(invite.url, ask.chosen))
                 current.update { it.copy(ask = null) }
             } catch (e: ServiceException) {
                 if (e.code == "conflict") askFor(ask.copy(times = null, leftOut = emptySet(), sending = false, problem = TAKEN))
@@ -255,7 +255,7 @@ class AppModel(
         val type = current.value.service?.eventTypes?.firstOrNull() ?: return
         act {
             val invite = service.invite(type.name, listOf(time), null)
-            outgoing.send(Messages.invite(invite.url, 1))
+            outgoing.send(SignedTimes(invite.url, listOf(time)))
         }
     }
 

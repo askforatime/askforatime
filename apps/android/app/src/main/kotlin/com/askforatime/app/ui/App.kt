@@ -14,13 +14,14 @@ import com.askforatime.app.AppModel
 import com.askforatime.app.Screen
 import com.askforatime.app.account.Account
 import com.askforatime.app.ask.Messages
+import com.askforatime.app.ask.Outgoing
 
 /** Other apps this one hands over to. */
 interface Phone {
     /** Opens Google sign-in in the browser, which comes back to the app. */
     fun signIn()
 
-    fun share(text: String)
+    fun share(outgoing: Outgoing)
 
     fun open(url: String)
 
@@ -32,7 +33,7 @@ interface Phone {
 @Composable
 fun App(model: AppModel, phone: Phone, times: Times) {
     val state by model.state.collectAsStateWithLifecycle()
-    LaunchedEffect(model, phone) { model.shares.collect(phone::share) }
+    LaunchedEffect(model, phone, times) { model.shares.collect { phone.share(Messages.invite(it, times)) } }
     LifecycleResumeEffect(model) {
         model.refresh()
         onPauseOrDispose {}

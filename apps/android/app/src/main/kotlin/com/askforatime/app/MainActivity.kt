@@ -20,6 +20,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.askforatime.app.account.SealedAccountStore
 import com.askforatime.app.api.RestBookingService
 import com.askforatime.app.api.RestHostedService
+import com.askforatime.app.ask.Outgoing
 import com.askforatime.app.ask.guestIn
 import com.askforatime.app.ui.App
 import com.askforatime.app.ui.BrandTheme
@@ -67,13 +68,7 @@ class MainActivity : ComponentActivity(), Phone {
         start(tab.intent.setData(page.toUri()))
     }
 
-    override fun share(text: String) {
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-        // Tim himself takes shared text, but not his own.
-        val chooser = Intent.createChooser(send, null)
-            .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(componentName))
-        startActivity(chooser)
-    }
+    override fun share(outgoing: Outgoing) = startActivity(ShareMenu.of(this, outgoing))
 
     override fun open(url: String) {
         // Links come from the service, so only web pages are opened.

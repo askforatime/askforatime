@@ -27,6 +27,9 @@ class Times(val zone: ZoneId, private val locale: Locale, private val now: () ->
     fun soonDay(at: Instant): String =
         if (daysUntil(at) in 0..6) at.atZone(zone).dayOfWeek.getDisplayName(TextStyle.SHORT, locale) else day(at)
 
+    /** "Thu 9:00 AM", or "Thu Jan 10 9:00 AM" when it is further off. */
+    fun short(at: Instant): String = soonDay(at) + " " + time(at)
+
     /** "tomorrow at 12:00 PM". */
     fun soon(at: Instant): String = when (daysUntil(at)) {
         0L -> "today at "

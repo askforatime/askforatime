@@ -19,6 +19,7 @@ import com.askforatime.app.api.Slot
 import com.askforatime.app.api.Token
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.CompletableDeferred
 
 val OWNER = Account("https://ivan.askforatime.com", "owner-secret")
 val SIGNED_IN = Account("https://ivan.askforatime.com", "d1.owner.device.secret")
@@ -40,6 +41,9 @@ class FakeService : BookingService {
         booking("old", "cancelled", "2030-01-22T21:00:00Z", "al@example.com", "web"),
     )
     var refusal: ServiceException? = null
+
+    /** Holds back the open times until it completes. */
+    var looking: CompletableDeferred<Unit>? = null
     val invited = mutableListOf<Triple<String, List<Instant>, String?>>()
 
     private fun <T> answer(value: T): T = refusal?.let { throw it } ?: value
@@ -47,8 +51,10 @@ class FakeService : BookingService {
     override suspend fun describe() =
         answer(ServiceDescription("Ivan Novak", "America/Chicago", types, BookingRules("confirm", 120)))
 
-    override suspend fun availability(eventType: String, week: Int, zone: ZoneId) =
-        answer(Availability(0, open.map(::Slot)))
+    override suspend fun availability(eventType: String, week: Int, zone: ZoneId): Availability {
+        looking?.await()
+        return answer(Availability(0, open.map(::Slot)))
+    }
 
     override suspend fun bookings() = answer(booked)
 

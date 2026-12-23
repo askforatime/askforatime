@@ -4,6 +4,7 @@ import com.askforatime.app.account.SignIn
 import com.askforatime.app.api.BookingService
 import com.askforatime.app.api.JsonClient
 import com.askforatime.app.api.ServiceException
+import com.askforatime.app.ask.SignedTimes
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
@@ -70,7 +71,7 @@ class AppModelTest {
         model.toggle(times[1])
         model.send()
         assertEquals(Triple("30min", listOf(times[0], times[2]), "sam@example.com"), service.invited.single())
-        assertTrue(model.shares.first().endsWith("https://ivan.askforatime.com/i/i1.abc"))
+        assertEquals(SignedTimes("https://ivan.askforatime.com/i/i1.abc", listOf(times[0], times[2])), model.shares.first())
         assertNull(model.now.ask)
     }
 

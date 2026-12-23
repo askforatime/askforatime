@@ -61,4 +61,5 @@ data class Ask(
     val problem: String? = null,
 ) {
     val chosen get() = times.orEmpty() - leftOut
+    val canSend get() = chosen.isNotEmpty() && !sending
 }
