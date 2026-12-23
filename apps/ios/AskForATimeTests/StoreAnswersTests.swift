@@ -9,6 +9,15 @@ final class StoreAnswersTests: XCTestCase {
         XCTAssertEqual(app.object(forInfoDictionaryKey: "ITSAppUsesNonExemptEncryption") as? Bool, false)
     }
 
+    /// An iPad app that shares its screen must turn every way, or the upload is refused.
+    func testItTurnsEveryWayOnAniPad() throws {
+        let plist = try Data(contentsOf: app.bundleURL.appending(path: "Info.plist"))
+        let info = try XCTUnwrap(PropertyListSerialization.propertyList(from: plist, format: nil) as? [String: Any])
+        XCTAssertEqual(Set(info["UISupportedInterfaceOrientations~ipad"] as? [String] ?? []),
+                       ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown",
+                        "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"])
+    }
+
     func testThePrivacyManifestIsInTheApp() throws {
         let file = try XCTUnwrap(app.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"))
         let manifest = try XCTUnwrap(PropertyListSerialization.propertyList(from: Data(contentsOf: file), format: nil) as? [String: Any])
