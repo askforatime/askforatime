@@ -5,55 +5,66 @@ enum Route: Hashable {
     case booking(String)
 }
 
-/// Home, with what you pick beside it: one screen at a time on a phone, two panes where there's
-/// room, as on iPhone Duo opened (boards 17 and 18). The split view moves its panes clear of
-/// the fold on its own.
+/// Home, with what you pick beside it: one screen at a time on a phone, two halves where the space
+/// is wide, as on iPhone Duo opened (boards 17 and 18). The halves are laid out here because a
+/// split view may float Home over the other one.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @Environment(\.horizontalSizeClass) private var width
     @State private var selected: Route?
-    @State private var column = NavigationSplitViewColumn.sidebar
-    @State private var visibility = NavigationSplitViewVisibility.all
+    @State private var twoPanes = false
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: $column) {
-            home
-                // Home always shows on a phone. An upright iPad can hide it, so it keeps the button.
-                .toolbar(removing: Self.isPhone ? .sidebarToggle : nil)
-                // Last, or the split view doesn't see it.
-                .navigationSplitViewColumnWidth(Self.homeWidth)
-        } detail: {
-            NavigationStack {
-                Group {
-                    switch selected {
-                    case .settings: SettingsView()
-                    case .booking(let token): BookingView(token: token)
-                    case nil: nothingPicked
+        GeometryReader { screen in
+            let edges = screen.safeAreaInsets
+            let across = screen.size.width + edges.leading + edges.trailing
+            let wide = width == .regular && across > screen.size.height + edges.top + edges.bottom
+            HStack(spacing: 0) {
+                if wide {
+                    // Half the whole screen, not of the safe area, so the halves meet at the fold.
+                    NavigationStack { home }.frame(width: across / 2 - edges.leading)
+                }
+                // The same stack either way, so what's open stays open when the phone folds or turns.
+                NavigationStack(path: path) {
+                    Group {
+                        if wide { nothingPicked } else { home }
+                    }
+                    .navigationDestination(for: Route.self) { route in
+                        picked(route).navigationBarBackButtonHidden(wide)
                     }
                 }
-                .frame(maxWidth: 560)
-                .frame(maxWidth: .infinity)
-                .background(Brand.sky.ignoresSafeArea())
             }
+            .onChange(of: wide, initial: true) { twoPanes = wide }
         }
-        .navigationSplitViewStyle(.balanced)
+        .ignoresSafeArea(.keyboard)
+        .background(Brand.sky.ignoresSafeArea())
         .sheet(isPresented: Binding(get: { model.ask != nil }, set: { if !$0 { model.ask = nil } })) {
             AskSheet().presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
     }
 
-    /// On a phone, half of iPhone Duo opened (951 points), so the panes meet at the fold.
-    private static let homeWidth: CGFloat = isPhone ? 475.5 : 390
-    private static let isPhone = UIDevice.current.userInterfaceIdiom == .phone
-
-    private func open(_ route: Route) {
-        selected = route
-        column = .detail
+    /// What's picked, as the stack's path: going back to Home picks nothing.
+    private var path: Binding<[Route]> {
+        Binding(get: { selected.map { [$0] } ?? [] }, set: { selected = $0.last })
     }
 
-    /// Picked, and showing beside Home: only true where both panes show.
-    private func isOpen(_ route: Route) -> Bool { width == .regular && selected == route }
+    private func picked(_ route: Route) -> some View {
+        Group {
+            switch route {
+            case .settings: SettingsView()
+            case .booking(let token): BookingView(token: token)
+            }
+        }
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
+        .background(Brand.sky.ignoresSafeArea())
+    }
+
+    private func open(_ route: Route) { selected = route }
+
+    /// Picked, and showing beside Home.
+    private func isOpen(_ route: Route) -> Bool { twoPanes && selected == route }
 
     private var home: some View {
         ScrollView {
@@ -72,6 +83,8 @@ struct HomeView: View {
                 if !model.isResting { comingUp }
             }
             .padding(.horizontal, 20).padding(.bottom, 12)
+            .frame(maxWidth: 600)
+            .frame(maxWidth: .infinity)
         }
         .background(Brand.sky.ignoresSafeArea())
         .refreshable { await model.refresh() }
@@ -98,6 +111,9 @@ struct HomeView: View {
         .multilineTextAlignment(.center)
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Centred in the half itself, not in what the status icons at the side leave of it.
+        .ignoresSafeArea(.container, edges: .horizontal)
+        .background(Brand.sky.ignoresSafeArea())
     }
 
     /// The link takes no bookings, and what turns it back on.
