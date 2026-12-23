@@ -20,7 +20,11 @@
   "packages": {
     ".": {
       "package-name": "askforatime",
-      "extra-files": ["src/version.js"]
+      "extra-files": [
+        "src/version.js",
+        { "type": "generic", "path": "apps/android/app/build.gradle.kts" },
+        { "type": "generic", "path": "apps/ios/project.yml" }
+      ]
     }
   }
 }

@@ -88,6 +88,10 @@ decode, and `test/apps-contract.test.js` fails when the service stops answering 
 app has its own workflow, `.github/workflows/android.yml`, and [its own
 README](apps/android/README.md).
 
+`.github/workflows/release.yml` sends both phone apps to internal testers when a release is made:
+Android through `scripts/release/play.mjs`, iPhone through Xcode and `apps/ios/ExportOptions.plist`.
+[docs/app-releases.md](docs/app-releases.md) has the setup.
+
 ## An operation
 
 ```js
