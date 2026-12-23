@@ -19,7 +19,7 @@ struct AskForATimeApp: App {
             .tint(Brand.navy)
             .preferredColorScheme(.light)
             .sheet(item: $model.outgoing) { ShareSheet(text: $0.text).ignoresSafeArea() }
-            .onChange(of: phase) { _, now in
+            .onChange(of: phase, initial: true) { _, now in
                 if now == .active { Task { await model.refresh() } }
             }
         }
