@@ -40,7 +40,7 @@ struct HomeView: View {
         .ignoresSafeArea(.keyboard)
         .background(Brand.sky.ignoresSafeArea())
         .sheet(isPresented: Binding(get: { model.ask != nil }, set: { if !$0 { model.ask = nil } })) {
-            AskSheet().presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            AskSheet()
         }
     }
 
