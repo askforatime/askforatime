@@ -196,9 +196,14 @@ async function account(options) {
 test('an owner starts with one calendar and can add another Google account to check', async (t) => {
   world(t);
   const a = await account();
-  assert.match((await a.call('/')).text, /sam@example\.test<\/strong>.*where bookings go/);
+  assert.match((await a.call('/')).text, /Your main Google calendar\./);
+  assert.match(
+    (await a.call('/calendars')).text,
+    /I check your Google calendar\..*Bookings go here/,
+  );
   const back = await a.connectGoogle(work);
-  assert.equal(back.headers.get('Location'), '/#calendars');
+  const added = a.owner.calendars()[1].id;
+  assert.equal(back.headers.get('Location'), '/calendars?open=' + added);
   assert.deepEqual(
     a.asked,
     [GOOGLE_BUSY_SCOPES],
@@ -271,7 +276,8 @@ test('no page, record or message shows a password, a link or a grant', async (t)
   const shown =
     JSON.stringify(a.owner.describe()) +
     JSON.stringify(a.owner.calendars()) +
-    (await a.call('/')).text;
+    (await a.call('/')).text +
+    (await a.call('/calendars')).text;
   assert.match(shown, /Team/);
   assert.doesNotMatch(shown, /abcd-efgh|s3cret|refresh-work/);
 });
@@ -291,19 +297,21 @@ test('a calendar that can’t be read is not connected, and one that stops worki
   a.owner.billing({ status: 'active' });
   const visit = () => a.owner.fetch(new Request('https://sam.askforatime.test/30min'));
   assert.equal((await visit()).status, 200);
-  assert.doesNotMatch((await a.call('/')).text, /can’t read this one/);
+  assert.doesNotMatch((await a.call('/calendars')).text, /can’t read/);
   // A new version of the record starts with nothing kept from the link.
   a.owner.update({});
   w.down.add('team.example.test');
   const closed = await visit();
   assert.equal(closed.status, 503, 'guests see no times rather than wrong ones');
   assert.doesNotMatch(await closed.text(), /Team|team\.example/, 'and not whose calendar it was');
-  const page = (await a.call('/')).text;
-  assert.equal(page.match(/can’t read this one/g).length, 1);
-  assert.match(page, /Team<\/strong>.*?can’t read this one/);
+  assert.match((await a.call('/')).text, /I can’t read “Team”\..*Fix my calendars/);
+  const page = (await a.call('/calendars')).text;
+  assert.match(page, /<h1>I can’t read “Team”\.<\/h1>/);
+  assert.equal(page.match(/class="failing"/g).length, 1);
+  assert.ok(page.indexOf('class="failing"') < page.indexOf(sam.email), 'the problem comes first');
   w.down.clear();
   assert.equal((await visit()).status, 200);
-  assert.doesNotMatch((await a.call('/')).text, /can’t read this one/);
+  assert.doesNotMatch((await a.call('/calendars')).text, /can’t read/);
 });
 
 test('an owner is emailed once when a calendar stays unreadable, and again only if it breaks anew', async (t) => {
@@ -354,7 +362,7 @@ test('an owner is emailed once when a calendar stays unreadable, and again only 
   for (const version of [mail.html, mail.text]) {
     assert.match(version, /Team/);
     assert.match(version, /Check that the link still opens/);
-    assert.ok(version.includes('https://my.askforatime.test/#calendars'));
+    assert.ok(version.includes('https://my.askforatime.test/calendars'));
     assert.doesNotMatch(version, /s3cret|sam@icloud|abcd-efgh/, 'only what fails, and no secret');
   }
   for (let i = 0; i < 5; i++) {
@@ -445,8 +453,9 @@ test('a Microsoft account connects with all its calendars, and the owner picks w
   assert.equal(a.owner.calendars().length, 1);
   const refused = await back('state=' + state + '&error=access_denied');
   assert.match(refused.text, /administrator may need to approve/);
-  assert.equal((await back('state=' + state + '&code=c')).headers.get('Location'), '/#calendars');
+  const connected = await back('state=' + state + '&code=c');
   const [, office] = a.owner.calendars();
+  assert.equal(connected.headers.get('Location'), '/calendars?open=' + office.id);
   assert.deepEqual(
     [office.name, ...office.items.map((i) => i.name)],
     ['sam@office.test', 'Calendar', 'Holidays'],
@@ -464,4 +473,49 @@ test('a Microsoft account connects with all its calendars, and the owner picks w
   await a.call('/calendars/remove', { id: office.id });
   assert.equal(kept(), 0);
   assert.deepEqual(w.revoked, []);
+});
+
+test('the calendars page has one line per account, and its switches save by themselves', async (t) => {
+  world(t);
+  const a = await account();
+  await a.call('/calendars/apple', { account: 'sam@icloud.test', password: PASSWORD });
+  const [, apple] = a.owner.calendars();
+  const open = (await a.call('/calendars?open=' + apple.id)).text;
+  assert.match(open, /<h1>I check all 3 of your calendars\.<\/h1>/);
+  assert.match(open, /Checking all 2: Home and Kids/);
+  assert.equal(open.match(/<details open>/g).length, 1);
+  assert.equal(open.match(/role="switch"[^>]* checked/g).length, 2);
+
+  const flip = await a.call('/calendars/choose', { id: apple.id, on: '/1/home/', live: '1' });
+  assert.deepEqual(JSON.parse(flip.text), {
+    headline: 'I check 2 of your 3 calendars.',
+    summary: 'Checking 1 of 2: Home',
+  });
+  assert.deepEqual((await a.config()).apple[0].skip, ['/1/kids/']);
+  assert.match((await a.call('/')).text, /2 of 3, in Google and Apple\./);
+  const none = await a.call('/calendars/choose', { id: apple.id, live: '1' });
+  assert.equal(JSON.parse(none.text).summary, 'Not checking any of 2');
+  const gone = await a.call('/calendars/choose', { id: 'nothing', live: '1' });
+  assert.equal(gone.status, 404, 'a switch for a removed account says it did not save');
+  const plain = await a.call('/calendars/choose', { id: apple.id, on: '/1/home/' });
+  assert.equal(plain.headers.get('Location'), '/calendars?open=' + apple.id, 'without script');
+});
+
+test('each kind of calendar has its own step, and reconnecting Apple fills in the account', async (t) => {
+  world(t);
+  const a = await account();
+  const choices = (await a.call('/calendars/add')).text;
+  for (const kind of ['google', 'microsoft', 'apple', 'feed']) {
+    assert.ok(choices.includes('href="/calendars/add/' + kind + '"'));
+    assert.equal((await a.call('/calendars/add/' + kind)).status, 200);
+  }
+  for (const path of ['add/other', 'add/constructor', 'add/apple/x', 'other'])
+    assert.equal((await a.call('/calendars/' + path)).status, 404, path);
+  await a.call('/calendars/apple', { account: 'sam@icloud.test', password: PASSWORD });
+  const again = await a.call('/calendars/add/apple?again=' + a.owner.calendars()[1].id);
+  assert.match(again.text, /value="sam@icloud\.test"/);
+  for (const path of ['', '/add', '/add/apple']) {
+    const signedOut = await a.call('/calendars' + path, null, '; __Host-aft=none');
+    assert.equal(signedOut.headers.get('Location'), '/');
+  }
 });

@@ -111,7 +111,7 @@ export class Connections {
     if (connection)
       this.change(connection.id, (c) => ({ ...c, calendars: [...c.calendars, calendar] }));
     else this.owner.update({ calendars: [...(this.owner.record.calendars ?? []), calendar] });
-    return {};
+    return { id: connection?.id ?? 'main' };
   }
   /** Adds an Apple account, or replaces the password of one already here. */
   async addApple(account, password) {
@@ -218,7 +218,7 @@ export class Connections {
     if (problem) return { problem };
     this.owner.update({ connections: [...this.list.filter((c) => c.id !== id), entry] });
     this.owner.clearHealth(sourceOf(entry));
-    return {};
+    return { id };
   }
   /** The owner's access tokens, with `grants` added to the ones already kept. */
   async tokens(grants) {

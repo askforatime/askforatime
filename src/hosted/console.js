@@ -4,7 +4,16 @@ import { markup } from '../surfaces/html.js';
 import { Pages } from '../surfaces/pages.js';
 import { AppApi } from './app-api.js';
 import { APP_RETURN, AppCodes } from './devices.js';
-import { calendarProblem, calendarsSection } from './calendars-page.js';
+import {
+  SWITCHES_SCRIPT,
+  addPage,
+  addStep,
+  calendarProblem,
+  calendarsPage,
+  calendarsSection,
+  headline,
+  summaryOf,
+} from './calendars-page.js';
 import { GOOGLE_BUSY_SCOPES, GoogleSignIn } from './google.js';
 import { cookies } from './session.js';
 import { normalName } from './names.js';
@@ -32,13 +41,14 @@ const DAY_NAMES = {
   sun: 'Sun',
 };
 /**
- * Fills in the browser's time zone at sign-up, turns on the copy button for the owner key, and
- * reloads the account page while Stripe confirms a plan.
+ * Fills in the browser's time zone at sign-up, turns on the copy button for the owner key,
+ * reloads the account page while Stripe confirms a plan, and saves calendar switches.
  */
 const SCRIPT =
   "const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;for(const i of document.querySelectorAll('input[type=hidden][name=zone]'))i.value=zone;" +
   "for(const b of document.querySelectorAll('[data-copy]')){b.hidden=false;b.addEventListener('click',async()=>{await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);b.textContent='Copied';});}" +
-  "if(document.querySelector('[data-wait]'))setTimeout(()=>location.replace('/'),4000);";
+  "if(document.querySelector('[data-wait]'))setTimeout(()=>location.replace('/'),4000);" +
+  SWITCHES_SCRIPT;
 const ZONES = (() => {
   try {
     return Intl.supportedValuesOf('timeZone');
@@ -92,6 +102,8 @@ export class Console {
       'Content-Security-Policy',
       response.headers
         .get('Content-Security-Policy')
+        // The calendar switches save themselves.
+        .replace("default-src 'none'", "default-src 'none'; connect-src 'self'")
         .replace(
           "form-action 'self'",
           "form-action 'self' https://accounts.google.com https://login.microsoftonline.com https://checkout.stripe.com https://billing.stripe.com",
@@ -144,6 +156,8 @@ export class Console {
         return this.go('/', this.sessions.clear());
     }
     if (!owner) return this.go('/');
+    if (request.method === 'GET' && /^\/calendars(\/|$)/.test(url.pathname))
+      return this.calendars(owner, url);
     const form = await request.formData().catch(() => new FormData());
     switch (route) {
       case 'POST /checkout':
@@ -167,8 +181,7 @@ export class Console {
       case 'POST /calendars/feed':
         return this.connect(owner, url.pathname.split('/')[2], Object.fromEntries(form));
       case 'POST /calendars/choose':
-        await this.owner(owner).chooseCalendars(form.get('id'), form.getAll('on'));
-        return this.go('/#calendars');
+        return this.choose(owner, form);
       case 'POST /calendars/remove':
         return this.disconnect(owner, form);
       case 'POST /delete':
@@ -259,7 +272,7 @@ export class Console {
     return this.withCookie(await this.connect(id, 'google', who), clear);
   }
   async startMicrosoft() {
-    if (!this.microsoft) return this.go('/#calendars');
+    if (!this.microsoft) return this.go('/calendars');
     const { url, state, verifier } = await this.microsoft.start();
     return this.go(
       url,
@@ -281,8 +294,38 @@ export class Console {
   }
   /** Connects a calendar the owner gave, after it was read once, or says why it couldn't be. */
   async connect(id, kind, details) {
-    const { problem } = await this.owner(id).connectCalendar(kind, details);
-    return problem ? calendarProblem(this, kind, problem) : this.go('/#calendars');
+    const { problem, id: added } = await this.owner(id).connectCalendar(kind, details);
+    // The new one is shown open, so the owner can choose which of its calendars count.
+    return problem ? calendarProblem(this, kind, problem) : this.go('/calendars?open=' + added);
+  }
+  /** The calendars page, the choice of what to add, and the step for each kind. */
+  async calendars(id, url) {
+    const record = await this.owner(id).describe();
+    if (!record) return this.go('/', this.sessions.clear());
+    const connections = await this.owner(id).calendars(),
+      [, , add, kind, ...rest] = url.pathname.split('/'),
+      microsoft = !!this.microsoft;
+    if (add === undefined)
+      return calendarsPage(this, connections, record.settings.zone, url.searchParams.get('open'));
+    if (add === 'add' && kind === undefined) return addPage(this, { microsoft });
+    const again = connections.find((c) => c.id === url.searchParams.get('again'));
+    return (
+      (add === 'add' && !rest.length && addStep(this, kind, { connections, microsoft, again })) ||
+      this.page('Page not found', '', 404, { mood: 'gone' })
+    );
+  }
+  /** Which calendars of an account count. A switch asks for the new wording instead of a page. */
+  async choose(id, form) {
+    const which = form.get('id');
+    await this.owner(id).chooseCalendars(which, form.getAll('on'));
+    if (!form.has('live')) return this.go('/calendars?open=' + encodeURIComponent(which));
+    const connections = await this.owner(id).calendars(),
+      chosen = connections.find((c) => c.id === which);
+    if (!chosen) return Response.json({}, { status: 404 });
+    return Response.json(
+      { headline: headline(connections), summary: summaryOf(chosen) },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
   }
   async disconnect(id, form) {
     const grant = await this.owner(id).disconnect(
@@ -292,7 +335,9 @@ export class Console {
     // Google revokes everything the account gave us, so one that has its own link keeps it.
     if (grant && !(await this.directory.ownerOfSubject(grant.subject)))
       await GoogleSignIn.revoke(grant.refresh);
-    return this.go('/#calendars');
+    return this.go(
+      '/calendars' + (form.get('calendar') ? '?open=' + encodeURIComponent(form.get('id')) : ''),
+    );
   }
   async appCallback(id, who, app, clear) {
     if (!id)
@@ -348,7 +393,7 @@ export class Console {
     const leave = markup`<details><summary>Delete my account</summary><form method="post" action="/delete"><label>Type <code>${record.name}</code> to delete your link, your bookings and Tim’s access to your calendars <input name="confirm" autocomplete="off" required></label><button class="quiet">Delete everything</button></form></details><form method="post" action="/signout"><button class="quiet">Sign out</button></form>`;
     return this.page(
       'Your link',
-      markup`${notice}<p class="when"><a href="${link}">${link.replace('https://', '')}</a></p>${plan}${started && markup`<form method="post" action="/pause"><input type="hidden" name="paused" value="${record.paused ? '0' : '1'}"><button class="quiet">${record.paused ? 'Start taking bookings again' : 'Pause my link'}</button></form>`}<hr><h2>Your hours</h2>${hours}<hr>${calendarsSection(await this.owner(id).calendars(), settings.zone, { microsoft: !!this.microsoft })}<hr><h2>Your assistant</h2>${assistant}<hr>${leave}<script src="/console.js" defer></script>`,
+      markup`${notice}<p class="when"><a href="${link}">${link.replace('https://', '')}</a></p>${plan}${started && markup`<form method="post" action="/pause"><input type="hidden" name="paused" value="${record.paused ? '0' : '1'}"><button class="quiet">${record.paused ? 'Start taking bookings again' : 'Pause my link'}</button></form>`}<hr><h2>Your hours</h2>${hours}<hr>${calendarsSection(await this.owner(id).calendars())}<hr><h2>Your assistant</h2>${assistant}<hr>${leave}<script src="/console.js" defer></script>`,
       200,
       {
         mood: started && !record.paused ? 'booked' : 'asking',
