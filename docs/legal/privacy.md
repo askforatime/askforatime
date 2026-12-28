@@ -64,6 +64,8 @@ scripts, and our fonts are served by us so no font host sees you.
   Google Meet link and an invitation for your guest.
 - To send booking emails: the "please confirm" email for a booking an assistant asked for, the
   invitation, updates, cancellations and reminders.
+- To email you, once, when we can no longer read one of your calendars and your link stops
+  showing times.
 - To run your account and your plan, and to answer you when you write to us.
 - To keep the service safe: rate limits, and holds that lapse if a guest never confirms.
 

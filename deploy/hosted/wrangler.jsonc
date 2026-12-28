@@ -27,6 +27,7 @@
     "HOSTED_DOMAIN": "askforatime.com",
     "PRIVACY_URL": "https://askforatime.com/privacy/",
     "MAIL_FROM": "tim@askforatime.com",
+    "SUPPORT_EMAIL": "hello@askforatime.com",
     "GOOGLE_CLIENT_ID": "828538500673-mvoiirasj8m69er1trpho02jb7rq13pj.apps.googleusercontent.com",
     "MICROSOFT_CLIENT_ID": "7cb07fe5-a262-4864-ab8b-cdf78c9ec520",
     // LIVE prices, sold through Stripe Managed Payments. The secrets must be live keys too:
@@ -57,6 +58,7 @@
         "HOSTED_DOMAIN": "askforatime.dev",
         "PRIVACY_URL": "https://askforatime.com/privacy/",
         "MAIL_FROM": "tim@askforatime.com",
+        "SUPPORT_EMAIL": "hello@askforatime.com",
         "GOOGLE_CLIENT_ID": "828538500673-mvoiirasj8m69er1trpho02jb7rq13pj.apps.googleusercontent.com",
         "MICROSOFT_CLIENT_ID": "7cb07fe5-a262-4864-ab8b-cdf78c9ec520",
         "STRIPE_PRICE_YEARLY": "price_1UoWmfQJ21qRMYDuujP8GsDI",

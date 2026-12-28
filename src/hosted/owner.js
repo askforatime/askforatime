@@ -5,6 +5,7 @@ import { Pages } from '../surfaces/pages.js';
 import { Connections } from './connections.js';
 import { MAX_DEVICES, digest, newDevice, parseDeviceKey, sameText } from './devices.js';
 import { GoogleSignIn } from './google.js';
+import { Lookout } from './lookout.js';
 
 export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 /** Billing states in which a link takes bookings. A failed renewal keeps it open while Stripe retries. */
@@ -84,7 +85,7 @@ export function checkSettings(input) {
  * a self-hosted copy runs, given the settings a self-hoster would put in wrangler.jsonc.
  *
  * @param env the hosted Worker's settings: HOSTED_DOMAIN, HOSTED_KEY, GOOGLE_CLIENT_ID,
- *   GOOGLE_CLIENT_SECRET, RESEND_API_KEY, MAIL_FROM, PRIVACY_URL.
+ *   GOOGLE_CLIENT_SECRET, RESEND_API_KEY, MAIL_FROM, PRIVACY_URL, APP_HOST, SUPPORT_EMAIL.
  * @param options passed to BookingApp (tests give a provider and a clock).
  */
 export class HostedOwner {
@@ -93,10 +94,14 @@ export class HostedOwner {
     this.env = env;
     this.options = { onCalendarsRead: (results) => this.noteHealth(results), ...options };
     this.connections = new Connections(this);
+    this.lookout = new Lookout(this);
     this.prepare();
   }
   prepare() {
     this.storage.sql.exec('CREATE TABLE IF NOT EXISTS hosted(key TEXT PRIMARY KEY, value TEXT)');
+  }
+  now() {
+    return (this.options.clock ?? Date.now)();
   }
   /** The record, for the account pages. A method, so it can be called across objects. */
   describe() {
@@ -114,7 +119,10 @@ export class HostedOwner {
     this.built = null;
     return record;
   }
-  /** The calendars that could not be read last time: { source: { since, reason } }. */
+  /**
+   * The calendars that could not be read last time: { source: { since, reason } }, and `told` once
+   * the owner has been emailed about it, or `tries` while that email fails.
+   */
   get health() {
     const row = this.storage.sql.exec("SELECT value FROM hosted WHERE key='health'").toArray()[0];
     return row ? JSON.parse(row.value) : {};
@@ -126,10 +134,12 @@ export class HostedOwner {
     for (const { source, error } of results)
       if (error)
         after[source] = {
-          since: before[source]?.since ?? Date.now(),
+          ...before[source],
+          since: before[source]?.since ?? this.now(),
           reason: error.diagnostic ?? 'internal',
         };
     this.saveHealth(before, after);
+    this.lookout.watch();
   }
   clearHealth(source) {
     const { [source]: _, ...rest } = this.health;
@@ -305,7 +315,9 @@ export class HostedOwner {
     return (await this.app()).fetch(await this.asOwner(request));
   }
   async alarm() {
-    if (this.record) return (await this.app()).alarm();
+    if (!this.record) return;
+    await (await this.app()).alarm();
+    await this.lookout.check();
   }
   /**
    * Revokes the Google grants, then deletes everything this object holds: the record, the

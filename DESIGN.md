@@ -34,7 +34,8 @@ this file in the same pull request and say why.
   through Resend from the service's own domain, and replies go to the owner. Its only sensitive
   Google scope is `calendar.events.owned`, and only the account bookings go to is asked for it.
 - **Every calendar an owner has counts, or none do.** A time is offered only when it is free in
-  all of them. A calendar that can't be read closes the link and is named on the owner's page,
+  all of them. A calendar that can't be read closes the link, is named on the owner's page, and
+  after half an hour is one email to the owner,
   because offering a time that is taken is the worse mistake. An Apple calendar needs an
   app-specific password, which can open more than calendars: the page says so before it asks, the
   password is sealed with the owner's key, and it is sent only to Apple.
