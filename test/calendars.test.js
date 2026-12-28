@@ -105,7 +105,7 @@ test('an Apple account is busy in every calendar it holds or subscribes to, and 
 
 test('a calendar the owner leaves out does not block a time, and is not read', async (t) => {
   const seen = world(t);
-  const some = availability({ apple: [{ ...apple[0], skip: ['work', 'Team'] }] });
+  const some = availability({ apple: [{ ...apple[0], skip: ['/123/calendars/work/', 'Team'] }] });
   assert.deepEqual(await some.busy(from, to), [hour('04', 15)]);
   assert.ok(!seen.some((r) => /work|team/.test(r.url)));
 });

@@ -22,7 +22,7 @@ export class AppleCalendars {
   /**
    * @param account.account the Apple Account's email address.
    * @param account.password an app-specific password made at account.apple.com.
-   * @param account.skip names (or addresses) of calendars that should not block a time.
+   * @param account.skip names (or paths) of calendars that should not block a time.
    * @param feed (url) => a CalendarFeed, for the calendars the account subscribes to.
    */
   constructor({ account, password, skip = [] }, zone, feed) {
@@ -35,7 +35,7 @@ export class AppleCalendars {
   }
   async busy(from, to) {
     const calendars = (await this.list()).filter(
-      (c) => !this.skip.has(lower(c.name)) && !this.skip.has(lower(c.url)),
+      (c) => !this.skip.has(lower(c.name)) && !this.skip.has(lower(c.path)),
     );
     const times = await Promise.all(
       calendars.map((c) => (c.source ? this.subscribed(c.source) : this).read(c, from, to)),
@@ -59,7 +59,7 @@ export class AppleCalendars {
       return busyTimes(data, from, to, { zone: this.zone, account: this.account });
     });
   }
-  /** Every calendar in the account that can hold events: its name, address and, if any, feed. */
+  /** Every calendar in the account that can hold events: its name, address, path and, if any, feed. */
   async list() {
     const home = await this.home();
     const responses = await this.ask('PROPFIND', home, {
@@ -74,11 +74,13 @@ export class AppleCalendars {
       // An entry that doesn't say what it is could be a calendar, so it can't be passed over.
       if (!type) throw Error('Incomplete calendar list');
       const name = child(props, DAV, 'displayname')?.text.trim() ?? '';
-      const url = this.address(href, home);
+      // The path stays the same when Apple moves an account to another of its servers.
+      const url = this.address(href, home),
+        path = new URL(url).pathname;
       if (child(type, SERVER, 'subscribed')) {
         const source = child(child(props, SERVER, 'source'), DAV, 'href')?.text.trim();
         if (!source) throw Error('Incomplete calendar list');
-        calendars.push({ name, url, source });
+        calendars.push({ name, url, path, source });
       } else if (child(type, CALDAV, 'calendar')) {
         const kinds = children(
           child(props, CALDAV, 'supported-calendar-component-set'),
@@ -86,7 +88,7 @@ export class AppleCalendars {
           'comp',
         ).map((c) => c.attributes.name);
         // A list of reminders is also a calendar here, and never holds an event.
-        if (!kinds.length || kinds.includes('VEVENT')) calendars.push({ name, url });
+        if (!kinds.length || kinds.includes('VEVENT')) calendars.push({ name, url, path });
       }
     }
     if (!calendars.length) throw Error('Incomplete calendar list');
