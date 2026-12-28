@@ -260,7 +260,10 @@ export class Console {
     const notice =
       (url.searchParams.has('welcome') &&
         !waiting &&
-        markup`<p><strong>Thanks! Your link opens as soon as Stripe confirms, usually within a minute.</strong></p>`) ||
+        (started
+          ? !record.paused &&
+            markup`<p><strong>Thanks! Your link is open and taking bookings.</strong></p>`
+          : markup`<p><strong>Thanks! Your link opens as soon as Stripe confirms, usually within a minute.</strong></p>`)) ||
       (url.searchParams.get('key') === 'new' &&
         markup`<p><strong>Done. Your old owner key no longer works.</strong></p>`);
     const hours = markup`<form method="post" action="/settings"><label>Your name, as guests see it <input name="displayName" value="${record.displayName}" required maxlength="80"></label><label>Time zone <select name="zone" required>${zoneOptions}</select></label><fieldset><legend>Days</legend><div class="chips">${chips('days', DAYS, settings.days, (d) => DAY_NAMES[d])}</div></fieldset><div class="row"><label>From <input type="time" name="start" value="${settings.start}" required></label><label>To <input type="time" name="end" value="${settings.end}" required></label></div><fieldset><legend>Meeting lengths</legend><div class="chips">${chips('lengths', [15, 30, 45, 60], settings.lengths, (m) => m + ' min')}</div></fieldset><button>Save my hours</button></form>`;

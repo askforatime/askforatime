@@ -496,6 +496,21 @@ test('after paying, the account page waits for Stripe and refuses a second check
   assert.equal(h.checkouts.length, 1);
 });
 
+test('once Stripe has confirmed the plan, the welcome note says the link is open', async () => {
+  const h = hosted();
+  await signedUp(h);
+  const id = h.directory.ownerOfName('sam');
+  h.owner(id).billing({
+    status: 'trialing',
+    subscription: 'sub_1',
+    customer: 'cus_1',
+    checkout: null,
+  });
+  const home = await h.call('/?welcome=1');
+  assert.match(home.text, /Thanks! Your link is open and taking bookings\./);
+  assert.doesNotMatch(home.text, /opens as soon as Stripe confirms/);
+});
+
 test('when Stripe cannot say how a checkout went, no second checkout starts', async () => {
   const h = hosted();
   await signedUp(h);
