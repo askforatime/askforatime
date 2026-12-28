@@ -30,6 +30,19 @@ function calendarServer(url, req) {
     '</prop><status>HTTP/1.1 200 OK</status></propstat></response>';
   if (url.hostname === 'team.example.test')
     return new Response('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n');
+  if (url.hostname === 'login.microsoftonline.com')
+    return Response.json({
+      access_token: 'ms',
+      refresh_token: 'ms-refresh',
+      id_token: 'x.' + btoa(JSON.stringify({ tid: '9188040d-6c67-4c5b-b112-36a304b66dad' })) + '.x',
+      token_type: 'Bearer',
+      expires_in: 3600,
+      scope: 'User.Read Calendars.ReadBasic',
+    });
+  if (url.pathname === '/v1.0/me') return Response.json({ id: 'ms-1', mail: 'sam@office.test' });
+  if (url.pathname === '/v1.0/me/calendars')
+    return Response.json({ value: [{ id: 'cal-A', name: 'Calendar' }] });
+  if (url.hostname === 'graph.microsoft.com') return Response.json({ value: [] });
   if (!url.hostname.endsWith('icloud.com')) return null;
   if (req.headers.get('Authorization') !== 'Basic ' + btoa('sam@icloud.test:abcd-efgh-ijkl-mnop'))
     return new Response('', { status: 401 });
@@ -87,6 +100,8 @@ test(
         HOSTED_KEY: btoa('h'.repeat(32)),
         GOOGLE_CLIENT_ID: 'client',
         GOOGLE_CLIENT_SECRET: 'secret',
+        MICROSOFT_CLIENT_ID: 'ms-client',
+        MICROSOFT_CLIENT_SECRET: 'ms-secret',
         STRIPE_WEBHOOK_SECRET: 'whsec_test',
         RESEND_API_KEY: 're_test',
         MAIL_FROM: 'tim@askforatime.test',
@@ -218,7 +233,23 @@ test(
         (await mf.dispatchFetch(APP + '/', { headers: { Cookie: session } })).text();
       await post('apple', { account: 'sam@icloud.test', password: 'abcd-efgh-ijkl-mnop' });
       await post('feed', { link: 'webcal://team.example.test/b.ics', name: 'Fixtures' });
+      const consent = await mf.dispatchFetch(APP + '/calendars/microsoft', {
+        method: 'POST',
+        redirect: 'manual',
+        headers: { Cookie: session, Origin: APP },
+      });
+      await consent.text();
+      const asked = new URL(consent.headers.get('location'));
+      const returned = await mf.dispatchFetch(
+        APP + '/auth/microsoft?code=c&state=' + asked.searchParams.get('state'),
+        {
+          redirect: 'manual',
+          headers: { Cookie: session + '; ' + consent.headers.get('set-cookie').split(';')[0] },
+        },
+      );
+      assert.equal(returned.status, 303, await returned.text());
       const connected = await account();
+      assert.match(connected, /sam@office\.test/);
       assert.match(connected, /sam@icloud\.test/);
       assert.match(connected, /value="\/1\/calendars\/team\/" checked/);
       const connection = connected.match(/name="id" value="([0-9a-f]{12})"/)[1];
