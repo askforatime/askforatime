@@ -9,14 +9,9 @@ import {
 } from './remote.js';
 import { AppleCalendars } from './apple.js';
 import { CalendarFeed } from './feed.js';
+import { OutlookCalendars } from './outlook.js';
 
 const google = 'https://www.googleapis.com';
-const graph = 'https://graph.microsoft.com/v1.0';
-
-function graphTime(t) {
-  if (t?.timeZone !== 'UTC' || !t.dateTime) throw Error('Incomplete calendar time');
-  return t.dateTime.replace(/Z$/, '') + 'Z';
-}
 
 /**
  * When the owner is busy, read from every configured Google calendar group, Outlook mailbox,
@@ -70,47 +65,11 @@ export class Availability {
         }),
       ),
       ...this.owner.outlook.map((mailbox) =>
-        (async () => {
-          const token = await this.tokens.token('outlook', mailbox.mailbox);
-          const calendar = mailbox.calendar_id
-            ? '/calendars/' + encodeURIComponent(mailbox.calendar_id)
-            : '';
-          let url =
-            graph +
-            '/users/' +
-            encodeURIComponent(mailbox.mailbox) +
-            calendar +
-            '/calendarView?' +
-            new URLSearchParams({
-              startDateTime: iso(from),
-              endDateTime: iso(to),
-              $select: 'start,end,isCancelled,showAs',
-              $top: '250',
-            });
-          const busy = [],
-            seen = new Set();
-          while (url) {
-            if (
-              new URL(url).origin !== 'https://graph.microsoft.com' ||
-              seen.has(url) ||
-              seen.size >= 100
-            )
-              throw Error('Incomplete calendar pages');
-            seen.add(url);
-            const page = await request(url, {
-              token,
-              headers: { Prefer: 'outlook.timezone="UTC"' },
-            });
-            if (!Array.isArray(page.value)) throw Error('Missing calendar');
-            for (const item of page.value)
-              if (item.isCancelled !== true && item.showAs !== 'free')
-                busy.push(interval(graphTime(item.start), graphTime(item.end)));
-            url = page['@odata.nextLink'];
-          }
-          return busy;
-        })().catch((e) => {
-          throw availabilityError(e, 'microsoft');
-        }),
+        new OutlookCalendars(mailbox, () => this.tokens.token('outlook', mailbox.mailbox))
+          .busy(from, to)
+          .catch((e) => {
+            throw availabilityError(e, 'microsoft');
+          }),
       ),
       ...this.apple.map((account) =>
         account.busy(from, to).catch((e) => {

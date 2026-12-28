@@ -28,7 +28,9 @@ train AI models, and you can delete everything at any time.
   sign-in. They make your account, so there is no password to keep.
 - **Your free and busy times** for the calendars you choose. From Google we see only the start and end of
   each busy block, never titles, descriptions, attendees or locations of your other events.
-- **The other calendars you connect**, if you do. For an Apple account, its email address, the
+- **The other calendars you connect**, if you do. For a Microsoft account, its email address,
+  account ID, the names of its calendars and an encrypted key that shows us when you are busy,
+  not what your meetings are about. For an Apple account, its email address, the
   names of its calendars and the app-specific password you make for us. For a calendar link, the
   link and the name you give it. Apple and calendar links send us whole events, not only busy
   times. We work out when you are busy from them and never store the events. A link's events can
@@ -125,7 +127,8 @@ don't sell or rent personal information, and we don't share it for cross-context
 - Your account, settings, bookings and calendar key: as long as your account is open. Delete
   your account and we delete them, and the calendar key, within 30 days. Removing Ask for a time
   from your Google account's [third-party connections](https://myaccount.google.com/connections)
-  revokes the key at once.
+  revokes the key at once. For Microsoft, remove it at [My Apps](https://myapps.microsoft.com/) or, for a
+  personal account, at [your app permissions](https://account.live.com/consent/Manage).
 - A booking hold that nobody confirms lapses on its own and keeps no calendar event.
 - Billing records: Stripe keeps them as long as the law requires.
 - The early list: until the hosted service opens and we send the one email, or until you leave.

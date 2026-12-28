@@ -34,15 +34,17 @@ export class OAuthGrants {
     const g = this.grants[key],
       googleAccount = provider === 'google';
     const client = this.clients[googleAccount ? 'google' : 'microsoft'];
+    // One app can serve many organizations; then each grant names the one it came from.
+    const tenant = g?.tenant ?? client.tenant_id;
     const authority = googleAccount
       ? oauth
-      : 'https://login.microsoftonline.com/' + client.tenant_id + '/oauth2/v2.0/token';
+      : 'https://login.microsoftonline.com/' + tenant + '/oauth2/v2.0/token';
     if (
       !g?.refresh ||
       !g.subject ||
       g.client !== client.client_id ||
       g.authority !== authority ||
-      (!googleAccount && !/^[0-9a-f-]{36}$/i.test(client.tenant_id))
+      (!googleAccount && !/^[0-9a-f-]{36}$/i.test(tenant))
     )
       throw Error('Unexpected grant');
     const { signing, storage } = await this.keys;
@@ -54,7 +56,7 @@ export class OAuthGrants {
       client_id: client.client_id,
       refresh_token: refresh,
     });
-    if (googleAccount) fields.set('client_secret', client.client_secret);
+    if (client.client_secret) fields.set('client_secret', client.client_secret);
     const result = await request(authority, { method: 'POST', body: fields });
     if (result.refresh_token) {
       const encrypted = await seal(storage, label, result.refresh_token);
@@ -62,7 +64,11 @@ export class OAuthGrants {
     }
     if (!result.access_token || !(result.expires_in > 0) || lower(result.token_type) !== 'bearer')
       throw Error('Incomplete grant');
-    const scopes = new Set((result.scope ?? g.scopes.join(' ')).split(' '));
+    const scopes = new Set(
+      (result.scope ?? g.scopes.join(' '))
+        .split(' ')
+        .map((s) => s.replace(/^https:\/\/graph\.microsoft\.com\//i, '')),
+    );
     if (googleAccount && scopes.has('email'))
       scopes.add('https://www.googleapis.com/auth/userinfo.email');
     if (!g.scopes.every((s) => scopes.has(s))) throw Error('Grant scope mismatch');

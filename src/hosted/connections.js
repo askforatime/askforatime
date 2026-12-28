@@ -3,15 +3,17 @@ import { Availability } from '../core/providers/availability.js';
 import { AppleCalendars } from '../core/providers/apple.js';
 import { feedAddress } from '../core/providers/feed.js';
 import { OAuthGrants } from '../core/providers/grants.js';
+import { OutlookCalendars } from '../core/providers/outlook.js';
 import { lower } from '../core/providers/remote.js';
 import { GOOGLE_BUSY_SCOPES, GOOGLE_SCOPES } from './google.js';
+import { MICROSOFT_SCOPES, tokenAddress } from './microsoft.js';
 
 const WEEK = 7 * 86400000;
 /** The most calendars one owner can connect, so a page of times never waits on hundreds. */
 export const MAX_CONNECTIONS = 20;
 const GOOGLE_TOKEN = 'https://oauth2.googleapis.com/token';
 
-export const Kind = { Google: 'google', Apple: 'apple', Feed: 'feed' };
+export const Kind = { Google: 'google', Microsoft: 'outlook', Apple: 'apple', Feed: 'feed' };
 /** Why a calendar was not connected. The account page has the words for each. */
 export const Problem = {
   Unreadable: 'unreadable',
@@ -63,6 +65,31 @@ export class Connections {
       calendars: known?.calendars ?? [],
       secret: refresh,
     });
+  }
+  /** Adds a Microsoft account with every calendar it holds, or renews the access of one here. */
+  async addMicrosoft({ subject, tenant, email, refresh }) {
+    const known = this.list.find((c) => c.kind === Kind.Microsoft && c.subject === subject);
+    const connection = {
+      ...known,
+      kind: Kind.Microsoft,
+      name: email,
+      subject,
+      tenant,
+      account: email,
+      skip: known?.skip ?? [],
+      secret: refresh,
+    };
+    try {
+      const tokens = await this.tokens(this.grants([connection], [refresh]));
+      const items = await new OutlookCalendars({ mailbox: email }).list(
+        await tokens.token('outlook', email),
+      );
+      connection.items = items.map(({ id, name }) => ({ name, path: id }));
+    } catch (error) {
+      console.error('Calendar not connected:', error?.diagnostic ?? error?.name);
+      return { problem: Problem.Unreadable };
+    }
+    return this.keep(connection);
   }
   /** Adds one more calendar, by its ID, to the main Google account or a connected one. */
   async addGoogleCalendar(account, calendar) {
@@ -131,12 +158,10 @@ export class Connections {
       secret: url.href,
     });
   }
-  /** Which calendars of an Apple account count: those in `paths`. New ones always count. */
+  /** Which calendars of an Apple or Microsoft account count: those in `paths`. New ones always count. */
   choose(id, paths) {
     this.change(id, (c) =>
-      c.kind === Kind.Apple
-        ? { ...c, skip: c.items.map((i) => i.path).filter((p) => !paths.includes(p)) }
-        : c,
+      c.items ? { ...c, skip: c.items.map((i) => i.path).filter((p) => !paths.includes(p)) } : c,
     );
   }
   /**
@@ -157,9 +182,20 @@ export class Connections {
     }
     const grant = connection.kind === Kind.Google ? await this.secretOf(connection) : null;
     this.owner.update({ connections: this.list.filter((c) => c.id !== id) });
+    this.forgetGrant(connection);
     return grant && { subject: connection.subject, refresh: grant };
   }
 
+  /** Deletes the newer grant a provider handed out while the calendar was connected. */
+  forgetGrant({ kind, account }) {
+    if (kind !== Kind.Google && kind !== Kind.Microsoft) return;
+    const prefix = kind + ':' + account + ':';
+    this.owner.storage.sql.exec(
+      'DELETE FROM grants WHERE substr(label,1,?)=?',
+      prefix.length,
+      prefix,
+    );
+  }
   get count() {
     const extra = (c) => c.calendars?.length ?? 0;
     return this.list.reduce((n, c) => n + 1 + extra(c), 0) + extra(this.owner.record);
@@ -184,28 +220,29 @@ export class Connections {
     this.owner.clearHealth(sourceOf(entry));
     return {};
   }
-  /** Tries to read the coming week. Returns why it couldn't, or nothing. */
-  async unreadable(config, grants) {
+  /** The owner's access tokens, with `grants` added to the ones already kept. */
+  async tokens(grants) {
     const { owner } = this,
       settings = await owner.settings();
     await owner.app(); // Makes the table a rotated grant is kept in.
-    const tokens = new OAuthGrants(
+    return new OAuthGrants(
       {
         ...settings,
-        OAUTH_GRANTS_JSON: JSON.stringify({
-          ...JSON.parse(settings.OAUTH_GRANTS_JSON),
-          ...grants,
-        }),
+        OAUTH_GRANTS_JSON: JSON.stringify({ ...JSON.parse(settings.OAUTH_GRANTS_JSON), ...grants }),
       },
       owner.storage.sql,
       owner.keys(owner.record.id),
     );
+  }
+  /** Tries to read the coming week. Returns why it couldn't, or nothing. */
+  async unreadable(config, grants) {
+    const tokens = await this.tokens(grants);
     const now = Date.now();
     try {
       await new Availability(
         { google: [], outlook: [], ...config },
         tokens,
-        owner.record.settings.zone,
+        this.owner.record.settings.zone,
       ).busy(now, now + WEEK);
     } catch (error) {
       console.error('Calendar not connected:', error?.diagnostic ?? error?.name);
@@ -221,6 +258,7 @@ export class Connections {
         account: c.account,
         calendars: [c.account, ...c.calendars].map((calendar_id) => ({ calendar_id })),
       })),
+      outlook: of(Kind.Microsoft).map(([c]) => ({ mailbox: c.account, skip: c.skip })),
       apple: of(Kind.Apple).map(([c, password]) => ({
         account: c.account,
         password,
@@ -229,20 +267,30 @@ export class Connections {
       feeds: of(Kind.Feed).map(([c, url]) => ({ url, id: c.id })),
     };
   }
-  /** The Google connections' grants as OAUTH_GRANTS_JSON names them. */
+  /** The Google and Microsoft connections' grants as OAUTH_GRANTS_JSON names them. */
   grants(list, secrets) {
+    const { env } = this.owner;
     return Object.fromEntries(
       list
         .map((c, i) => [c, secrets[i]])
-        .filter(([c]) => c.kind === Kind.Google)
+        .filter(([c]) => c.kind === Kind.Google || c.kind === Kind.Microsoft)
         .map(([c, refresh]) => [
-          'google:' + c.account,
+          sourceOf(c),
           {
             subject: c.subject,
-            client: this.owner.env.GOOGLE_CLIENT_ID,
-            authority: GOOGLE_TOKEN,
             refresh,
-            scopes: GOOGLE_BUSY_SCOPES,
+            ...(c.kind === Kind.Google
+              ? {
+                  client: env.GOOGLE_CLIENT_ID,
+                  authority: GOOGLE_TOKEN,
+                  scopes: GOOGLE_BUSY_SCOPES,
+                }
+              : {
+                  client: env.MICROSOFT_CLIENT_ID,
+                  tenant: c.tenant,
+                  authority: tokenAddress(c.tenant),
+                  scopes: MICROSOFT_SCOPES,
+                }),
           },
         ]),
     );

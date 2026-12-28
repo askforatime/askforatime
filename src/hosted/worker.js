@@ -7,6 +7,7 @@ import { Console } from './console.js';
 import { AppCodes } from './devices.js';
 import { Directory } from './directory.js';
 import { GoogleSignIn } from './google.js';
+import { MicrosoftConsent } from './microsoft.js';
 import { nameOfHost } from './names.js';
 import { HostedOwner } from './owner.js';
 import { Sessions } from './session.js';
@@ -133,6 +134,14 @@ export default {
           clientSecret: env.GOOGLE_CLIENT_SECRET,
           redirect: origin + '/auth/google',
         }),
+        microsoft:
+          env.MICROSOFT_CLIENT_ID &&
+          env.MICROSOFT_CLIENT_SECRET &&
+          new MicrosoftConsent({
+            clientId: env.MICROSOFT_CLIENT_ID,
+            clientSecret: env.MICROSOFT_CLIENT_SECRET,
+            redirect: origin + '/auth/microsoft',
+          }),
         billing: new Billing({
           secretKey: env.STRIPE_SECRET_KEY,
           webhookSecret: env.STRIPE_WEBHOOK_SECRET,
