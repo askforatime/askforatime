@@ -135,6 +135,7 @@ export default {
         }),
         microsoft:
           env.MICROSOFT_CLIENT_ID &&
+          env.MICROSOFT_CLIENT_SECRET &&
           new MicrosoftConsent({
             clientId: env.MICROSOFT_CLIENT_ID,
             clientSecret: env.MICROSOFT_CLIENT_SECRET,
