@@ -35,11 +35,17 @@ export function legal() {
   });
 }
 
+/** The support page, docs/support.md, served at /support/. Apple's review reads it. */
+function support() {
+  const { meta, body } = frontMatter(readFileSync(join(root, 'docs/support.md'), 'utf8'));
+  return { slug: 'support', mood: 'asking', ...meta, body };
+}
+
 /** Where a link written for GitHub goes on the site. */
 export function siteLink(href) {
   if (/^(https?:|mailto:|#)/.test(href)) return href;
   const [path, hash = ''] = href.split('#'),
-    guide = /^(?:\.\/)?([a-z-]+)\.md$/.exec(path)?.[1];
+    guide = /^(?:\.\/|guides\/|legal\/)?([a-z-]+)\.md$/.exec(path)?.[1];
   if (guide && GUIDES.some((g) => g.slug === guide))
     return '/guides/' + guide + '/' + (hash ? '#' + hash : '');
   if (guide && LEGAL.some((l) => l.slug === guide))
@@ -131,7 +137,8 @@ function guideIndex(all) {
   });
 }
 
-function legalPage(doc) {
+/** One readable column: the privacy policy, the terms and the support page. */
+function columnPage(doc) {
   const { html } = render(doc.body, { link: siteLink });
   return page({
     title: doc.title,
@@ -139,14 +146,14 @@ function legalPage(doc) {
     path: '/' + doc.slug + '/',
     body:
       '<div class="guide-head"><div class="wrap">' +
-      tim('checking', 120) +
+      tim(doc.mood || 'checking', 120) +
       '<div class="lead"><h1>' +
       esc(doc.title) +
       '</h1><p class="big">' +
       esc(doc.description) +
-      '</p><p class="crumbs">Last updated ' +
-      esc(doc.updated) +
-      '</p></div></div></div>' +
+      '</p>' +
+      (doc.updated ? '<p class="crumbs">Last updated ' + esc(doc.updated) + '</p>' : '') +
+      '</div></div></div>' +
       '<div class="wrap legal"><article class="prose">' +
       html +
       '</article></div>',
@@ -258,7 +265,8 @@ export function files() {
       _headers: HEADERS,
       ...earlyList(),
     };
-  for (const l of legal()) out[l.slug + '/index.html'] = legalPage(l);
+  for (const l of legal()) out[l.slug + '/index.html'] = columnPage(l);
+  out['support/index.html'] = columnPage(support());
   for (const g of all) {
     out['guides/' + g.slug + '/index.html'] = guidePage(g, all);
     out['guides/' + g.slug + '.md'] = g.source;

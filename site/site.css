@@ -187,6 +187,9 @@ footer .cols {
   gap: 32px 64px;
   justify-content: space-between;
 }
+footer .fine {
+  margin-top: 32px;
+}
 footer .logo {
   font-size: 22px;
   margin-bottom: 6px;
@@ -740,7 +743,7 @@ h1.small {
   }
 }
 
-/* Privacy and terms: one readable column */
+/* Privacy, terms and support: one readable column */
 .legal {
   max-width: 760px;
   padding-top: 48px;

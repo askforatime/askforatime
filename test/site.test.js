@@ -116,3 +116,24 @@ test('every page links the privacy policy and terms that Google verification rea
   assert.doesNotMatch(privacy, /gmail\.send/, 'the hosted service sends mail itself');
   assert.match(site['terms/index.html'], /href="\/privacy\/"/);
 });
+
+test('the support page says how to get help and who makes Tim, and every page leads to it', () => {
+  const support = site['support/index.html'];
+  assert.ok(support, 'there is no support page');
+  const article = /<article[^>]*>([\s\S]*)<\/article>/.exec(support)[1];
+  for (const href of [
+    'mailto:hello@askforatime.com',
+    '/guides/hosted/',
+    '/guides/self-host/',
+    '/privacy/',
+    '/terms/',
+  ])
+    assert.ok(article.includes('href="' + href + '"'), 'the support page does not link ' + href);
+  assert.match(article, /made by Novak Web Solutions, LLC, Texas\./);
+  for (const [path, html] of Object.entries(site)) {
+    if (!path.endsWith('.html')) continue;
+    const footer = /<footer[\s\S]*<\/footer>/.exec(html)[0];
+    assert.match(footer, /href="\/support\/"/, path);
+    assert.match(footer, /© 2026 Novak Web Solutions, LLC/, path);
+  }
+});
