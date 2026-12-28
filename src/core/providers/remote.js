@@ -47,6 +47,8 @@ export class RemoteError extends Error {
     this.diagnostic = [stage, status, reason].join('/');
   }
 }
+/** Apple's calendar hosts, the only ones an Apple password may be sent to. */
+export const isApple = (hostname) => /(^|\.)icloud\.com(\.cn)?$/.test(hostname);
 function stageOf(url) {
   const { hostname, pathname } = new URL(url);
   if (hostname === 'oauth2.googleapis.com') return 'google-refresh';
@@ -54,6 +56,7 @@ function stageOf(url) {
   if (hostname === 'openidconnect.googleapis.com') return 'google-identity';
   if (hostname === 'graph.microsoft.com')
     return pathname.endsWith('/me') ? 'microsoft-identity' : 'microsoft-availability';
+  if (isApple(hostname)) return 'apple-availability';
   if (hostname === 'www.googleapis.com' && pathname.endsWith('/freeBusy'))
     return 'google-availability';
   return 'provider-write';
@@ -70,6 +73,11 @@ const validations = new Map([
   ['Incomplete calendar time', 'time-format'],
   ['Invalid busy interval', 'busy-range'],
   ['Incomplete calendar pages', 'pagination'],
+  ['Incomplete calendar text', 'incomplete-calendar-text'],
+  ['Unknown calendar time zone', 'unknown-zone'],
+  ['Unsupported calendar rule', 'unsupported-rule'],
+  ['Incomplete calendar list', 'incomplete-calendar-list'],
+  ['Invalid calendar address', 'calendar-address'],
 ]);
 export function availabilityError(error, provider) {
   if (error instanceof RemoteError) return error;
@@ -150,6 +158,45 @@ export async function request(url, { method = 'GET', token, body, headers = {} }
     return await response.json();
   } catch {
     throw new RemoteError(response.status, stage, 'invalid-json');
+  }
+}
+/**
+ * Fetches text, for the calendars that don't speak JSON. The deadline and the size limit cover
+ * the whole body. A redirect is returned, not followed: its `location` is for the caller to check.
+ */
+export async function requestText(url, { method = 'GET', headers = {}, body, stage, limit = 8e6 }) {
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(url, {
+      method,
+      headers,
+      body,
+      redirect: 'manual',
+      signal: controller.signal,
+    });
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
+      return { location: response.headers.get('Location') ?? '' };
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new RemoteError(response.status, stage, 'rejected');
+    }
+    const decoder = new TextDecoder();
+    let text = '',
+      size = 0;
+    for await (const chunk of response.body ?? []) {
+      size += chunk.byteLength;
+      if (size > limit) throw new RemoteError(response.status, stage, 'too-large');
+      text += decoder.decode(chunk, { stream: true });
+    }
+    return { text: text + decoder.decode() };
+  } catch (error) {
+    if (error instanceof RemoteError) throw error;
+    throw new RemoteError(0, stage, transportReason(error));
+  } finally {
+    clearTimeout(deadline);
   }
 }
 export function interval(start, end) {

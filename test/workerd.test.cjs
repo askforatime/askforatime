@@ -22,6 +22,18 @@ test(
         destination: account,
         google: [{ account, calendars: [{ calendar_id: account }] }],
         outlook: [{ mailbox: outlook }],
+        feeds: [{ url: 'webcal://feed.example.test/a.ics' }],
+      }),
+      POLICY_JSON: JSON.stringify({
+        owner_zone: 'America/Chicago',
+        defaults: {
+          weekly_hours: { mon: [['09:00', '17:00']] },
+          horizon_days: 30,
+          notice_minutes: 0,
+          buffer_before_minutes: 0,
+          buffer_after_minutes: 0,
+        },
+        event_types: { intro: { minutes: 30, step_minutes: 30, title: 'Intro' } },
       }),
       OAUTH_CLIENTS_JSON: JSON.stringify({
         google: { client_id: 'google-test', client_secret: 'stub' },
@@ -61,7 +73,12 @@ test(
       'core/providers/remote.js',
       'core/providers/grants.js',
       'core/providers/availability.js',
+      'core/providers/apple.js',
+      'core/providers/feed.js',
       'core/providers/google-calendar.js',
+      'core/event-types.js',
+      'core/icalendar.js',
+      'core/xml.js',
       'core/providers/mail.js',
       'core/providers/resend.js',
       'core/schedule.js',
@@ -113,6 +130,10 @@ test(
         if (host === 'graph.microsoft.com' && url.pathname === '/v1.0/me')
           return Response.json({ id: 'm', mail: outlook });
         if (host === 'graph.microsoft.com') return Response.json({ value: [] });
+        if (host === 'feed.example.test')
+          return new Response(
+            'BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;TZID=Europe/Madrid:20270115T090000\nDURATION:PT1H\nEND:VEVENT\nEND:VCALENDAR',
+          );
         if (host === 'www.googleapis.com') {
           const { timeMin, timeMax } = await req.json();
           return Response.json({ timeMin, timeMax, calendars: { [account]: { busy: [] } } });
@@ -126,7 +147,7 @@ test(
     try {
       const success = await mf.dispatchFetch('https://service.example.test/');
       assert.equal(success.status, 200);
-      assert.deepEqual(await success.json(), []);
+      assert.deepEqual(await success.json(), [[1800000000000, 1800003600000]]);
       assert.equal(formCalls, 2);
       redirect = true;
       const failed = await mf.dispatchFetch('https://service.example.test/');
