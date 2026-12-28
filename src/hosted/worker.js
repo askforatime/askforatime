@@ -60,8 +60,9 @@ export class OwnerCalendar extends DurableObject {
   connectedSubjects() {
     return this.owner.connectedSubjects();
   }
-  connect(kind, details) {
-    return this.owner.connect(kind, details);
+  // Not named `connect`: on a Durable Object stub that opens a socket instead of calling this.
+  connectCalendar(kind, details) {
+    return this.owner.connectCalendar(kind, details);
   }
   chooseCalendars(id, paths) {
     this.owner.chooseCalendars(id, paths);
