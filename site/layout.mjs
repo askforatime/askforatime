@@ -70,8 +70,8 @@ export function footer() {
     EARLY_LIST +
     '">Early list</a>' +
     LEGAL.map((l) => '<a href="/' + l.slug + '/">' + l.short + '</a>').join('') +
-    '</nav>' +
-    '</div></footer>'
+    '<a href="/support/">Support</a></nav>' +
+    '</div><p class="wrap fine">© 2026 Novak Web Solutions, LLC</p></footer>'
   );
 }
 

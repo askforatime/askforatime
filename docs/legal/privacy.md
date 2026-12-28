@@ -1,7 +1,7 @@
 ---
 title: Privacy policy
 description: What the hosted Ask for a time collects, why, who helps us run it, and how to get your data deleted.
-updated: 19 December 2026
+updated: 28 December 2026
 ---
 
 # Privacy policy
@@ -10,7 +10,7 @@ Ask for a time gives you a booking link that people and their AI assistants can 
 with you. This policy covers the hosted service at askforatime.com and the people it touches: the
 owners who have a link, the guests who book with them, and anyone who joins our early list.
 
-Ask for a time is run by Novak Web Solutions LLC ("NWS", "we", "us").
+Ask for a time is run by Novak Web Solutions, LLC ("NWS", "we", "us").
 
 If you run Ask for a time yourself from the open-source template, your copy runs in your own
 Cloudflare account and we never see its data. This policy does not apply to it.
