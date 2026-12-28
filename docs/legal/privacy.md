@@ -15,7 +15,8 @@ Ask for a time is run by Novak Web Solutions, LLC ("NWS", "we", "us").
 If you run Ask for a time yourself from the open-source template, your copy runs in your own
 Cloudflare account and we never see its data. This policy does not apply to it.
 
-The short version: Tim looks at when you are busy, never at what your meetings are about. He
+The short version: Tim looks for when you are busy, and never keeps or shares what your meetings
+are about. He
 touches only the calendar events he created. We don't sell data, show ads or use your data to
 train AI models, and you can delete everything at any time.
 
@@ -25,11 +26,16 @@ train AI models, and you can delete everything at any time.
 
 - **Your Google account basics:** your name, email address and Google account ID, from Google
   sign-in. They make your account, so there is no password to keep.
-- **Your free and busy times** for the calendars you choose. We see only the start and end of
+- **Your free and busy times** for the calendars you choose. From Google we see only the start and end of
   each busy block, never titles, descriptions, attendees or locations of your other events.
+- **The other calendars you connect**, if you do. For an Apple account, its email address, the
+  names of its calendars and the app-specific password you make for us. For a calendar link, the
+  link and the name you give it. Apple and calendar links send us whole events, not only busy
+  times. We work out when you are busy from them and never store the events. A link's events can
+  stay in memory for up to five minutes.
 - **The events Tim creates** for your bookings. Tim reads, changes and cancels only those.
 - **A key to your calendar** (an OAuth refresh token), stored encrypted, so Tim can keep checking
-  your availability while you are away.
+  your availability while you are away. Apple passwords and calendar links are encrypted too.
 - **Your settings:** your link name, your hours, your meeting types and your booking rules.
 - **Billing status:** whether your plan is active and the Stripe customer and subscription IDs
   that tell us so. We never see or store your card.
@@ -90,6 +96,13 @@ including the Limited Use requirements. In particular:
 - No person at Ask for a time reads it, unless you ask us to for support, it is needed for
   security or to comply with law, or it has been aggregated and anonymised for operations.
 
+## Apple calendars
+
+Apple gives other services one way to read an iCloud calendar: an app-specific password that you
+make and can cancel at [account.apple.com](https://account.apple.com/). Such a password could also
+open your iCloud Mail and Contacts. We use it only to read your calendars, send it only to Apple,
+and erase it when you disconnect the account.
+
 ## Who helps us run it
 
 We share data only with the companies that run parts of the service for us, each bound to use it
@@ -99,6 +112,7 @@ only for that job:
 | ---------- | --------------------------------------------------------------- | -------------------------------------------------- |
 | Cloudflare | Hosts the service and stores each owner's data in its own store | Everything above                                   |
 | Google     | Sign-in, calendar and Google Meet                               | Your account basics, availability and Tim's events |
+| Apple      | iCloud calendars, only if you connect them                      | Your Apple email address and the password you made |
 | Microsoft  | Outlook calendar, only if you connect one                       | Your availability                                  |
 | Stripe     | Payments, through Link as merchant of record                    | Your email address, billing details and card       |
 | Resend     | Sends booking emails and the early-list email                   | The email address and the booking details in it    |

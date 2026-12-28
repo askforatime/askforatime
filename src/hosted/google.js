@@ -8,6 +8,9 @@ export const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/calendar.events.owned',
 ];
 
+/** What a further Google account grants: who it is, and when it is busy. Nothing is written there. */
+export const GOOGLE_BUSY_SCOPES = GOOGLE_SCOPES.slice(0, 2);
+
 const AUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN = 'https://oauth2.googleapis.com/token';
 
@@ -25,7 +28,7 @@ export class GoogleSignIn {
     this.redirect = redirect;
   }
   /** Where to send the browser, and the one-time values to keep in a cookie until it returns. */
-  async start(hint) {
+  async start({ hint, scopes = GOOGLE_SCOPES } = {}) {
     const state = random(),
       verifier = random();
     const url = new URL(AUTHORIZE);
@@ -33,7 +36,7 @@ export class GoogleSignIn {
       client_id: this.clientId,
       redirect_uri: this.redirect,
       response_type: 'code',
-      scope: ['openid', 'email', 'profile', ...GOOGLE_SCOPES.slice(1)].join(' '),
+      scope: ['openid', 'email', 'profile', ...scopes.slice(1)].join(' '),
       access_type: 'offline',
       // Without select_account Google signs in whoever the browser already knows, with no choice.
       prompt: 'select_account consent',
@@ -49,7 +52,7 @@ export class GoogleSignIn {
    * Trades the code for tokens and reads who signed in. Refuses an answer that lacks a
    * calendar permission or a verified address, so a half-granted account never becomes an owner.
    */
-  async finish(code, verifier) {
+  async finish(code, verifier, scopes = GOOGLE_SCOPES) {
     const tokens = await request(TOKEN, {
       method: 'POST',
       body: new URLSearchParams({
@@ -62,7 +65,7 @@ export class GoogleSignIn {
       }),
     });
     const granted = new Set(String(tokens.scope ?? '').split(' '));
-    const missing = GOOGLE_SCOPES.slice(1).filter((s) => !granted.has(s));
+    const missing = scopes.slice(1).filter((s) => !granted.has(s));
     if (missing.length) return { missing };
     const user = await request('https://openidconnect.googleapis.com/v1/userinfo', {
       token: tokens.access_token,

@@ -4,6 +4,8 @@ import { markup } from '../surfaces/html.js';
 import { Pages } from '../surfaces/pages.js';
 import { AppApi } from './app-api.js';
 import { APP_RETURN, AppCodes } from './devices.js';
+import { calendarProblem, calendarsSection } from './calendars-page.js';
+import { GOOGLE_BUSY_SCOPES, GoogleSignIn } from './google.js';
 import { cookies } from './session.js';
 import { normalName } from './names.js';
 import { DAYS, checkSettings, zoneOf } from './owner.js';
@@ -141,6 +143,17 @@ export class Console {
       case 'POST /key':
         await this.owner(owner).newKey();
         return this.go('/?key=new');
+      case 'POST /calendars/google':
+        return this.signIn('', '', '', true);
+      case 'POST /calendars/calendar':
+      case 'POST /calendars/apple':
+      case 'POST /calendars/feed':
+        return this.connect(owner, url.pathname.split('/')[2], Object.fromEntries(form));
+      case 'POST /calendars/choose':
+        await this.owner(owner).chooseCalendars(form.get('id'), form.getAll('on'));
+        return this.go('/#calendars');
+      case 'POST /calendars/remove':
+        return this.disconnect(owner, form);
       case 'POST /delete':
         return this.delete(owner, form);
     }
@@ -178,21 +191,27 @@ export class Console {
     );
     return this.signIn('', '', app);
   }
-  async signIn(name, zone = '', app = '') {
-    const { url, state, verifier } = await this.google.start();
+  /** `more` connects a further Google account to the signed-in owner instead of signing in. */
+  async signIn(name, zone = '', app = '', more = false) {
+    const { url, state, verifier } = await this.google.start(
+      more ? { scopes: GOOGLE_BUSY_SCOPES } : {},
+    );
     return this.go(
       url,
       OAUTH_COOKIE +
         '=' +
-        [state, verifier, name, encodeURIComponent(zone), app].join('.') +
+        [state, verifier, name, encodeURIComponent(zone), app, more ? 'more' : ''].join('.') +
         '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=900',
     );
   }
   async callback(request, url) {
-    const [state, verifier, wanted, zone, app] = (cookies(request)[OAUTH_COOKIE] ?? '').split('.');
+    const [state, verifier, wanted, zone, app, more] = (cookies(request)[OAUTH_COOKIE] ?? '').split(
+      '.',
+    );
     const clear = OAUTH_COOKIE + '=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0';
     if (!state || url.searchParams.get('state') !== state || !url.searchParams.get('code'))
       return this.go('/', clear);
+    if (more) return this.connectGoogle(request, url.searchParams.get('code'), verifier, clear);
     const who = await this.google.finish(url.searchParams.get('code'), verifier);
     if (who.missing)
       return this.page(
@@ -213,6 +232,29 @@ export class Console {
       await this.owner(id).signIn({ id, name, zone: decodeURIComponent(zone ?? ''), ...who });
     } else await this.owner(id).signIn({ id, ...who });
     return this.go('/', [clear, await this.sessions.cookie(id)]);
+  }
+  async connectGoogle(request, code, verifier, clear) {
+    const id = await this.sessions.owner(request);
+    if (!id) return this.go('/', clear);
+    const who = await this.google.finish(code, verifier, GOOGLE_BUSY_SCOPES);
+    if (who.missing || !who.refresh)
+      return this.withCookie(calendarProblem(this, 'google', 'permission'), clear);
+    return this.withCookie(await this.connect(id, 'google', who), clear);
+  }
+  /** Connects a calendar the owner gave, after it was read once, or says why it couldn't be. */
+  async connect(id, kind, details) {
+    const { problem } = await this.owner(id).connect(kind, details);
+    return problem ? calendarProblem(this, kind, problem) : this.go('/#calendars');
+  }
+  async disconnect(id, form) {
+    const grant = await this.owner(id).disconnect(
+      form.get('id'),
+      form.get('calendar') || undefined,
+    );
+    // Google revokes everything the account gave us, so one that has its own link keeps it.
+    if (grant && !(await this.directory.ownerOfSubject(grant.subject)))
+      await GoogleSignIn.revoke(grant.refresh);
+    return this.go('/#calendars');
   }
   async appCallback(id, who, app, clear) {
     if (!id)
@@ -265,10 +307,10 @@ export class Console {
         markup`<p><strong>Done. Your old owner key no longer works.</strong></p>`);
     const hours = markup`<form method="post" action="/settings"><label>Your name, as guests see it <input name="displayName" value="${record.displayName}" required maxlength="80"></label><label>Time zone <select name="zone" required>${zoneOptions}</select></label><fieldset><legend>Days</legend><div class="chips">${chips('days', DAYS, settings.days, (d) => DAY_NAMES[d])}</div></fieldset><div class="row"><label>From <input type="time" name="start" value="${settings.start}" required></label><label>To <input type="time" name="end" value="${settings.end}" required></label></div><fieldset><legend>Meeting lengths</legend><div class="chips">${chips('lengths', [15, 30, 45, 60], settings.lengths, (m) => m + ' min')}</div></fieldset><button>Save my hours</button></form>`;
     const assistant = markup`<p>Your own AI assistant can manage your bookings with your owner key. Keep it secret, like a password.</p><details><summary>Show my owner key</summary><code class="key" id="owner-key">${record.ownerToken}</code><button type="button" class="quiet" data-copy="owner-key" hidden>Copy</button><form method="post" action="/key"><button class="quiet">Make a new key</button></form><p class="fine">A new key stops the old one from working.</p></details><p><a href="https://askforatime.com/guides/connect-assistants/">How to connect an assistant</a></p>`;
-    const leave = markup`<details><summary>Delete my account</summary><form method="post" action="/delete"><label>Type <code>${record.name}</code> to delete your link, your bookings and Tim’s access to your calendar <input name="confirm" autocomplete="off" required></label><button class="quiet">Delete everything</button></form></details><form method="post" action="/signout"><button class="quiet">Sign out</button></form>`;
+    const leave = markup`<details><summary>Delete my account</summary><form method="post" action="/delete"><label>Type <code>${record.name}</code> to delete your link, your bookings and Tim’s access to your calendars <input name="confirm" autocomplete="off" required></label><button class="quiet">Delete everything</button></form></details><form method="post" action="/signout"><button class="quiet">Sign out</button></form>`;
     return this.page(
       'Your link',
-      markup`${notice}<p class="when"><a href="${link}">${link.replace('https://', '')}</a></p>${plan}${started && markup`<form method="post" action="/pause"><input type="hidden" name="paused" value="${record.paused ? '0' : '1'}"><button class="quiet">${record.paused ? 'Start taking bookings again' : 'Pause my link'}</button></form>`}<hr><h2>Your hours</h2>${hours}<hr><h2>Your assistant</h2>${assistant}<hr>${leave}<script src="/console.js" defer></script>`,
+      markup`${notice}<p class="when"><a href="${link}">${link.replace('https://', '')}</a></p>${plan}${started && markup`<form method="post" action="/pause"><input type="hidden" name="paused" value="${record.paused ? '0' : '1'}"><button class="quiet">${record.paused ? 'Start taking bookings again' : 'Pause my link'}</button></form>`}<hr><h2>Your hours</h2>${hours}<hr>${calendarsSection(await this.owner(id).calendars(), settings.zone)}<hr><h2>Your assistant</h2>${assistant}<hr>${leave}<script src="/console.js" defer></script>`,
       200,
       {
         mood: started && !record.paused ? 'booked' : 'asking',
@@ -331,7 +373,10 @@ export class Console {
     if (form.get('confirm') !== record.name) return this.go('/');
     if (record.billing.subscription && record.billing.status !== 'canceled')
       await this.billing.cancel(record.billing.subscription);
-    await this.owner(id).erase();
+    const keep = [];
+    for (const subject of await this.owner(id).connectedSubjects())
+      if (await this.directory.ownerOfSubject(subject)) keep.push(subject);
+    await this.owner(id).erase(keep);
     await this.directory.forget(id);
     return this.withCookie(
       this.page(

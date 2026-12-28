@@ -148,6 +148,11 @@ export const style =
   '.row{display:flex;gap:.75rem}.row>label{flex:1}[hidden]{display:none!important}' +
   'details{margin:.6rem 0}summary{cursor:pointer;font-weight:700}' +
   'code.key{display:block;margin:.6rem 0 0;padding:.6rem .8rem;overflow-wrap:anywhere;background:#FFF6DC;border:2px dashed #1F2340;border-radius:12px}' +
+  "h3{margin:1rem 0 .2rem;font:800 1.1rem/1.2 'Baloo 2',sans-serif}" +
+  '.calendars{margin:.8rem 0;padding:0;list-style:none}.calendars li{padding:.7rem .9rem;margin:.6rem 0;border:3px solid #1F2340;border-radius:14px}.calendars p{margin:0;overflow-wrap:anywhere}' +
+  '.calendars .fine{white-space:nowrap}.calendars .failing{margin:.5rem 0 0;padding:.5rem .7rem;background:#FFE4E1;border-radius:10px}' +
+  '.calendars button{width:auto;min-height:44px;margin:.7rem 0 0;padding:0 .9rem;font-size:.9rem;box-shadow:none}.calendars button:active{transform:none}' +
+  '.calendars .also{display:flex;justify-content:space-between;align-items:center;gap:.75rem;margin:.6rem 0 0}.calendars .also button{margin:0}' +
   '.nav{display:flex;justify-content:space-between;gap:1rem}hr{margin:1.5rem 0;border:0;border-top:2px dashed #9AA3C7}' +
   'footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.75rem;margin:1rem .25rem;font-size:.85rem;color:#454A6B}' +
   ".brand{display:inline-flex;align-items:center;gap:.4rem;font:800 1rem 'Baloo 2',sans-serif;color:#1F2340}" +

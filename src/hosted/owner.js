@@ -2,8 +2,9 @@ import { BookingApp } from '../app.js';
 import { Branding } from '../core/branding.js';
 import { b64, bytes, keys, seal, unseal } from '../core/crypto.js';
 import { Pages } from '../surfaces/pages.js';
+import { Connections } from './connections.js';
 import { MAX_DEVICES, digest, newDevice, parseDeviceKey, sameText } from './devices.js';
-import { GOOGLE_SCOPES, GoogleSignIn } from './google.js';
+import { GoogleSignIn } from './google.js';
 
 export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 /** Billing states in which a link takes bookings. A failed renewal keeps it open while Stripe retries. */
@@ -90,7 +91,8 @@ export class HostedOwner {
   constructor(storage, env, options = {}) {
     this.storage = storage;
     this.env = env;
-    this.options = options;
+    this.options = { onCalendarsRead: (results) => this.noteHealth(results), ...options };
+    this.connections = new Connections(this);
     this.prepare();
   }
   prepare() {
@@ -112,6 +114,32 @@ export class HostedOwner {
     this.built = null;
     return record;
   }
+  /** The calendars that could not be read last time: { source: { since, reason } }. */
+  get health() {
+    const row = this.storage.sql.exec("SELECT value FROM hosted WHERE key='health'").toArray()[0];
+    return row ? JSON.parse(row.value) : {};
+  }
+  /** Keeps which calendars fail and since when. Written only when that changes. */
+  noteHealth(results) {
+    const before = this.health,
+      after = {};
+    for (const { source, error } of results)
+      if (error)
+        after[source] = {
+          since: before[source]?.since ?? Date.now(),
+          reason: error.diagnostic ?? 'internal',
+        };
+    this.saveHealth(before, after);
+  }
+  clearHealth(source) {
+    const { [source]: _, ...rest } = this.health;
+    this.saveHealth(this.health, rest);
+  }
+  saveHealth(before, after) {
+    const text = JSON.stringify(after);
+    if (text !== JSON.stringify(before))
+      this.storage.sql.exec("INSERT OR REPLACE INTO hosted(key, value) VALUES('health', ?)", text);
+  }
   async keys(owner) {
     return keys(await ownerKey(this.env.HOSTED_KEY, owner));
   }
@@ -127,7 +155,10 @@ export class HostedOwner {
       ? await seal((await this.keys(id)).storage, 'hosted refresh', refresh)
       : existing?.refresh;
     if (!sealed) throw Error('Missing refresh token');
+    this.clearHealth('google:' + email);
     return this.save({
+      // Signed-in phones and connected calendars outlive a new sign-in.
+      ...existing,
       id,
       name: existing?.name ?? name,
       email,
@@ -191,6 +222,28 @@ export class HostedOwner {
     headers.set('Authorization', 'Bearer ' + this.record.ownerToken);
     return new Request(request, { headers });
   }
+  // The account page's calendar actions, by the name the Durable Object exposes them under.
+  calendars() {
+    return this.connections.describe();
+  }
+  connectedSubjects() {
+    return this.connections.list.map((c) => c.subject).filter(Boolean);
+  }
+  /** Connects a calendar of one kind. Returns `{ problem }` when it can't be read. */
+  async connect(kind, details) {
+    if (kind === 'google') return this.connections.addGoogle(details);
+    if (kind === 'calendar')
+      return this.connections.addGoogleCalendar(details.account, details.calendar);
+    if (kind === 'apple') return this.connections.addApple(details.account, details.password);
+    if (kind === 'feed') return this.connections.addFeed(details.link, details.name);
+    throw Error('Unknown calendar kind');
+  }
+  chooseCalendars(id, paths) {
+    this.connections.choose(id, paths);
+  }
+  disconnect(id, calendar) {
+    return this.connections.remove(id, calendar);
+  }
   /** Records what Stripe says about the owner's plan. */
   billing(state) {
     return this.update({ billing: { ...this.record.billing, ...state } });
@@ -208,26 +261,16 @@ export class HostedOwner {
       record.refresh,
     );
     const client = { client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET };
+    const { config, grants } = await this.connections.settings(record, refresh);
     return {
       PUBLIC_ORIGIN: 'https://' + record.name + '.' + env.HOSTED_DOMAIN,
       OWNER_NAME: record.displayName,
       MEETING_TITLE: 'Meeting with ' + record.displayName,
       PRIVACY_URL: env.PRIVACY_URL,
       POLICY_JSON: JSON.stringify(policyOf(record.settings)),
-      OWNER_CONFIG_JSON: JSON.stringify({
-        destination: record.email,
-        google: [{ account: record.email, calendars: [{ calendar_id: record.email }] }],
-      }),
+      OWNER_CONFIG_JSON: JSON.stringify(config),
       OAUTH_CLIENTS_JSON: JSON.stringify({ google: client }),
-      OAUTH_GRANTS_JSON: JSON.stringify({
-        ['google:' + record.email]: {
-          subject: record.subject,
-          client: client.client_id,
-          authority: 'https://oauth2.googleapis.com/token',
-          refresh,
-          scopes: GOOGLE_SCOPES,
-        },
-      }),
+      OAUTH_GRANTS_JSON: JSON.stringify(grants),
       BOOKING_KEY: await ownerKey(env.HOSTED_KEY, record.id),
       OWNER_TOKEN: record.ownerToken,
       SURFACES: 'api,mcp,a2a',
@@ -258,14 +301,18 @@ export class HostedOwner {
     if (this.record) return (await this.app()).alarm();
   }
   /**
-   * Revokes the Google grant, then deletes everything this object holds: the record, the
-   * ledger and the sealed grants.
+   * Revokes the Google grants, then deletes everything this object holds: the record, the
+   * ledger, the connected calendars and the sealed grants. `keep` lists connected Google
+   * accounts that have a link of their own, which revoking would cut off.
    */
-  async erase() {
+  async erase(keep = []) {
     const record = this.record;
     if (record) {
       const { storage } = await this.keys(record.id);
       await GoogleSignIn.revoke(await unseal(storage, 'hosted refresh', record.refresh));
+      for (const c of this.connections.list)
+        if (c.subject && !keep.includes(c.subject))
+          await GoogleSignIn.revoke(await this.connections.secretOf(c));
     }
     this.built = null;
     await this.storage.deleteAll();

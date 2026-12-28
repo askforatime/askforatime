@@ -22,6 +22,7 @@ import { markup } from './surfaces/html.js';
  * @param options.defer keeps work alive after the answer is sent (the Durable Object's waitUntil).
  * @param options.fetch replaces the fetch that reaches Slack, for tests.
  * @param options.fetcher replaces the fetch that reaches Poppy identity providers, for tests.
+ * @param options.onCalendarsRead hears, after each read, which calendars could not be read.
  * @param options.surfaces replaces that catalog, for tests.
  */
 export class BookingApp {
