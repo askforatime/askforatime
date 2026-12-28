@@ -1,5 +1,6 @@
 import { bytes, url64 } from './crypto.js';
 import { Branding } from './branding.js';
+import { EventTypes } from './event-types.js';
 import { lower, request } from './providers/remote.js';
 import { OAuthGrants } from './providers/grants.js';
 import { Availability } from './providers/availability.js';
@@ -33,7 +34,11 @@ export class Providers {
     this.grants = new OAuthGrants(env, sql, keypair);
     // The parts ask for tokens through this.token, so a test can stand in for every grant.
     const tokens = { token: (provider, account) => this.token(provider, account) };
-    this.availability = new Availability(this.owner, tokens);
+    this.availability = new Availability(
+      this.owner,
+      tokens,
+      new EventTypes(JSON.parse(env.POLICY_JSON)).zone,
+    );
     this.calendar = new GoogleCalendar({
       destination: this.destination,
       writer: this.writer,

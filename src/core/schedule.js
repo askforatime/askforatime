@@ -40,6 +40,16 @@ function instant(wall, zone, shiftAcrossGap = false) {
   // forward by the gap so the other weeks remain bookable.
   return shiftAcrossGap ? afterGap : NaN;
 }
+/** The clock reading in `zone` at an instant, held as if it were UTC, to the second. */
+export function wallOf(stamp, zone) {
+  const seconds = ((stamp % MIN) + MIN) % MIN;
+  return breakdown(stamp - seconds, zone) + seconds;
+}
+/** The instant a clock in `zone` shows `wall`. One the clock skips moves forward by the gap. */
+export function instantOf(wall, zone) {
+  const seconds = ((wall % MIN) + MIN) % MIN;
+  return instant(wall - seconds, zone, true) + seconds;
+}
 function minutes(text) {
   if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(text)) throw Error('Invalid weekly hours');
   return Number(text.slice(0, 2)) * 60 + Number(text.slice(3));

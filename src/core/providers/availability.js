@@ -7,6 +7,8 @@ import {
   request,
   RemoteError,
 } from './remote.js';
+import { AppleCalendars } from './apple.js';
+import { CalendarFeed } from './feed.js';
 
 const google = 'https://www.googleapis.com';
 const graph = 'https://graph.microsoft.com/v1.0';
@@ -17,13 +19,16 @@ function graphTime(t) {
 }
 
 /**
- * When the owner is busy, read from every configured Google calendar group and Outlook
- * mailbox. Any source that fails or answers incompletely closes availability.
+ * When the owner is busy, read from every configured Google calendar group, Outlook mailbox,
+ * Apple account and subscribed calendar. Any source that fails or answers incompletely closes availability.
  */
 export class Availability {
-  constructor(owner, tokens) {
+  constructor(owner, tokens, zone) {
     this.owner = owner;
     this.tokens = tokens;
+    const feed = (url) => new CalendarFeed(url, zone);
+    this.apple = (owner.apple ?? []).map((a) => new AppleCalendars(a, zone, feed));
+    this.feeds = (owner.feeds ?? []).map((f) => feed(f.url));
   }
   async busy(from, to) {
     const results = await Promise.allSettled([
@@ -94,6 +99,16 @@ export class Availability {
           return busy;
         })().catch((e) => {
           throw availabilityError(e, 'microsoft');
+        }),
+      ),
+      ...this.apple.map((account) =>
+        account.busy(from, to).catch((e) => {
+          throw availabilityError(e, 'apple');
+        }),
+      ),
+      ...this.feeds.map((feed) =>
+        feed.busy(from, to).catch((e) => {
+          throw availabilityError(e, 'feed');
         }),
       ),
     ]);

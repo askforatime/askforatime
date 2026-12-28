@@ -21,7 +21,9 @@ setup takes about 45 minutes, most of it in Google's console. After that, update
 | A Google account, Gmail or Workspace                 | Bookings land on this calendar, and guests get their emails from this address          |
 | Node.js 22.13 or later, Python 3.9 or later, and git | To run the tests, the calendar connection and `wrangler`                               |
 
-Outlook calendars can be checked for conflicts too. See [Add an Outlook calendar](#add-an-outlook-calendar).
+Outlook, Apple and subscribed calendars can be checked for conflicts too. See
+[Add an Outlook calendar](#add-an-outlook-calendar), [Add an Apple calendar](#add-an-apple-calendar)
+and [Add a subscribed calendar](#add-a-subscribed-calendar).
 
 > Working with an AI coding assistant such as Claude Code? Open a terminal in an empty folder and
 > paste this: _"Clone https://github.com/askforatime/askforatime and follow docs/guides/self-host.md
@@ -252,6 +254,40 @@ python3 scripts/consent/owner_oauth.py --config ~/.askforatime/owner.json --prov
 ```
 
 Then send the updated secrets as in [Change your hours or reconnect a calendar](#change-your-hours-or-reconnect-a-calendar).
+
+## Add an Apple calendar
+
+Tim can check the calendars in your iCloud account, including the ones you subscribe to there.
+Apple has no sign-in for this, so it uses an app-specific password. That password could also open
+your iCloud Mail and Contacts. Tim never does, but keep it as safe as the rest of this folder.
+
+1. At [account.apple.com](https://account.apple.com/), under **Sign-In and Security**, make an
+   **app-specific password** named after your Worker.
+2. Add your account to `owner.json`, then run `chmod 600 ~/.askforatime/owner.json`:
+
+```json
+"apple": [{ "account": "you@icloud.com", "password": "abcd-efgh-ijkl-mnop", "skip": ["Birthdays"] }]
+```
+
+`skip` names the calendars that should not block a time. Leave it out to check them all. Calendars
+kept only on a Mac or phone ("On My Mac") are not in iCloud, so Tim can't see them.
+
+Then send the updated secrets as in [Change your hours or reconnect a calendar](#change-your-hours-or-reconnect-a-calendar).
+Changing your Apple password cancels every app-specific password, so make a new one when you do.
+
+## Add a subscribed calendar
+
+Tim can check any calendar published as a link that starts with `webcal://` or `https://`, such as
+a team's fixtures or a calendar from a program he doesn't know. Add the links to `owner.json`:
+
+```json
+"feeds": [{ "url": "webcal://example.com/fixtures.ics" }]
+```
+
+Tim looks at each link at most every five minutes. An event marked free doesn't block a time. Any
+other event does, so an all-day event closes the whole day.
+
+Tim offers no times at all while any calendar can't be read, so remove one you no longer use.
 
 ## When something goes wrong
 
