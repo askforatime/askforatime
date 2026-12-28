@@ -6,6 +6,7 @@ import { AppCodes } from '../src/hosted/devices.js';
 import { Directory } from '../src/hosted/directory.js';
 import { HostedOwner } from '../src/hosted/owner.js';
 import { Sessions } from '../src/hosted/session.js';
+import { MicrosoftConsent } from '../src/hosted/microsoft.js';
 import { GOOGLE_BUSY_SCOPES, GOOGLE_SCOPES } from '../src/hosted/google.js';
 
 const KEY = btoa('h'.repeat(32));
@@ -15,6 +16,8 @@ const env = {
   HOSTED_DOMAIN: 'askforatime.test',
   GOOGLE_CLIENT_ID: 'client',
   GOOGLE_CLIENT_SECRET: 'secret',
+  MICROSOFT_CLIENT_ID: 'ms-client',
+  MICROSOFT_CLIENT_SECRET: 'ms-secret',
   RESEND_API_KEY: 're_test',
   MAIL_FROM: 'tim@askforatime.test',
 };
@@ -22,12 +25,14 @@ const sam = { subject: 'sub-sam', email: 'sam@example.test', refresh: 'refresh-s
 const work = { subject: 'sub-work', email: 'sam@work.test', refresh: 'refresh-work' };
 const PASSWORD = 'abcd-efgh-ijkl-mnop';
 const people = [sam, work];
+const TENANT = '9188040d-6c67-4c5b-b112-36a304b66dad';
 
 /** Google, iCloud and one calendar link. `down` holds the hosts that fail. */
 function world(t) {
   const down = new Set(),
     revoked = [],
     seen = [];
+  let rotations = 0;
   const xml = (body) =>
     new Response(
       `<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">${body}</multistatus>`,
@@ -48,6 +53,32 @@ function world(t) {
       revoked.push(new URLSearchParams(options.body).get('token'));
       return Response.json({});
     }
+    if (url.hostname === 'login.microsoftonline.com') {
+      const form = new URLSearchParams(options.body);
+      assert.equal(form.get('client_secret'), 'ms-secret');
+      assert.equal(
+        url.pathname.split('/')[1],
+        form.get('grant_type') === 'refresh_token' ? TENANT : 'common',
+      );
+      return Response.json({
+        access_token: 'ms-access',
+        refresh_token: 'ms-refresh-' + ++rotations,
+        id_token: 'x.' + btoa(JSON.stringify({ tid: TENANT })) + '.x',
+        token_type: 'Bearer',
+        expires_in: 3600,
+        scope: 'https://graph.microsoft.com/User.Read Calendars.ReadBasic',
+      });
+    }
+    if (url.pathname === '/v1.0/me')
+      return Response.json({ id: 'ms-1', mail: null, userPrincipalName: 'Sam@Office.test' });
+    if (url.pathname === '/v1.0/me/calendars')
+      return Response.json({
+        value: [
+          { id: 'cal-A', name: 'Calendar' },
+          { id: 'cal-B', name: 'Holidays' },
+        ],
+      });
+    if (url.pathname.endsWith('/calendarView')) return Response.json({ value: [] });
     if (url.hostname === 'oauth2.googleapis.com')
       return Response.json({
         access_token: new URLSearchParams(options.body).get('refresh_token'),
@@ -120,6 +151,11 @@ async function account() {
     directory,
     owner,
     google,
+    microsoft: new MicrosoftConsent({
+      clientId: 'ms-client',
+      clientSecret: 'ms-secret',
+      redirect: APP + '/auth/microsoft',
+    }),
     billing: { periods: ['year'] },
     sessions,
     codes: new AppCodes(KEY),
@@ -294,4 +330,39 @@ test('a connected calendar can only be added by the owner, from the account page
     const signedOut = await a.call('/calendars/' + path, {}, '; __Host-aft=none');
     assert.equal(signedOut.headers.get('Location'), '/', path);
   }
+});
+
+test('a Microsoft account connects with all its calendars, and the owner picks which count', async (t) => {
+  const w = world(t);
+  const a = await account();
+  const start = await a.call('/calendars/microsoft', {});
+  const asked = new URL(start.headers.get('Location'));
+  assert.equal(asked.hostname, 'login.microsoftonline.com');
+  assert.match(asked.searchParams.get('scope'), /Calendars\.ReadBasic$/);
+  const cookie = '; ' + start.headers.getSetCookie()[0].split(';')[0];
+  const state = asked.searchParams.get('state');
+  const back = (query) => a.call('/auth/microsoft?' + query, null, cookie);
+  await back('state=forged&code=c');
+  assert.equal(a.owner.calendars().length, 1);
+  const refused = await back('state=' + state + '&error=access_denied');
+  assert.match(refused.text, /administrator may need to approve/);
+  assert.equal((await back('state=' + state + '&code=c')).headers.get('Location'), '/#calendars');
+  const [, office] = a.owner.calendars();
+  assert.deepEqual(
+    [office.name, ...office.items.map((i) => i.name)],
+    ['sam@office.test', 'Calendar', 'Holidays'],
+  );
+  await a.call('/calendars/choose', { id: office.id, on: 'cal-A' });
+  assert.deepEqual((await a.config()).outlook, [{ mailbox: 'sam@office.test', skip: ['cal-B'] }]);
+  a.owner.billing({ status: 'active' });
+  w.seen.length = 0;
+  const visit = await a.owner.fetch(new Request('https://sam.askforatime.test/30min'));
+  assert.equal(visit.status, 200);
+  const read = w.seen.filter((u) => u.includes('/calendarView'));
+  assert.ok(read.length === 1 && read[0].includes('/me/calendars/cal-A/'));
+  const kept = () => a.owner.storage.sql.exec('SELECT label FROM grants').toArray().length;
+  assert.equal(kept(), 1, 'Microsoft renewed the grant');
+  await a.call('/calendars/remove', { id: office.id });
+  assert.equal(kept(), 0);
+  assert.deepEqual(w.revoked, []);
 });

@@ -227,11 +227,12 @@ export class HostedOwner {
     return this.connections.describe();
   }
   connectedSubjects() {
-    return this.connections.list.map((c) => c.subject).filter(Boolean);
+    return this.connections.list.filter((c) => c.kind === 'google').map((c) => c.subject);
   }
   /** Connects a calendar of one kind. Returns `{ problem }` when it can't be read. */
   async connect(kind, details) {
     if (kind === 'google') return this.connections.addGoogle(details);
+    if (kind === 'microsoft') return this.connections.addMicrosoft(details);
     if (kind === 'calendar')
       return this.connections.addGoogleCalendar(details.account, details.calendar);
     if (kind === 'apple') return this.connections.addApple(details.account, details.password);
@@ -269,7 +270,13 @@ export class HostedOwner {
       PRIVACY_URL: env.PRIVACY_URL,
       POLICY_JSON: JSON.stringify(policyOf(record.settings)),
       OWNER_CONFIG_JSON: JSON.stringify(config),
-      OAUTH_CLIENTS_JSON: JSON.stringify({ google: client }),
+      OAUTH_CLIENTS_JSON: JSON.stringify({
+        google: client,
+        microsoft: {
+          client_id: env.MICROSOFT_CLIENT_ID,
+          client_secret: env.MICROSOFT_CLIENT_SECRET,
+        },
+      }),
       OAUTH_GRANTS_JSON: JSON.stringify(grants),
       BOOKING_KEY: await ownerKey(env.HOSTED_KEY, record.id),
       OWNER_TOKEN: record.ownerToken,
@@ -311,7 +318,7 @@ export class HostedOwner {
       const { storage } = await this.keys(record.id);
       await GoogleSignIn.revoke(await unseal(storage, 'hosted refresh', record.refresh));
       for (const c of this.connections.list)
-        if (c.subject && !keep.includes(c.subject))
+        if (c.kind === 'google' && !keep.includes(c.subject))
           await GoogleSignIn.revoke(await this.connections.secretOf(c));
     }
     this.built = null;

@@ -10,6 +10,8 @@
   //   HOSTED_KEY             32 random bytes, base64. Every owner's booking key and the
   //                          session cookie derive from it; changing it breaks every link.
   //   GOOGLE_CLIENT_SECRET   the "Ask for a time" OAuth client's secret
+  //   MICROSOFT_CLIENT_SECRET  the "Ask for a time" Entra app's secret. With MICROSOFT_CLIENT_ID in
+  //                          vars it turns on Microsoft calendars; without them they stay hidden
   //   STRIPE_SECRET_KEY      a restricted key: Checkout Sessions, Billing Portal, Subscriptions
   //   STRIPE_WEBHOOK_SECRET  the whsec_ of the endpoint https://<APP_HOST>/stripe/webhook
   //   RESEND_API_KEY         a sending-only key for the MAIL_FROM domain

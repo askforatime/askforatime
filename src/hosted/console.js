@@ -12,6 +12,7 @@ import { DAYS, checkSettings, zoneOf } from './owner.js';
 import { planChange } from './stripe.js';
 
 const OAUTH_COOKIE = '__Host-aft-oauth';
+const MICROSOFT_COOKIE = '__Host-aft-microsoft';
 const PLAN = {
   none: 'Not started',
   trialing: 'Trial',
@@ -57,15 +58,27 @@ const date = (seconds) =>
  * the slot picker and the manage link and nothing else.
  *
  * @param parts.directory the Directory (or a stub of its object).
+ * @param parts.microsoft the MicrosoftConsent, or nothing where no Microsoft app is set up.
  * @param parts.owner (id) => the HostedOwner (or a stub of its object) for an owner id.
  */
 export class Console {
-  constructor({ origin, linkDomain, directory, owner, google, billing, sessions, codes }) {
+  constructor({
+    origin,
+    linkDomain,
+    directory,
+    owner,
+    google,
+    microsoft,
+    billing,
+    sessions,
+    codes,
+  }) {
     this.origin = origin;
     this.linkDomain = linkDomain;
     this.directory = directory;
     this.owner = owner;
     this.google = google;
+    this.microsoft = microsoft;
     this.billing = billing;
     this.sessions = sessions;
     this.codes = codes;
@@ -81,7 +94,7 @@ export class Console {
         .get('Content-Security-Policy')
         .replace(
           "form-action 'self'",
-          "form-action 'self' https://accounts.google.com https://checkout.stripe.com https://billing.stripe.com",
+          "form-action 'self' https://accounts.google.com https://login.microsoftonline.com https://checkout.stripe.com https://billing.stripe.com",
         ),
     );
     return response;
@@ -125,6 +138,8 @@ export class Console {
         return this.appSignIn(url);
       case 'GET /auth/google':
         return this.callback(request, url);
+      case 'GET /auth/microsoft':
+        return this.connectMicrosoft(owner, request, url);
       case 'POST /signout':
         return this.go('/', this.sessions.clear());
     }
@@ -145,6 +160,8 @@ export class Console {
         return this.go('/?key=new');
       case 'POST /calendars/google':
         return this.signIn('', '', '', true);
+      case 'POST /calendars/microsoft':
+        return this.startMicrosoft();
       case 'POST /calendars/calendar':
       case 'POST /calendars/apple':
       case 'POST /calendars/feed':
@@ -241,6 +258,27 @@ export class Console {
       return this.withCookie(calendarProblem(this, 'google', 'permission'), clear);
     return this.withCookie(await this.connect(id, 'google', who), clear);
   }
+  async startMicrosoft() {
+    if (!this.microsoft) return this.go('/#calendars');
+    const { url, state, verifier } = await this.microsoft.start();
+    return this.go(
+      url,
+      MICROSOFT_COOKIE +
+        '=' +
+        [state, verifier].join('.') +
+        '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=900',
+    );
+  }
+  async connectMicrosoft(id, request, url) {
+    const [state, verifier] = (cookies(request)[MICROSOFT_COOKIE] ?? '').split('.');
+    const clear = MICROSOFT_COOKIE + '=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0';
+    if (!id || !this.microsoft || !state || url.searchParams.get('state') !== state)
+      return this.go('/', clear);
+    const code = url.searchParams.get('code');
+    const who = code ? await this.microsoft.finish(code, verifier) : { missing: ['consent'] };
+    if (who.missing) return this.withCookie(calendarProblem(this, 'microsoft', 'consent'), clear);
+    return this.withCookie(await this.connect(id, 'microsoft', who), clear);
+  }
   /** Connects a calendar the owner gave, after it was read once, or says why it couldn't be. */
   async connect(id, kind, details) {
     const { problem } = await this.owner(id).connect(kind, details);
@@ -310,7 +348,7 @@ export class Console {
     const leave = markup`<details><summary>Delete my account</summary><form method="post" action="/delete"><label>Type <code>${record.name}</code> to delete your link, your bookings and Tim’s access to your calendars <input name="confirm" autocomplete="off" required></label><button class="quiet">Delete everything</button></form></details><form method="post" action="/signout"><button class="quiet">Sign out</button></form>`;
     return this.page(
       'Your link',
-      markup`${notice}<p class="when"><a href="${link}">${link.replace('https://', '')}</a></p>${plan}${started && markup`<form method="post" action="/pause"><input type="hidden" name="paused" value="${record.paused ? '0' : '1'}"><button class="quiet">${record.paused ? 'Start taking bookings again' : 'Pause my link'}</button></form>`}<hr><h2>Your hours</h2>${hours}<hr>${calendarsSection(await this.owner(id).calendars(), settings.zone)}<hr><h2>Your assistant</h2>${assistant}<hr>${leave}<script src="/console.js" defer></script>`,
+      markup`${notice}<p class="when"><a href="${link}">${link.replace('https://', '')}</a></p>${plan}${started && markup`<form method="post" action="/pause"><input type="hidden" name="paused" value="${record.paused ? '0' : '1'}"><button class="quiet">${record.paused ? 'Start taking bookings again' : 'Pause my link'}</button></form>`}<hr><h2>Your hours</h2>${hours}<hr>${calendarsSection(await this.owner(id).calendars(), settings.zone, { microsoft: !!this.microsoft })}<hr><h2>Your assistant</h2>${assistant}<hr>${leave}<script src="/console.js" defer></script>`,
       200,
       {
         mood: started && !record.paused ? 'booked' : 'asking',

@@ -75,6 +75,7 @@ test(
       'core/providers/availability.js',
       'core/providers/apple.js',
       'core/providers/feed.js',
+      'core/providers/outlook.js',
       'core/providers/google-calendar.js',
       'core/event-types.js',
       'core/icalendar.js',

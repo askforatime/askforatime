@@ -14,8 +14,9 @@ export const GOOGLE_BUSY_SCOPES = GOOGLE_SCOPES.slice(0, 2);
 const AUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN = 'https://oauth2.googleapis.com/token';
 
-const random = (n = 32) => url64(crypto.getRandomValues(new Uint8Array(n)));
-const challenge = async (verifier) => url64(await crypto.subtle.digest('SHA-256', bytes(verifier)));
+export const random = (n = 32) => url64(crypto.getRandomValues(new Uint8Array(n)));
+export const challenge = async (verifier) =>
+  url64(await crypto.subtle.digest('SHA-256', bytes(verifier)));
 
 /**
  * Sign in with Google, which is also calendar consent: one visit to Google makes the account
