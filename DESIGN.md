@@ -13,7 +13,8 @@ this file in the same pull request and say why.
   accounts, no sign-up, no dashboard. A new need is met by an operation, not a screen.
 - **The hosted service bends this for owners only.** A hosted owner signs in with Google (which is
   also calendar consent), pays through Stripe's own pages and has one settings page at
-  my.askforatime.com. Guests still see only the slot picker and the manage link, and an owner's
+  my.askforatime.com. Calendars have a page of their own under it, because an owner may juggle
+  twenty: one line per account, switches that save themselves, and one way to add another. Guests still see only the slot picker and the manage link, and an owner's
   booking service is the same code a self-hoster runs.
 - **The phone apps bend it the same way, for owners only.** An owner's app has three screens of
   its own: Home (what's next and the times to offer), a booking, and Settings. Its settings are
@@ -34,7 +35,7 @@ this file in the same pull request and say why.
   through Resend from the service's own domain, and replies go to the owner. Its only sensitive
   Google scope is `calendar.events.owned`, and only the account bookings go to is asked for it.
 - **Every calendar an owner has counts, or none do.** A time is offered only when it is free in
-  all of them. A calendar that can't be read closes the link, is named on the owner's page, and
+  all of them. A calendar that can't be read closes the link, is named first on the calendars page, and
   after half an hour is one email to the owner,
   because offering a time that is taken is the worse mistake. An Apple calendar needs an
   app-specific password, which can open more than calendars: the page says so before it asks, the

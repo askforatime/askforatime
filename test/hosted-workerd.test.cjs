@@ -227,10 +227,10 @@ test(
         });
         const text = await response.text();
         assert.equal(response.status, 303, path + ': ' + text);
-        assert.equal(response.headers.get('location'), '/#calendars');
+        assert.match(response.headers.get('location'), /^\/calendars(\?open=[0-9a-f]{12})?$/);
       };
       const account = async () =>
-        (await mf.dispatchFetch(APP + '/', { headers: { Cookie: session } })).text();
+        (await mf.dispatchFetch(APP + '/calendars', { headers: { Cookie: session } })).text();
       await post('apple', { account: 'sam@icloud.test', password: 'abcd-efgh-ijkl-mnop' });
       await post('feed', { link: 'webcal://team.example.test/b.ics', name: 'Fixtures' });
       const consent = await mf.dispatchFetch(APP + '/calendars/microsoft', {
@@ -252,7 +252,7 @@ test(
       assert.match(connected, /sam@office\.test/);
       assert.match(connected, /sam@icloud\.test/);
       assert.match(connected, /value="\/1\/calendars\/team\/" checked/);
-      const connection = connected.match(/name="id" value="([0-9a-f]{12})"/)[1];
+      const connection = connected.match(/sam@icloud\.test.*?name="id" value="([0-9a-f]{12})"/)[1];
       await post('choose', { id: connection, on: '/1/calendars/home/' });
       assert.doesNotMatch(await account(), /value="\/1\/calendars\/team\/" checked/);
       const all = await mf.dispatchFetch('https://sam.askforatime.test/30min');

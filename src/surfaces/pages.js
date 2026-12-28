@@ -115,12 +115,16 @@ export class Pages {
    * what Tim says as the heading and `mood` how he looks. Plain pages use `title` alone.
    * `refresh` reloads the page after that many seconds, for a state that settles by itself.
    * `preview` is what a chat app shows for a link to it (see previewTags).
+   * `back` (`{ href, label }`) leads to the page above, over a smaller Tim beside his line.
    */
-  page(title, body, status = 200, { mood = 'asking', say, refresh, preview } = {}) {
+  page(title, body, status = 200, { mood = 'asking', say, refresh, preview, back } = {}) {
     const { owner, privacyUrl } = this.brand;
     const privacy = privacyUrl ? link(privacyUrl, 'Booking privacy') : '';
+    const top = back
+      ? markup`<a class="back" href="${back.href}">‹ ${back.label}</a><div class="top">${raw(tim(mood, 76))}<h1>${say ?? title}</h1></div>`
+      : markup`${raw(tim(mood))}<p class="eyebrow">${owner}${say && markup` · ${title}`}</p><h1>${say ?? title}</h1>`;
     const main = this.branded
-      ? markup`<div class="card">${raw(tim(mood))}<p class="eyebrow">${owner}${say && markup` · ${title}`}</p><h1>${say ?? title}</h1>${body}</div><footer><span>${privacy}</span><span class="brand">${raw(face)}ask for a time</span></footer>`
+      ? markup`<div class="card">${top}${body}</div><footer><span>${privacy}</span><span class="brand">${raw(face)}ask for a time</span></footer>`
       : markup`<p>${owner}</p><h1>${title}</h1>${body}${privacy && markup`<footer><p>${privacy}</p></footer>`}`;
     const style = raw(this.branded ? timStyle : plainStyle);
     const name = title + ' · ' + owner;

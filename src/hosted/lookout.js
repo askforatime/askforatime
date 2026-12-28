@@ -91,7 +91,7 @@ export class Lookout {
       origin = 'https://' + env.APP_HOST;
     const letter = unreadableNotice({
       calendars,
-      page: origin + '/#calendars',
+      page: origin + '/calendars',
       zone: record.settings.zone,
       owner: record.displayName,
     });
