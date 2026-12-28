@@ -41,11 +41,15 @@ link.
 - We show the trial length and the renewal date before you pay, and we email you before each
   yearly renewal.
 - You can cancel any time from your settings page. Your link keeps working to the end of the
-  period you paid for. Payments, the $0.99 trial included, are not refunded, except where the law
-  says otherwise.
-- Prices include no tax unless the checkout page says so. If we change the price, we tell you at
-  least 30 days before your next renewal, and you can cancel before it applies.
-- Payments are handled by Stripe, under its own terms. We never see your card.
+  period you paid for. We don't refund payments, the $0.99 trial included, except where the law
+  says otherwise or as the next point describes.
+- Checkout is run by Link, Stripe's payment service, which sells the plan to you as the merchant
+  of record. Your card statement shows LINK.COM, and Link sends your receipts and answers billing
+  questions under its own terms. Link may refund a payment in some cases, such as within 60 days
+  of purchase or during a cooling-off period that consumer law gives you. We never see your card.
+- Sales tax or VAT is added at checkout where it applies, and the checkout page shows it before
+  you pay. If we change the price, we tell you at least 30 days before your next renewal, and you
+  can cancel before it applies.
 
 ## Using it fairly
 
