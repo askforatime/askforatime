@@ -243,7 +243,7 @@ export class Console {
   }
   /** Connects a calendar the owner gave, after it was read once, or says why it couldn't be. */
   async connect(id, kind, details) {
-    const { problem } = await this.owner(id).connect(kind, details);
+    const { problem } = await this.owner(id).connectCalendar(kind, details);
     return problem ? calendarProblem(this, kind, problem) : this.go('/#calendars');
   }
   async disconnect(id, form) {

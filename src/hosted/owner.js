@@ -230,7 +230,7 @@ export class HostedOwner {
     return this.connections.list.map((c) => c.subject).filter(Boolean);
   }
   /** Connects a calendar of one kind. Returns `{ problem }` when it can't be read. */
-  async connect(kind, details) {
+  async connectCalendar(kind, details) {
     if (kind === 'google') return this.connections.addGoogle(details);
     if (kind === 'calendar')
       return this.connections.addGoogleCalendar(details.account, details.calendar);
