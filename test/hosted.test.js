@@ -444,7 +444,33 @@ test('an owner picks a yearly or a monthly plan, and both start with the $0.99 t
     ['pm', 'py'],
   );
   assert.equal(asked[0].line_items[1].price, 'pt');
+  assert.equal(asked[0].managed_payments, undefined);
   assert.deepEqual(new Billing({ yearlyPrice: 'py' }).periods, ['year']);
+});
+
+test('with Managed Payments on, checkout asks Stripe to sell as merchant of record', async () => {
+  const asked = [];
+  const billing = new Billing({
+    yearlyPrice: 'py',
+    trialPrice: 'pt',
+    managedPayments: 'on',
+    origin: APP,
+  });
+  billing.call = async (path, fields) => (
+    asked.push(fields),
+    { id: 'cs_x', url: 'https://checkout.stripe.com/x' }
+  );
+  await billing.checkout('o1', 'a@b.c');
+  const fields = form(asked[0]);
+  assert.equal(fields.get('managed_payments[enabled]'), 'true');
+  const refused = ['automatic_tax', 'payment_method_types', 'customer_update', 'tax_id_collection'];
+  for (const key of fields.keys()) {
+    assert.ok(
+      !refused.some((name) => key.startsWith(name)),
+      key + ' is refused by Managed Payments',
+    );
+  }
+  assert.equal(new Billing({ managedPayments: 'off' }).managedPayments, false);
 });
 
 test('a second Start goes back to the open checkout instead of a new one', async () => {

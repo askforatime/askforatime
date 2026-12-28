@@ -19,6 +19,10 @@ export function form(fields, prefix = '', out = new URLSearchParams()) {
  * yearly (`STRIPE_PRICE_YEARLY`) or monthly (`STRIPE_PRICE_MONTHLY`) subscription that starts
  * with a trial, plus a one-time $0.99 (`STRIPE_PRICE_TRIAL`) charged at checkout. Cancelling and card changes happen in Stripe's
  * billing portal.
+ *
+ * With `STRIPE_MANAGED_PAYMENTS` on, Stripe's Managed Payments sells the plan as merchant of
+ * record (shown to buyers as Link) and works out and files sales tax and VAT. It applies only
+ * to subscriptions started after it is turned on.
  */
 export class Billing {
   constructor({
@@ -28,6 +32,7 @@ export class Billing {
     monthlyPrice,
     trialPrice,
     trialDays,
+    managedPayments,
     origin,
   }) {
     this.secretKey = secretKey;
@@ -36,6 +41,7 @@ export class Billing {
     this.monthlyPrice = monthlyPrice || '';
     this.trialPrice = trialPrice;
     this.trialDays = Number(trialDays) || 30;
+    this.managedPayments = ['on', 'true', '1', true].includes(managedPayments);
     this.origin = origin;
   }
   call(path, fields, method = 'POST') {
@@ -60,6 +66,9 @@ export class Billing {
         1: { price: this.trialPrice, quantity: 1 },
       },
       subscription_data: { trial_period_days: this.trialDays, metadata: { owner } },
+      // Managed Payments refuses automatic_tax, payment_method_types, customer_update and the
+      // like, so the session must never gain them while this is on.
+      managed_payments: this.managedPayments ? { enabled: true } : undefined,
       success_url: this.origin + '/?welcome=1',
       cancel_url: this.origin + '/',
     });

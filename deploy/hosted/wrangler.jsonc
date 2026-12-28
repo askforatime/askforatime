@@ -57,7 +57,9 @@
         "STRIPE_PRICE_YEARLY": "price_1UoWmfQJ21qRMYDuujP8GsDI",
         "STRIPE_PRICE_MONTHLY": "price_1UoWmLQJ21qRMYDu1yMCoMAj",
         "STRIPE_PRICE_TRIAL": "price_1UoWmxQJ21qRMYDuwos59LsU",
-        "TRIAL_DAYS": "30"
+        "TRIAL_DAYS": "30",
+        // Managed Payments on the test copy first.
+        "STRIPE_MANAGED_PAYMENTS": "on"
       },
       "durable_objects": {
         "bindings": [

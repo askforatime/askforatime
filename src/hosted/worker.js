@@ -124,6 +124,7 @@ export default {
           monthlyPrice: env.STRIPE_PRICE_MONTHLY,
           trialPrice: env.STRIPE_PRICE_TRIAL,
           trialDays: env.TRIAL_DAYS,
+          managedPayments: env.STRIPE_MANAGED_PAYMENTS,
           origin,
         }),
       }).fetch(request);

@@ -100,7 +100,7 @@ only for that job:
 | Cloudflare | Hosts the service and stores each owner's data in its own store | Everything above                                   |
 | Google     | Sign-in, calendar and Google Meet                               | Your account basics, availability and Tim's events |
 | Microsoft  | Outlook calendar, only if you connect one                       | Your availability                                  |
-| Stripe     | Payments                                                        | Your email address, billing details and card       |
+| Stripe     | Payments, through Link as merchant of record                    | Your email address, billing details and card       |
 | Resend     | Sends booking emails and the early-list email                   | The email address and the booking details in it    |
 
 Data may be processed in the United States and other countries where these companies operate. We
