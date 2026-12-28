@@ -135,7 +135,12 @@ test('the pictures and fonts in mail are served to any mail client, from the Wor
   const f = fixture({ env: { OWNER_NAME: 'Sam' } });
   const get = (path) => f.app.fetch(new Request(origin + path));
   const files = readdirSync(new URL('../assets/mail/', import.meta.url));
-  assert.deepEqual(files.sort(), KINDS.flatMap((k) => [k + '.gif', k + '.png']).sort());
+  assert.deepEqual(
+    files.sort(),
+    Object.keys(SCENES)
+      .flatMap((k) => [k + '.gif', k + '.png'])
+      .sort(),
+  );
   for (const file of files) {
     const response = await get('/mail/' + file);
     assert.equal(response.status, 200);

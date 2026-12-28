@@ -84,7 +84,7 @@ const spaced = (text) => text.replace(/[\u2009\u202f]/g, ' ');
 
 const CLOCK = { hour: 'numeric', minute: '2-digit' };
 
-function formatter(zone) {
+export function formatter(zone) {
   const make = (options) => new Intl.DateTimeFormat('en-US', { timeZone: zone, ...options });
   return {
     text: (t, options) => spaced(make(options).format(t)),

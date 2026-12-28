@@ -332,6 +332,7 @@ export class Connections {
         kind: Kind.Google,
         name: record.email,
         calendars: record.calendars ?? [],
+        source: 'google:' + record.email,
         failing: health['google:' + record.email]?.since,
       },
       ...this.list.map((c) => ({
@@ -340,6 +341,7 @@ export class Connections {
         name: c.name,
         calendars: c.calendars ?? [],
         items: (c.items ?? []).map((i) => ({ ...i, on: !c.skip.includes(i.path) })),
+        source: sourceOf(c),
         failing: health[sourceOf(c)]?.since,
       })),
     ];

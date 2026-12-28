@@ -47,6 +47,7 @@ Stripe customers to owner ids, so a name is claimed in one place.
 | `src/hosted/app-api.js`        | `/app/`: the JSON the phone apps call for the owner's account, hours, pause and sign-out                                |
 | `src/hosted/connections.js`    | `Connections`: the further Google accounts, Apple accounts and calendar links an owner connects, sealed in their record |
 | `src/hosted/calendars-page.js` | "Calendars I check" on the account page, and its messages                                                               |
+| `src/hosted/lookout.js`        | `Lookout`: emails the owner once when a calendar stays unreadable for half an hour                                      |
 | `src/hosted/names.js`          | Which link names are allowed                                                                                            |
 
 A phone app signs in at `/app/signin` with a PKCE challenge. After Google, the account pages
@@ -203,6 +204,11 @@ Every mail is one letter drawn twice, as HTML and as plain text, whichever way i
 Resend). Its pictures come from the owner's own origin, before the throttle and the private trial,
 and the hosted Worker answers them for any link, so mail about a paused or deleted link still looks
 whole.
+
+The hosted service writes one more, to the owner: `src/mail/notice.js`, when a calendar can't be read.
+`HostedOwner.noteHealth` hears of every read, `Lookout` sets the owner's alarm to read again half an
+hour after the first failure, and what still fails then is one email. A calendar that answers is
+forgotten, so its next failure is a new one. A paused link sends nothing.
 
 ## The outside world
 

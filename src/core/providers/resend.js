@@ -9,6 +9,18 @@ const displayName = (name) => {
   return /[()<>[\]:;@\\,."]/.test(text) ? '"' + text.replace(/["\\]/g, '\\$&') + '"' : text;
 };
 
+/** Hands one mail to Resend and returns its id. The same `key` is never sent twice in a day. */
+export async function deliver(apiKey, key, body) {
+  const result = await request('https://api.resend.com/emails', {
+    method: 'POST',
+    token: apiKey,
+    headers: { 'Idempotency-Key': key },
+    body,
+  });
+  if (!result?.id) throw Error('Missing email receipt');
+  return result.id;
+}
+
 /**
  * Booking mail sent through Resend instead of the organizer's Gmail, so a hosted owner grants
  * no Gmail scope. Mail comes from `MAIL_FROM` (an address on a domain Resend has verified) and
@@ -43,13 +55,10 @@ export class ResendMail {
     return body;
   }
   async send(row, kind, event, url) {
-    const result = await request('https://api.resend.com/emails', {
-      method: 'POST',
-      token: this.apiKey,
-      headers: { 'Idempotency-Key': 'booking.' + row.id + '.' + row.revision + '.' + kind },
-      body: this.message(row, kind, event, url),
-    });
-    if (!result?.id) throw Error('Missing email receipt');
-    return result.id;
+    return deliver(
+      this.apiKey,
+      'booking.' + row.id + '.' + row.revision + '.' + kind,
+      this.message(row, kind, event, url),
+    );
   }
 }

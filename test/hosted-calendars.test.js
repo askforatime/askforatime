@@ -20,6 +20,8 @@ const env = {
   MICROSOFT_CLIENT_SECRET: 'ms-secret',
   RESEND_API_KEY: 're_test',
   MAIL_FROM: 'tim@askforatime.test',
+  SUPPORT_EMAIL: 'hello@askforatime.test',
+  APP_HOST: 'my.askforatime.test',
 };
 const sam = { subject: 'sub-sam', email: 'sam@example.test', refresh: 'refresh-sam' };
 const work = { subject: 'sub-work', email: 'sam@work.test', refresh: 'refresh-work' };
@@ -31,6 +33,7 @@ const TENANT = '9188040d-6c67-4c5b-b112-36a304b66dad';
 function world(t) {
   const down = new Set(),
     revoked = [],
+    mail = [],
     seen = [];
   let rotations = 0;
   const xml = (body) =>
@@ -49,6 +52,10 @@ function world(t) {
     const url = new URL(address);
     seen.push(address);
     if (down.has(url.hostname)) return new Response('{}', { status: 500 });
+    if (url.hostname === 'api.resend.com') {
+      mail.push({ key: options.headers['Idempotency-Key'], ...JSON.parse(options.body) });
+      return Response.json({ id: 'mail-' + mail.length });
+    }
     if (url.pathname === '/revoke') {
       revoked.push(new URLSearchParams(options.body).get('token'));
       return Response.json({});
@@ -116,10 +123,10 @@ function world(t) {
       return new Response('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n');
     throw Error('Unexpected request');
   });
-  return { down, revoked, seen };
+  return { down, revoked, seen, mail };
 }
 
-async function account() {
+async function account(options) {
   const directory = new Directory(store().sql),
     owners = new Map();
   const owner = (id) => {
@@ -131,7 +138,7 @@ async function account() {
           .toArray())
           s.sql.exec('DROP TABLE "' + name + '"');
       };
-      owners.set(id, new HostedOwner(s, env));
+      owners.set(id, new HostedOwner(s, env, options));
     }
     return owners.get(id);
   };
@@ -297,6 +304,98 @@ test('a calendar that can’t be read is not connected, and one that stops worki
   w.down.clear();
   assert.equal((await visit()).status, 200);
   assert.doesNotMatch((await a.call('/')).text, /can’t read this one/);
+});
+
+test('an owner is emailed once when a calendar stays unreadable, and again only if it breaks anew', async (t) => {
+  const w = world(t),
+    HALF_HOUR = 30 * 60000;
+  let now = Date.now();
+  const errors = t.mock.method(console, 'error', () => {});
+  const a = await account({ clock: () => now });
+  await a.call('/calendars/feed', { link: 'webcal://team.example.test/s3cret.ics', name: 'Team' });
+  await a.call('/calendars/apple', { account: 'sam@icloud.test', password: PASSWORD });
+  a.owner.billing({ status: 'active' });
+  const visit = () => a.owner.fetch(new Request('https://sam.askforatime.test/30min'));
+  const wait = async (ms) => {
+    now += ms;
+    await a.owner.alarm();
+  };
+  /** Forgets what the link kept, such as a calendar link's last answer. */
+  const forget = () => a.owner.update({});
+
+  // A hiccup that passes before anyone needs to know is not mail.
+  forget();
+  w.down.add('team.example.test');
+  assert.equal((await visit()).status, 503);
+  await new Promise(setImmediate);
+  assert.equal(await a.owner.storage.getAlarm(), now + HALF_HOUR, 'it looks again by itself');
+  await wait(HALF_HOUR / 2);
+  assert.equal(w.mail.length, 0);
+  w.down.clear();
+  forget();
+  await wait(HALF_HOUR);
+  assert.equal(w.mail.length, 0);
+  assert.equal((await visit()).status, 200);
+
+  // One that stays is, even when no guest comes back.
+  forget();
+  w.down.add('team.example.test').add('api.resend.com');
+  await visit();
+  await wait(HALF_HOUR);
+  assert.equal(w.mail.length, 0);
+  assert.match(errors.mock.calls.at(-1).arguments.join(' '), /Calendar notice not sent/);
+  w.down.delete('api.resend.com');
+  await wait(2 * HALF_HOUR);
+  assert.equal(w.mail.length, 1, 'mail that could not be sent is tried again');
+  const [mail] = w.mail;
+  assert.deepEqual(mail.to, [sam.email]);
+  assert.equal(mail.reply_to, 'hello@askforatime.test');
+  assert.match(mail.subject, /^Your link is showing no times/);
+  for (const version of [mail.html, mail.text]) {
+    assert.match(version, /Team/);
+    assert.match(version, /Check that the link still opens/);
+    assert.ok(version.includes('https://my.askforatime.test/#calendars'));
+    assert.doesNotMatch(version, /s3cret|sam@icloud|abcd-efgh/, 'only what fails, and no secret');
+  }
+  for (let i = 0; i < 5; i++) {
+    await visit();
+    await wait(4 * HALF_HOUR);
+  }
+  assert.equal(w.mail.length, 1, 'one failure is one email');
+
+  // Another calendar failing later is news, and so is the first one breaking a second time.
+  w.down.add('caldav.icloud.com');
+  await visit();
+  await wait(HALF_HOUR);
+  assert.equal(w.mail.length, 2);
+  assert.match(w.mail[1].text, /sam@icloud\.test/);
+  assert.doesNotMatch(w.mail[1].text, /Team/);
+  w.down.clear();
+  forget();
+  assert.equal((await visit()).status, 200);
+  forget();
+  w.down.add('team.example.test');
+  await visit();
+  await wait(HALF_HOUR);
+  assert.equal(w.mail.length, 3);
+  assert.equal(new Set(w.mail.map((m) => m.key)).size, 3);
+});
+
+test('a paused link has nobody waiting, so its calendars are not mail', async (t) => {
+  const w = world(t);
+  let now = Date.now();
+  const a = await account({ clock: () => now });
+  a.owner.billing({ status: 'active' });
+  w.down.add('oauth2.googleapis.com').add('www.googleapis.com');
+  await a.owner.fetch(new Request('https://sam.askforatime.test/30min'));
+  a.owner.update({ paused: true });
+  now += 60 * 60000;
+  await a.owner.alarm();
+  assert.equal(w.mail.length, 0);
+  a.owner.update({ paused: false });
+  await a.owner.alarm();
+  assert.equal(w.mail.length, 1);
+  assert.match(w.mail[0].text, /Sign in with Google again/);
 });
 
 test('disconnecting revokes a Google account, unless it has a link of its own', async (t) => {

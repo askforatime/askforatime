@@ -5,6 +5,7 @@
 //
 // Needs Playwright with Chromium, and ffmpeg. Neither is a dependency of this repository,
 // because the drawings are committed. Run: node scripts/mail/draw.mjs
+// (or name the scenes to redraw: node scripts/mail/draw.mjs unreadable)
 // then: node scripts/mail/build.mjs
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -42,7 +43,9 @@ const page = await browser.newPage({
   viewport: { width: BANNER.width, height: BANNER.height },
   deviceScaleFactor: 2,
 });
+const only = process.argv.slice(2);
 for (const [name, drawing] of Object.entries(SCENES)) {
+  if (only.length && !only.includes(name)) continue;
   const frames = mkdtempSync(join(tmpdir(), 'tim-'));
   await page.setContent(scene(drawing));
   await page.evaluate(async () => {
