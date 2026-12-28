@@ -15,6 +15,63 @@ try {
 const src = join(__dirname, '..', 'src');
 const APP = 'https://my.askforatime.test';
 
+/** An iCloud account with one calendar and one subscription, and the link it subscribes to. */
+function calendarServer(url, req) {
+  const xml = (body) =>
+    new Response(
+      '<?xml version="1.0" encoding="UTF-8"?><multistatus xmlns="DAV:">' + body + '</multistatus>',
+      { status: 207, headers: { 'Content-Type': 'text/xml' } },
+    );
+  const answer = (href, props) =>
+    '<response><href>' +
+    href +
+    '</href><propstat><prop>' +
+    props +
+    '</prop><status>HTTP/1.1 200 OK</status></propstat></response>';
+  if (url.hostname === 'team.example.test')
+    return new Response('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n');
+  if (url.hostname === 'login.microsoftonline.com')
+    return Response.json({
+      access_token: 'ms',
+      refresh_token: 'ms-refresh',
+      id_token: 'x.' + btoa(JSON.stringify({ tid: '9188040d-6c67-4c5b-b112-36a304b66dad' })) + '.x',
+      token_type: 'Bearer',
+      expires_in: 3600,
+      scope: 'User.Read Calendars.ReadBasic',
+    });
+  if (url.pathname === '/v1.0/me') return Response.json({ id: 'ms-1', mail: 'sam@office.test' });
+  if (url.pathname === '/v1.0/me/calendars')
+    return Response.json({ value: [{ id: 'cal-A', name: 'Calendar' }] });
+  if (url.hostname === 'graph.microsoft.com') return Response.json({ value: [] });
+  if (!url.hostname.endsWith('icloud.com')) return null;
+  if (req.headers.get('Authorization') !== 'Basic ' + btoa('sam@icloud.test:abcd-efgh-ijkl-mnop'))
+    return new Response('', { status: 401 });
+  if (url.pathname === '/')
+    return xml(
+      answer('/', '<current-user-principal><href>/1/principal/</href></current-user-principal>'),
+    );
+  if (url.pathname === '/1/principal/')
+    return xml(
+      answer(
+        '/1/principal/',
+        '<calendar-home-set xmlns="urn:ietf:params:xml:ns:caldav"><href xmlns="DAV:">https://p1-caldav.icloud.com:443/1/calendars/</href></calendar-home-set>',
+      ),
+    );
+  if (req.method === 'PROPFIND')
+    return xml(
+      answer('/1/calendars/', '<resourcetype><collection/></resourcetype>') +
+        answer(
+          '/1/calendars/home/',
+          '<displayname>Home</displayname><resourcetype><collection/><calendar xmlns="urn:ietf:params:xml:ns:caldav"/></resourcetype>',
+        ) +
+        answer(
+          '/1/calendars/team/',
+          '<displayname>Team</displayname><resourcetype><collection/><subscribed xmlns="http://calendarserver.org/ns/"/></resourcetype><source xmlns="http://calendarserver.org/ns/"><href xmlns="DAV:">webcal://team.example.test/a.ics</href></source>',
+        ),
+    );
+  return xml('');
+}
+
 test(
   'a hosted owner signs up, starts a plan and their link opens',
   { skip: !runtime },
@@ -43,6 +100,8 @@ test(
         HOSTED_KEY: btoa('h'.repeat(32)),
         GOOGLE_CLIENT_ID: 'client',
         GOOGLE_CLIENT_SECRET: 'secret',
+        MICROSOFT_CLIENT_ID: 'ms-client',
+        MICROSOFT_CLIENT_SECRET: 'ms-secret',
         STRIPE_WEBHOOK_SECRET: 'whsec_test',
         RESEND_API_KEY: 're_test',
         MAIL_FROM: 'tim@askforatime.test',
@@ -78,7 +137,8 @@ test(
             calendars: { 'sam@example.test': { busy: [] } },
           });
         }
-        return new Response('{}', { status: 404 });
+        const calendar = calendarServer(url, req);
+        return calendar ?? new Response('{}', { status: 404 });
       },
     };
     const { Miniflare, convertV4MiniflareOptions } = runtime;
@@ -152,6 +212,53 @@ test(
       assert.equal(open.status, 200, page);
       assert.match(page, /Sam Example/);
       assert.ok(!google.some((h) => h.startsWith('gmail.')), 'nothing asks Gmail');
+
+      // Every calendar action crosses from the account page to the owner's object by RPC.
+      const post = async (path, body) => {
+        const response = await mf.dispatchFetch(APP + '/calendars/' + path, {
+          method: 'POST',
+          redirect: 'manual',
+          headers: {
+            Cookie: session,
+            Origin: APP,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: new URLSearchParams(body).toString(),
+        });
+        const text = await response.text();
+        assert.equal(response.status, 303, path + ': ' + text);
+        assert.equal(response.headers.get('location'), '/#calendars');
+      };
+      const account = async () =>
+        (await mf.dispatchFetch(APP + '/', { headers: { Cookie: session } })).text();
+      await post('apple', { account: 'sam@icloud.test', password: 'abcd-efgh-ijkl-mnop' });
+      await post('feed', { link: 'webcal://team.example.test/b.ics', name: 'Fixtures' });
+      const consent = await mf.dispatchFetch(APP + '/calendars/microsoft', {
+        method: 'POST',
+        redirect: 'manual',
+        headers: { Cookie: session, Origin: APP },
+      });
+      await consent.text();
+      const asked = new URL(consent.headers.get('location'));
+      const returned = await mf.dispatchFetch(
+        APP + '/auth/microsoft?code=c&state=' + asked.searchParams.get('state'),
+        {
+          redirect: 'manual',
+          headers: { Cookie: session + '; ' + consent.headers.get('set-cookie').split(';')[0] },
+        },
+      );
+      assert.equal(returned.status, 303, await returned.text());
+      const connected = await account();
+      assert.match(connected, /sam@office\.test/);
+      assert.match(connected, /sam@icloud\.test/);
+      assert.match(connected, /value="\/1\/calendars\/team\/" checked/);
+      const connection = connected.match(/name="id" value="([0-9a-f]{12})"/)[1];
+      await post('choose', { id: connection, on: '/1/calendars/home/' });
+      assert.doesNotMatch(await account(), /value="\/1\/calendars\/team\/" checked/);
+      const all = await mf.dispatchFetch('https://sam.askforatime.test/30min');
+      assert.equal(all.status, 200, await all.text());
+      await post('remove', { id: connection });
+      assert.doesNotMatch(await account(), /sam@icloud\.test/);
     } finally {
       await mf.dispose();
     }
