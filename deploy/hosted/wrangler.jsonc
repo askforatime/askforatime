@@ -10,7 +10,8 @@
   //   HOSTED_KEY             32 random bytes, base64. Every owner's booking key and the
   //                          session cookie derive from it; changing it breaks every link.
   //   GOOGLE_CLIENT_SECRET   the "Ask for a time" OAuth client's secret
-  //   STRIPE_SECRET_KEY      a restricted key: Checkout Sessions, Billing Portal, Subscriptions
+  //   STRIPE_SECRET_KEY      a restricted key with write on Checkout Sessions, Customer Portal
+  //                          and Subscriptions (account deletion cancels the subscription)
   //   STRIPE_WEBHOOK_SECRET  the whsec_ of the endpoint https://<APP_HOST>/stripe/webhook
   //   RESEND_API_KEY         a sending-only key for the MAIL_FROM domain
   "name": "askforatime-hosted",
