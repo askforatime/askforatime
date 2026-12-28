@@ -130,6 +130,9 @@ test('the support page says how to get help and who makes Tim, and every page le
   ])
     assert.ok(article.includes('href="' + href + '"'), 'the support page does not link ' + href);
   assert.match(article, /made by Novak Web Solutions, LLC, Texas\./);
+  // One spelling of the company everywhere, as on its certificate of filing.
+  for (const [path, contents] of Object.entries(site))
+    assert.doesNotMatch(contents, /Novak Web Solutions(?!, LLC)/, path);
   for (const [path, html] of Object.entries(site)) {
     if (!path.endsWith('.html')) continue;
     const footer = /<footer[\s\S]*<\/footer>/.exec(html)[0];

@@ -1,12 +1,12 @@
 ---
 title: Terms of service
 description: The agreement between you and Ask for a time when you use the hosted service at askforatime.com.
-updated: 19 December 2026
+updated: 28 December 2026
 ---
 
 # Terms of service
 
-These terms are the agreement between you and Novak Web Solutions LLC ("NWS", "we", "us"),
+These terms are the agreement between you and Novak Web Solutions, LLC ("NWS", "we", "us"),
 which runs Ask for a time, for the hosted service at askforatime.com. By making an account or
 booking through a link you agree to them. Our [privacy policy](privacy.md) explains what we do
 with your data.
