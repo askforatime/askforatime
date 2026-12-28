@@ -23,7 +23,18 @@ function graphTime(t) {
  * Apple account and subscribed calendar. Any source that fails or answers incompletely closes availability.
  */
 export class Availability {
-  constructor(owner, tokens, zone) {
+  /**
+   * @param report called after each read with every source ("google:<account>", "feed:<id>") and
+   *   the RemoteError it failed with, or null, so an owner can be told which one needs them.
+   */
+  constructor(owner, tokens, zone, report) {
+    this.report = report;
+    this.sources = [
+      ...owner.google.map((g) => 'google:' + g.account),
+      ...owner.outlook.map((m) => 'outlook:' + m.mailbox),
+      ...(owner.apple ?? []).map((a) => 'apple:' + a.account),
+      ...(owner.feeds ?? []).map((f, i) => 'feed:' + (f.id ?? i)),
+    ];
     this.owner = owner;
     this.tokens = tokens;
     const feed = (url) => new CalendarFeed(url, zone);
@@ -112,6 +123,9 @@ export class Availability {
         }),
       ),
     ]);
+    this.report?.(
+      results.map((result, i) => ({ source: this.sources[i], error: result.reason ?? null })),
+    );
     const failed = results.find((result) => result.status === 'rejected');
     if (failed) throw failed.reason;
     return results.flatMap((result) => result.value);

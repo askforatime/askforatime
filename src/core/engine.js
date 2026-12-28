@@ -18,7 +18,7 @@ const DAY = 86400000;
  * reminders. It knows nothing about HTTP. Every surface reaches it through operations.
  */
 export class BookingEngine {
-  constructor(storage, env, { provider, clock = Date.now } = {}) {
+  constructor(storage, env, { provider, clock = Date.now, onCalendarsRead } = {}) {
     this.storage = storage;
     this.sql = storage.sql;
     this.env = env;
@@ -30,7 +30,7 @@ export class BookingEngine {
     this.policies = this.types.policies;
     this.zone = this.types.zone;
     this.migrate();
-    this.provider = provider ?? new Providers(env, this.sql, this.keys);
+    this.provider = provider ?? new Providers(env, this.sql, this.keys, { onCalendarsRead });
   }
   /** Additive only: a deployment that already holds bookings must open unchanged. */
   migrate() {

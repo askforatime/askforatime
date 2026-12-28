@@ -53,8 +53,24 @@ export class OwnerCalendar extends DurableObject {
   removeDevice(id) {
     this.owner.removeDevice(id);
   }
-  erase() {
-    return this.owner.erase();
+  calendars() {
+    return this.owner.calendars();
+  }
+  connectedSubjects() {
+    return this.owner.connectedSubjects();
+  }
+  // Not named `connect`: on a Durable Object stub that opens a socket instead of calling this.
+  connectCalendar(kind, details) {
+    return this.owner.connectCalendar(kind, details);
+  }
+  chooseCalendars(id, paths) {
+    this.owner.chooseCalendars(id, paths);
+  }
+  disconnect(id, calendar) {
+    return this.owner.disconnect(id, calendar);
+  }
+  erase(keep) {
+    return this.owner.erase(keep);
   }
 }
 

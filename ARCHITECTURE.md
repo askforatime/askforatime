@@ -34,18 +34,20 @@ derived from `HOSTED_KEY` and the owner id, its Google grant is the one the owne
 (`src/core/providers/resend.js`). One `OwnerDirectory` object maps link names, Google accounts and
 Stripe customers to owner ids, so a name is claimed in one place.
 
-| Path                      | Holds                                                                                             |
-| ------------------------- | ------------------------------------------------------------------------------------------------- |
-| `src/hosted/worker.js`    | The entry: `APP_HOST` goes to the account pages, `<name>.HOSTED_DOMAIN` to that owner             |
-| `src/hosted/console.js`   | The account pages: claim a name, sign in, start the plan, hours, delete, Stripe's webhook         |
-| `src/hosted/owner.js`     | `HostedOwner`: the owner's record, their settings as booking settings, and the app                |
-| `src/hosted/directory.js` | `Directory`: names, Google accounts and Stripe customers to owner ids                             |
-| `src/hosted/google.js`    | Sign in with Google, which is also calendar consent (PKCE, state cookie)                          |
-| `src/hosted/stripe.js`    | Checkout ($0.99 now, then $1.99 a month or $19.99 a year), the billing portal and webhook checks  |
-| `src/hosted/session.js`   | The signed, host-only session cookie                                                              |
-| `src/hosted/devices.js`   | The phone apps' device keys and the one-time sign-in codes that make them (PKCE-bound, 5 minutes) |
-| `src/hosted/app-api.js`   | `/app/`: the JSON the phone apps call for the owner's account, hours, pause and sign-out          |
-| `src/hosted/names.js`     | Which link names are allowed                                                                      |
+| Path                           | Holds                                                                                                                   |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `src/hosted/worker.js`         | The entry: `APP_HOST` goes to the account pages, `<name>.HOSTED_DOMAIN` to that owner                                   |
+| `src/hosted/console.js`        | The account pages: claim a name, sign in, start the plan, hours, delete, Stripe's webhook                               |
+| `src/hosted/owner.js`          | `HostedOwner`: the owner's record, their settings as booking settings, and the app                                      |
+| `src/hosted/directory.js`      | `Directory`: names, Google accounts and Stripe customers to owner ids                                                   |
+| `src/hosted/google.js`         | Sign in with Google, which is also calendar consent (PKCE, state cookie)                                                |
+| `src/hosted/stripe.js`         | Checkout ($0.99 now, then $1.99 a month or $19.99 a year), the billing portal and webhook checks                        |
+| `src/hosted/session.js`        | The signed, host-only session cookie                                                                                    |
+| `src/hosted/devices.js`        | The phone apps' device keys and the one-time sign-in codes that make them (PKCE-bound, 5 minutes)                       |
+| `src/hosted/app-api.js`        | `/app/`: the JSON the phone apps call for the owner's account, hours, pause and sign-out                                |
+| `src/hosted/connections.js`    | `Connections`: the further Google accounts, Apple accounts and calendar links an owner connects, sealed in their record |
+| `src/hosted/calendars-page.js` | "Calendars I check" on the account page, and its messages                                                               |
+| `src/hosted/names.js`          | Which link names are allowed                                                                                            |
 
 A phone app signs in at `/app/signin` with a PKCE challenge. After Google, the account pages
 send a one-time code to `askforatime://signed-in` (never an address from the request), and the
@@ -223,6 +225,12 @@ time zones, recurrence rules, moved and skipped occurrences. A rule or zone it d
 rather than being skipped. An Apple password is sent only to `icloud.com` hosts, whatever address
 the server gives, and the feeds an account subscribes to are fetched without it. Links must be
 public `https` names, checked again at each redirect.
+
+On the hosted service an owner connects calendars on the account page. `Connections` reads each
+once before keeping it, seals its secret with the owner's key, and hands all of them to the booking
+service as the same `OWNER_CONFIG_JSON` a self-hoster writes. A further Google account is asked
+only for `calendar.events.freebusy`. After every read `Availability` reports which sources failed,
+and `HostedOwner` keeps that so the account page can name the calendar that needs its owner.
 
 ## Storage
 

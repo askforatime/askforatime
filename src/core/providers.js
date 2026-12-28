@@ -21,7 +21,7 @@ export { RemoteError } from './providers/remote.js';
  * and mail. test/support.js has an in-memory stand-in with the same shape.
  */
 export class Providers {
-  constructor(env, sql, keypair) {
+  constructor(env, sql, keypair, { onCalendarsRead } = {}) {
     this.owner = JSON.parse(env.OWNER_CONFIG_JSON);
     this.owner.outlook ??= [];
     this.brand = new Branding(env);
@@ -38,6 +38,7 @@ export class Providers {
       this.owner,
       tokens,
       new EventTypes(JSON.parse(env.POLICY_JSON)).zone,
+      onCalendarsRead,
     );
     this.calendar = new GoogleCalendar({
       destination: this.destination,
