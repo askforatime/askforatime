@@ -7,6 +7,9 @@ export class ListBookings extends Operation {
   get name() {
     return 'bookings.list';
   }
+  get title() {
+    return 'List upcoming bookings';
+  }
   get description() {
     return 'Lists upcoming bookings in start order, at most 100, with the channel each came through.';
   }

@@ -4,6 +4,8 @@ import { OperationRegistry } from '../operations/registry.js';
 import { NAME, VERSION } from '../version.js';
 import { json, publicDocument, readJson } from './json.js';
 
+/** The most messages one request may carry, so one request can't stand for hundreds. */
+const MAX_BATCH = 20;
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 
 /**
@@ -16,6 +18,22 @@ export class McpSurface {
     this.runner = runner;
     this.env = env;
     this.brand = brand;
+  }
+  /** Every call is a POST, reads included, so the app gives this surface the reading allowance. */
+  get readsByPost() {
+    return true;
+  }
+  get title() {
+    return 'Book a meeting with ' + this.brand.owner;
+  }
+  get description() {
+    return 'Check availability and book, move or cancel a meeting with ' + this.brand.owner;
+  }
+  get instructions() {
+    return 'Call service_describe first. It explains the event types and the booking steps.';
+  }
+  tools(actor) {
+    return this.registry.outsideWeb(actor).map((o) => McpSurface.tool(o));
   }
   handles(url) {
     return url.pathname === '/mcp' || url.pathname === '/mcp/server-card';
@@ -38,6 +56,15 @@ export class McpSurface {
         error.status ?? 400,
       );
     }
+    if (Array.isArray(message) && message.length > MAX_BATCH)
+      return json(
+        {
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32600, message: 'Send at most ' + MAX_BATCH + ' messages at once.' },
+        },
+        400,
+      );
     if (Array.isArray(message)) {
       const answers = (await Promise.all(message.map((m) => this.answer(m, actor)))).filter(
         Boolean,
@@ -66,16 +93,15 @@ export class McpSurface {
           capabilities: { tools: {} },
           serverInfo: {
             name: NAME,
-            title: 'Book a meeting with ' + this.brand.owner,
+            title: this.title,
             version: VERSION,
           },
-          instructions:
-            'Call service_describe first. It explains the event types and the booking steps.',
+          instructions: this.instructions,
         });
       case 'ping':
         return reply({});
       case 'tools/list':
-        return reply({ tools: this.registry.outsideWeb(actor).map((o) => McpSurface.tool(o)) });
+        return reply({ tools: this.tools(actor) });
       case 'tools/call':
         return reply(await this.call(params, actor));
       default:
@@ -85,22 +111,33 @@ export class McpSurface {
   static toolName(operation) {
     return operation.name.replace('.', '_');
   }
+  /**
+   * The annotations decide whether an assistant asks its person before a call. Anything that
+   * writes says it may be destructive, because mail to a guest or a signed pass can't be undone.
+   */
   static tool(operation) {
+    const reads = operation.kind === Kind.Query;
     return {
       name: McpSurface.toolName(operation),
+      title: operation.title,
       description: operation.description,
       inputSchema: OperationRegistry.inputSchema(operation),
       annotations: {
-        readOnlyHint: operation.kind === Kind.Query,
-        destructiveHint: operation.kind === Kind.Destructive,
+        title: operation.title,
+        readOnlyHint: reads,
+        destructiveHint: !reads,
+        openWorldHint: operation.mailsPeople,
       },
     };
+  }
+  run(operation, input, actor) {
+    return this.runner.run(operation, input, actor);
   }
   async call({ name, arguments: input = {} }, actor) {
     const operation = this.registry.outsideWeb(actor).find((o) => McpSurface.toolName(o) === name);
     try {
       if (!operation) throw new Refusal(404, 'Unknown tool: ' + name);
-      const result = await this.runner.run(operation, input, actor);
+      const result = await this.run(operation, input, actor);
       return {
         content: [{ type: 'text', text: JSON.stringify(result) }],
         structuredContent: result,
@@ -119,10 +156,8 @@ export class McpSurface {
       $schema: 'https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json',
       name: host.split('.').reverse().join('.') + '/askforatime',
       version: VERSION,
-      title: 'Book a meeting with ' + this.brand.owner,
-      description: (
-        'Check availability and book, move or cancel a meeting with ' + this.brand.owner
-      ).slice(0, 100),
+      title: this.title,
+      description: this.description.slice(0, 100),
       remotes: [
         {
           type: 'streamable-http',

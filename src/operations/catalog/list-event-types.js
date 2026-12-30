@@ -6,6 +6,9 @@ export class ListEventTypes extends Operation {
   get name() {
     return 'event-types.list';
   }
+  get title() {
+    return 'List the meetings on offer';
+  }
   get description() {
     return 'Lists the meetings that can be booked, with their length and booking page.';
   }

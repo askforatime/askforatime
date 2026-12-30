@@ -8,6 +8,12 @@ export class CreateBooking extends Operation {
   get name() {
     return 'bookings.create';
   }
+  get title() {
+    return 'Ask for a time';
+  }
+  get mailsPeople() {
+    return true;
+  }
   get description() {
     return 'Books an offered time for a guest. From an agent, the guest confirms by email before anything reaches the calendar, unless a pass from the owner is presented. Safe to repeat with the same offer and input.';
   }

@@ -18,6 +18,10 @@ export class Operation {
   get name() {
     throw Error('Operation has no name');
   }
+  /** A few words a person reads when their assistant asks to run it: `Ask for a time`. */
+  get title() {
+    throw Error('Operation has no title');
+  }
   get description() {
     throw Error('Operation has no description');
   }
@@ -26,6 +30,10 @@ export class Operation {
   }
   get audience() {
     return Audience.Guest;
+  }
+  /** True when running it can send mail to a guest, so it reaches beyond this service. */
+  get mailsPeople() {
+    return false;
   }
   /** True for a step only a person on the human surfaces may take. */
   get isWebOnly() {

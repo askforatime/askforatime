@@ -10,6 +10,9 @@ export class ListAvailability extends Operation {
   get name() {
     return 'availability.list';
   }
+  get title() {
+    return 'List open times';
+  }
   get description() {
     return 'Lists one week of open times for an event type, or the still-open times of an invite, and returns an offer, valid for 15 minutes, that bookings.create or bookings.reschedule must present with one of the listed times.';
   }

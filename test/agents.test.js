@@ -123,6 +123,21 @@ test('holds are capped per guest so an agent cannot fence off the calendar', asy
   assert.equal((await f.api('bookings.create', await request(f))).status, 429);
 });
 
+test('cancelling holds does not let a caller mail one stranger after another', async () => {
+  const f = fixture();
+  const status = async (i) => {
+    // Another address each time, as when many people share an assistant.
+    const headers = { 'CF-Connecting-IP': '192.0.2.' + i };
+    const body = await request(f, { guest_email: 'guest' + i + '@example.test' });
+    const made = await f.api('bookings.create', body, headers);
+    if (made.status === 200)
+      await f.api('bookings.cancel', { booking: made.data.booking }, headers);
+    return made.status;
+  };
+  for (let i = 0; i < 25; i++) assert.equal(await status(i), 200);
+  assert.equal(await status(25), 429);
+});
+
 test('a pass from the owner books directly for its guest only, and only the owner can issue one', async () => {
   const f = fixture();
   assert.equal(
