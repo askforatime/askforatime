@@ -34,21 +34,22 @@ derived from `HOSTED_KEY` and the owner id, its Google grant is the one the owne
 (`src/core/providers/resend.js`). One `OwnerDirectory` object maps link names, Google accounts and
 Stripe customers to owner ids, so a name is claimed in one place.
 
-| Path                           | Holds                                                                                                                   |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `src/hosted/worker.js`         | The entry: `APP_HOST` goes to the account pages, `<name>.HOSTED_DOMAIN` to that owner                                   |
-| `src/hosted/console.js`        | The account pages: claim a name, sign in, start the plan, hours, delete, Stripe's webhook                               |
-| `src/hosted/owner.js`          | `HostedOwner`: the owner's record, their settings as booking settings, and the app                                      |
-| `src/hosted/directory.js`      | `Directory`: names, Google accounts and Stripe customers to owner ids                                                   |
-| `src/hosted/google.js`         | Sign in with Google, which is also calendar consent (PKCE, state cookie)                                                |
-| `src/hosted/stripe.js`         | Checkout ($0.99 now, then $1.99 a month or $19.99 a year), the billing portal and webhook checks                        |
-| `src/hosted/session.js`        | The signed, host-only session cookie                                                                                    |
-| `src/hosted/devices.js`        | The phone apps' device keys and the one-time sign-in codes that make them (PKCE-bound, 5 minutes)                       |
-| `src/hosted/app-api.js`        | `/app/`: the JSON the phone apps call for the owner's account, hours, pause and sign-out                                |
-| `src/hosted/connections.js`    | `Connections`: the further Google accounts, Apple accounts and calendar links an owner connects, sealed in their record |
-| `src/hosted/calendars-page.js` | "Calendars I check": the page, its summary on the account page, the steps to add one, and the switches' script          |
-| `src/hosted/lookout.js`        | `Lookout`: emails the owner once when a calendar stays unreadable for half an hour                                      |
-| `src/hosted/names.js`          | Which link names are allowed                                                                                            |
+| Path                           | Holds                                                                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/hosted/worker.js`         | The entry: `APP_HOST` goes to the account pages, `<name>.HOSTED_DOMAIN` to that owner                                                 |
+| `src/hosted/console.js`        | The account pages: claim a name, sign in, start the plan, hours, calendars, delete, Stripe's webhook                                  |
+| `src/hosted/owner.js`          | `HostedOwner`: the owner's record, their settings as booking settings, and the app                                                    |
+| `src/hosted/directory.js`      | `Directory`: names, Google accounts and Stripe customers to owner ids                                                                 |
+| `src/hosted/google.js`         | Sign in with Google, which is also calendar consent (PKCE, state cookie)                                                              |
+| `src/hosted/microsoft.js`      | Connecting a Microsoft account's calendars (PKCE, state cookie). Never a way to sign in                                               |
+| `src/hosted/stripe.js`         | Checkout ($0.99 now, then $1.99 a month or $19.99 a year), the billing portal and webhook checks                                      |
+| `src/hosted/session.js`        | The signed, host-only session cookie                                                                                                  |
+| `src/hosted/devices.js`        | The phone apps' device keys and the one-time sign-in codes that make them (PKCE-bound, 5 minutes)                                     |
+| `src/hosted/app-api.js`        | `/app/`: the JSON the phone apps call for the owner's account, hours, pause and sign-out                                              |
+| `src/hosted/connections.js`    | `Connections`: the further Google accounts, Microsoft and Apple accounts and calendar links an owner connects, sealed in their record |
+| `src/hosted/calendars-page.js` | "Calendars I check": the page, its summary on the account page, the steps to add one, and the switches' script                        |
+| `src/hosted/lookout.js`        | `Lookout`: emails the owner once when a calendar stays unreadable for half an hour                                                    |
+| `src/hosted/names.js`          | Which link names are allowed                                                                                                          |
 
 A phone app signs in at `/app/signin` with a PKCE challenge. After Google, the account pages
 send a one-time code to `askforatime://signed-in` (never an address from the request), and the
@@ -63,7 +64,7 @@ A link takes bookings while its Stripe subscription is `trialing`, `active` or `
 owner has not paused it. With `STRIPE_MANAGED_PAYMENTS` on, checkout uses Stripe's Managed
 Payments, so Stripe (as Link) is the merchant of record and handles sales tax and VAT; the product
 carries tax code `txcd_10103000` (SaaS, personal use), and prices add tax on top unless their tax
-behavior is set to inclusive in Stripe. Deleting an account cancels the subscription, revokes the Google grant
+behavior is set to inclusive in Stripe. Deleting an account cancels the subscription, revokes the Google grants
 and erases the owner's object and directory rows. `test/hosted.test.js` covers the pieces and
 `test/hosted-workerd.test.cjs` runs the Worker in workerd from sign-up to an open link.
 
@@ -215,7 +216,7 @@ forgotten, so its next failure is a new one. A paused link sends nothing.
 `src/core/providers.js` is the only code that leaves the Worker. It composes
 `src/core/providers/`: `remote.js` (the one HTTP client: deadline, no redirects, and a
 `RemoteError` whose diagnostic holds only allowlisted codes), `grants.js`, `availability.js`,
-`apple.js`, `feed.js`, `google-calendar.js` and `mail.js`. Every event read back from Google is checked against the
+`outlook.js`, `apple.js`, `feed.js`, `google-calendar.js`, `mail.js` and `resend.js` (the hosted service's mail). Every event read back from Google is checked against the
 booking before it is trusted. Tests replace the whole provider with the in-memory one in
 `test/support.js`, which has the same shape.
 

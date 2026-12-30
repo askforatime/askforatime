@@ -2,7 +2,8 @@
 
 A native SwiftUI app for owners. Guests never need it: every ask is a link.
 
-Three screens, as [DESIGN.md](../../DESIGN.md) allows for owners:
+Three screens, as [DESIGN.md](../../DESIGN.md) allows for owners. Where the space is wide, as on
+iPhone Duo opened, Home stays on one half and what you pick opens on the other:
 
 - **Home**: three open times as chips (the first open time of each day, then the second, read
   from the next three weeks), "Other times", and "Make my link", which calls `invites.create`
@@ -20,8 +21,8 @@ Three screens, as [DESIGN.md](../../DESIGN.md) allows for owners:
   the Keychain. See "The hosted service" in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 - Self-hosters connect with their link and owner key, as an assistant would.
 - Bookings go through the link's REST operations (`/api/v1/`), the same ones every surface runs.
-- `apps/contract/*.json` holds real answers; `test/hosted.test.js` checks their shape against
-  the service, and `ContractTests` checks the app reads them.
+- `apps/contract/*.json` holds real answers; `test/apps-contract.test.js` checks their shape
+  against the service, and `ContractTests` checks the app reads them.
 
 ## Build
 
@@ -34,5 +35,5 @@ xcodebuild -scheme AskForATime -destination 'platform=iOS Simulator,name=iPhone 
 
 Open `AskForATime.xcodeproj` to run it. Set your team under Signing to run on a phone.
 
-Not built yet: the Messages extension, App Clip, widgets, Live Activity and Siri, in-app purchase,
-push, and Tim's own fonts (the app uses the system's rounded face for now).
+Not built yet: the Messages extension, App Clip, widgets, Live Activity and Siri, in-app purchase
+and push.

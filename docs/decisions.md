@@ -1,7 +1,7 @@
 # Decisions
 
-**Status: proposed.** Each section gives a recommendation, what is built, and what was
-rejected. The three open questions come first, then Composio. What is built can be switched
+**Status: sections 1 to 3 are built. Section 4 was settled by building the hosted service without
+Composio.** Each section gives a recommendation, what is built, and what was rejected. The three open questions come first, then Composio. What is built can be switched
 in `POLICY_JSON` or `SURFACES` without code changes.
 
 ## 1. How does an agent guest prove it acts for a real person?
@@ -113,6 +113,10 @@ title. Two types may have the same length. Names that would shadow a surface (`a
 two ways to define a meeting.
 
 ## 4. Composio, for a later hosted multi-tenant version
+
+**Outcome (December 2026):** the hosted service in `src/hosted/` uses the same direct integrations as
+the template, with its own Google and Microsoft apps. Composio was not adopted. What follows is the
+reasoning from before it was built.
 
 **Recommendation: not for the self-deploy template. For a hosted version, evaluate it as a
 second implementation of the provider interface, against the checklist below, before any

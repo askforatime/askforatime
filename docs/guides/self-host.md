@@ -10,7 +10,7 @@ Ask for a time is a free, open template. You deploy it to your own Cloudflare ac
 meetings on your own Google calendar, and your bookings never leave your account. The first
 setup takes about 45 minutes, most of it in Google's console. After that, updates are one command.
 
-> Rather not do the setup? [Let us host it](hosted.md) for $1.99 a month or $19.99 a year, after a $0.99 trial.
+> Rather not do the setup? [Let us host it](hosted.md) for $1.99 a month or $19.99 a year, after a $0.99 trial, plus tax.
 
 ## What you need
 
@@ -182,6 +182,8 @@ In `deploy/me/wrangler.jsonc`, set `"main": "../../src/worker.js"`, then:
 | `routes`        | `[{ "pattern": "book.yourname.com", "custom_domain": true }]`                                                          |
 | `SURFACES`      | `api,mcp,a2a,poppy` lets AI assistants book. Add `slack` for [Tim in Slack](../slack.md). Empty serves the pages alone |
 
+`THEME` is `tim` unless you set it to `plain`, which leaves Tim and his colours off the pages and emails.
+
 No domain on Cloudflare? Set `"workers_dev": true`, remove `routes`, deploy once to learn your
 `https://<name>.<you>.workers.dev` address, put it in `PUBLIC_ORIGIN`, and deploy again.
 
@@ -298,6 +300,7 @@ Tim offers no times at all while any calendar can't be read, so remove one you n
 | _Owner grant directory requires mode 0700_        | `chmod 700 ~/.askforatime/grants`                                                                          |
 | _Incomplete booking calendar configuration_       | Exactly one Google account must list the `destination` among its `calendars`                               |
 | Every page says _Page unavailable_                | `PUBLIC_ORIGIN` must match the address in your browser exactly                                             |
+| No times on any day                               | A calendar in `owner.json` can't be read, or an all-day event covers the day. Reconnect or remove it       |
 | Guests get no email                               | The `destination` account must have granted `gmail.send`: reconnect it with `BOOKING_EMAIL_PROVIDER=gmail` |
 
 Still stuck? The [architecture notes](https://github.com/askforatime/askforatime/blob/main/ARCHITECTURE.md) explain how the pieces fit.
