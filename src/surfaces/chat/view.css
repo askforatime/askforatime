@@ -15,16 +15,16 @@ body {
 }
 #view {
   box-sizing: border-box;
-  max-width: 44rem;
-  padding: var(--safe, 0);
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: max(12px, var(--safe-top, 0px)) max(12px, var(--safe-right, 0px))
+    max(12px, var(--safe-bottom, 0px)) max(12px, var(--safe-left, 0px));
   color: var(--ink);
   font: 500 1rem/1.45 var(--font-sans, system-ui, sans-serif);
 }
-#view > :first-child {
-  padding-top: 0.75rem;
-}
-#view > :last-child {
-  padding-bottom: 0.9rem;
+#view > :last-child,
+#view .day:last-of-type {
+  margin-bottom: 0;
 }
 .top {
   display: flex;

@@ -47,11 +47,8 @@ function dress({ theme, styles, safeAreaInsets: safe }) {
   for (const [name, value] of Object.entries(styles?.variables ?? {}))
     if (value && name.startsWith('--')) style.setProperty(name, value);
   if (styles?.css?.fonts) document.getElementById('fonts').textContent = styles.css.fonts;
-  if (safe)
-    style.setProperty(
-      '--safe',
-      [safe.top, safe.right, safe.bottom, safe.left].map((side) => (side || 0) + 'px').join(' '),
-    );
+  for (const [side, inset] of Object.entries(safe ?? {}))
+    style.setProperty('--safe-' + side, (Number(inset) || 0) + 'px');
 }
 
 /** The zone the assistant listed in when it was told one, or else this device's. */
