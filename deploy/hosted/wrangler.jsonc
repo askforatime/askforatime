@@ -20,14 +20,10 @@
   "compatibility_date": "2026-09-01",
   "workers_dev": false,
   "preview_urls": false,
-  // Workers Logs keep only what the code logs: a failed booking step by stage and reason
-  // (DESIGN.md). Invocation logs stay off, because each holds the request's address, which can be
-  // a guest's manage link, and headers that can name an IP address. The privacy policy says so.
-  "observability": {
-    "enabled": true,
-    "redact_query_string": true,
-    "logs": { "enabled": true, "invocation_logs": false }
-  },
+  // Stored logs stay off. Even an error the code logs is kept with the address of the request it
+  // happened in, which can be a guest's manage link, and the privacy policy says we keep neither.
+  // To diagnose a failed booking step, watch it live: npx wrangler tail askforatime-hosted
+  "observability": { "enabled": false },
   "vars": {
     "APP_HOST": "my.askforatime.com",
     "HOSTED_DOMAIN": "askforatime.com",
