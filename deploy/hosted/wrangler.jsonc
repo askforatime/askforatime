@@ -29,7 +29,7 @@
     "MAIL_FROM": "tim@askforatime.com",
     "SUPPORT_EMAIL": "hello@askforatime.com",
     "GOOGLE_CLIENT_ID": "828538500673-mvoiirasj8m69er1trpho02jb7rq13pj.apps.googleusercontent.com",
-    "MICROSOFT_CLIENT_ID": "7cb07fe5-a262-4864-ab8b-cdf78c9ec520",
+    "MICROSOFT_CLIENT_ID": "8524fcc7-ba79-4228-871e-0afc008e4ff2",
     // LIVE prices, sold through Stripe Managed Payments. The secrets must be live keys too:
     // a live STRIPE_SECRET_KEY and the signing secret of live webhook we_1UriYm7vlZDzaT1t3dpOxJ2Z.
     "STRIPE_PRICE_YEARLY": "price_1UriUK7vlZDzaT1t87aoM55E",
@@ -60,7 +60,7 @@
         "MAIL_FROM": "tim@askforatime.com",
         "SUPPORT_EMAIL": "hello@askforatime.com",
         "GOOGLE_CLIENT_ID": "828538500673-mvoiirasj8m69er1trpho02jb7rq13pj.apps.googleusercontent.com",
-        "MICROSOFT_CLIENT_ID": "7cb07fe5-a262-4864-ab8b-cdf78c9ec520",
+        "MICROSOFT_CLIENT_ID": "8524fcc7-ba79-4228-871e-0afc008e4ff2",
         "STRIPE_PRICE_YEARLY": "price_1UoWmfQJ21qRMYDuujP8GsDI",
         "STRIPE_PRICE_MONTHLY": "price_1UoWmLQJ21qRMYDu1yMCoMAj",
         "STRIPE_PRICE_TRIAL": "price_1UoWmxQJ21qRMYDuwos59LsU",
