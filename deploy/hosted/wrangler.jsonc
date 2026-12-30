@@ -20,8 +20,10 @@
   "compatibility_date": "2026-09-01",
   "workers_dev": false,
   "preview_urls": false,
-  // Workers Logs: the engine logs a failed booking step by stage and reason only (DESIGN.md).
-  "observability": { "enabled": true },
+  // Stored logs stay off. Even an error the code logs is kept with the address of the request it
+  // happened in, which can be a guest's manage link, and the privacy policy says we keep neither.
+  // To diagnose a failed booking step, watch it live: npx wrangler tail askforatime-hosted
+  "observability": { "enabled": false },
   "vars": {
     "APP_HOST": "my.askforatime.com",
     "HOSTED_DOMAIN": "askforatime.com",
