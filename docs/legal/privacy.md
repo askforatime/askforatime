@@ -1,7 +1,7 @@
 ---
 title: Privacy policy
 description: What the hosted Ask for a time collects, why, who helps us run it, and how to get your data deleted.
-updated: 28 December 2026
+updated: 30 December 2026
 ---
 
 # Privacy policy
@@ -39,6 +39,8 @@ train AI models, and you can delete everything at any time.
 - **A key to your calendar** (an OAuth refresh token), stored encrypted, so Tim can keep checking
   your availability while you are away. Apple passwords and calendar links are encrypted too.
 - **Your settings:** your link name, your hours, your meeting types and your booking rules.
+- **The phones you sign in to our app**, if you do: the name each phone gives, when it signed in and a
+  one-way fingerprint of its key.
 - **Billing status:** whether your plan is active and the Stripe customer and subscription IDs
   that tell us so. We never see or store your card.
 
@@ -53,7 +55,8 @@ abuse. We keep only a keyed, one-way count per address for the rate limit, and w
 logging off. Our error logs hold the name of an operation and an error, never who you are or
 what you booked.
 
-We use one cookie, to keep an owner signed in. There are no analytics, advertising or tracking
+We use one cookie to keep an owner signed in, and one that lasts at most 15 minutes while they sign
+in with Google or connect a Google or Microsoft account. There are no analytics, advertising or tracking
 scripts, and our fonts are served by us so no font host sees you.
 
 ## How we use it
@@ -137,8 +140,8 @@ don't sell or rent personal information, and we don't share it for cross-context
 
 ## Your choices and rights
 
-You can see and change your settings, pause your link, export your bookings and delete your
-account from your settings page, or write to us and we will do it for you. Wherever you live,
+You can see and change your settings, pause your link and delete your account from your settings
+page. Write to us for a copy of your bookings, or if you want us to do any of this for you. Wherever you live,
 you can ask us what we hold about you, ask for a copy, ask us to correct or delete it, or object
 to how we use it, and we answer within 30 days. If you are in the EU, the UK or California you
 have these rights by law too, and you may complain to your data protection authority.
