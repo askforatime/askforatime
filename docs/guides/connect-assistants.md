@@ -14,6 +14,20 @@ rules, so nothing an assistant can do is hidden from the person.
 In the examples, `https://book.example.com` stands for any Ask for a time link. Use your own,
 or the link of the person you want to meet.
 
+## One address for every hosted link
+
+To let your assistant book with anyone whose link ends in `askforatime.com`, add this address once:
+
+```
+https://mcp.askforatime.com/mcp
+```
+
+It needs no sign-in. Say whose link you mean when you ask, such as _"Find me 30 minutes with
+sam.askforatime.com next week."_ The setup below is the same, with this address in place of a link.
+
+It has only what a guest can do. For a link someone runs themselves, or to use your owner key, add
+that link's own address, which ends in `/mcp`.
+
 ## The one rule assistants can't skip
 
 When an assistant books, the time is **held**, not booked. The guest gets an email with a
