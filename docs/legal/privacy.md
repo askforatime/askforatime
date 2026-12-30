@@ -52,7 +52,9 @@ it gave and whether you confirmed.
 
 **When anyone visits:** the service needs your IP address to answer a request and to limit
 abuse. For the rate limit we keep only a keyed, one-way count per address, and our own request and
-error logs are not stored. Cloudflare, which hosts the service, keeps a sample of the requests it
+error logs are not stored. When an assistant asks for a time through our shared address,
+mcp.askforatime.com, we also keep a keyed, one-way count for the guest's email address for about a
+day, so nobody is flooded with requests. Cloudflare, which hosts the service, keeps a sample of the requests it
 receives, with the page address and your IP address, for about a month. Only we and Cloudflare can
 see it.
 
