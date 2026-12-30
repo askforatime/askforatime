@@ -26,7 +26,8 @@ Two ways around the hold, both chosen by the owner of the link:
 - A **pass** lets one trusted guest's assistant book directly. The owner issues it with
   `passes.issue` and gives it to the guest. Their assistant sends it as `pass`.
 - The owner can set `bookings.agents` to `direct` for everyone, or `off` to turn assistants
-  away. See [Choose your hours and meetings](self-host.md#5-choose-your-hours-and-meetings).
+  away. See [Choose your hours and meetings](self-host.md#5-choose-your-hours-and-meetings). Hosted
+  links always hold.
 
 ## Claude
 
@@ -159,7 +160,8 @@ So an assistant handed `https://book.example.com/intro` in an email can book it 
 ## Your owner key
 
 `OWNER_TOKEN` unlocks `bookings.list`, `passes.issue` and `invites.create` on your own link. Send it as
-`Authorization: Bearer <token>`. Self-hosters get it in step 7 of
+`Authorization: Bearer <token>`. On the hosted service, open **Show my owner key** in your settings,
+where you can also replace it. Self-hosters get it in step 7 of
 [Run Tim yourself](self-host.md#7-prepare-your-secrets). Keep it private, like a password, and
 give it only to assistants that act for you.
 
@@ -170,10 +172,12 @@ Agent Protocol, when the owner lists `poppy` in `SURFACES`. A personal agent fin
 `/.well-known/poppy.json` and talks at `/poppy/conversations`. A message's `data` names an
 operation, such as `{"operation": "availability.list", "input": {"event_type": "intro"}}`. When
 the agent asks to hand off to a person, Tim answers with the soonest times to meet instead.
-Bookings made this way are held for the guest's confirmation, as on every other surface.
+Bookings made this way are held for the guest's confirmation, as on every other surface. Hosted
+links don't speak Poppy yet.
 
 ## Tim in Slack
 
 On a link with `slack` in `SURFACES`, `/askforatime @dana` in Slack posts three times for Dana,
 and a click books it for her. The owner can also list bookings and issue passes from Slack.
-Setting up the Slack app is in [Tim in Slack](../slack.md).
+Setting up the Slack app is in [Tim in Slack](../slack.md). It works on links you run yourself, not
+on hosted links yet.

@@ -1,8 +1,9 @@
 # Ask for a time
 
 `askforatime` is a calendar booking service for people and for the agents that act for them. It runs as one
-Cloudflare Worker with one SQLite-backed Durable Object, talks to Google Calendar, Gmail and
-Microsoft Graph directly, and needs no other service.
+Cloudflare Worker with one SQLite-backed Durable Object, talks to Google Calendar, Gmail,
+Microsoft Graph and iCloud directly, and needs no other service. `src/hosted/` runs the same code for
+many owners at askforatime.com, and `apps/` holds the owner's iPhone and Android apps.
 
 ## What it does
 
@@ -21,10 +22,11 @@ runs the same operations and only translates its own request and response.
 | `bookings.confirm`    | write       | the guest, web only         | Agree to a booking an agent asked for                       |
 | `bookings.list`       | read        | owner                       | Upcoming bookings and the channel each came through         |
 | `passes.issue`        | write       | owner                       | Let one guest's agent book without the confirmation email   |
+| `invites.create`      | write       | owner                       | One link that offers only the times the owner chose         |
 
 | Surface   | Where                                                                                                                      | Notes                                                                                                                                                                   |
 | --------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web       | `/<event type>`, `/manage/<token>`                                                                                         | The only UI: a slot picker and a manage link                                                                                                                            |
+| Web       | `/<event type>`, `/i/<invite>`, `/manage/<token>`                                                                          | The only UI: a slot picker and a manage link                                                                                                                            |
 | REST      | `GET` or `POST /api/v1/<operation>`                                                                                        | `GET /api/v1/openapi.json` is generated                                                                                                                                 |
 | MCP       | `POST /mcp`                                                                                                                | Stateless streamable HTTP; tools are named `bookings_create`                                                                                                            |
 | A2A       | `POST /a2a`                                                                                                                | `message/send` with `{"skill": "bookings.create", "input": {...}}`                                                                                                      |
@@ -33,7 +35,7 @@ runs the same operations and only translates its own request and response.
 | CLI       | `node cli/askforatime.js <origin> <operation> --field value`                                                               | A client of REST; holds no logic. Reads `ASKFORATIME_OWNER_TOKEN` for owner operations                                                                                  |
 | Discovery | `/.well-known/ai-catalog.json`, `/.well-known/agent-card.json`, `/.well-known/poppy.json`, `/mcp/server-card`, `/llms.txt` | See [docs/decisions.md](docs/decisions.md)                                                                                                                              |
 
-There is no account system. A guest's authority over a booking is the signed token in its
+A self-hosted copy has no account system. A guest's authority over a booking is the signed token in its
 manage link. The owner's authority is `OWNER_TOKEN`, sent as a bearer token.
 
 ## Booking as an agent
@@ -94,7 +96,7 @@ The step-by-step walkthrough, with Google's console and troubleshooting, is
 | Secret               | Contents                                                                                                                                  |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `BOOKING_KEY`        | 32 random bytes, base64. Signs manage links and offers and encrypts stored grants. Never replace it: every issued link would stop working |
-| `OWNER_CONFIG_JSON`  | Calendars to check for conflicts and the one Google calendar that receives bookings. Outlook mailboxes are optional                       |
+| `OWNER_CONFIG_JSON`  | Calendars to check for conflicts and the one Google calendar that receives bookings. Outlook, Apple and subscribed calendars are optional |
 | `OAUTH_CLIENTS_JSON` | Google client ID and secret; Microsoft client and tenant ID if Outlook is used                                                            |
 | `OAUTH_GRANTS_JSON`  | The grants from step 3                                                                                                                    |
 | `POLICY_JSON`        | Your policy                                                                                                                               |
@@ -133,6 +135,7 @@ issued. To add a capability, add one class to `src/operations/catalog/` and list
 `index.js`; `test/surfaces.test.js` fails if REST, MCP and A2A then disagree.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): how operations, the runner and surfaces fit
+- [apps/ios](apps/ios/README.md) and [apps/android](apps/android/README.md): the owner's phone apps
 - [DESIGN.md](DESIGN.md): the principles and rules every change is held to
 - [docs/decisions.md](docs/decisions.md): agent identity, discovery, event types, Composio
 - [docs/cutover.md](docs/cutover.md): moving book.ivannovak.com to this repository
@@ -141,11 +144,10 @@ issued. To add a capability, add one class to `src/operations/catalog/` and list
 
 ## Not built yet
 
-- **Calendar consent in the Worker.** The third human surface. Consent still runs on the
-  owner's machine with the scripts above.
+- **Calendar consent in a self-hosted Worker.** Consent still runs on the owner's machine with the
+  scripts above. The hosted service has it on the web.
 - **An audit log** of operations by channel. Bookings record their channel and agent label only.
 - **Stored A2A tasks.** `tasks/get` answers "not found"; a caller reads the booking instead.
-- **Hosted, multi-tenant operation.** One deployment serves one owner.
 
 ## History
 
