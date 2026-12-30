@@ -283,7 +283,11 @@ export class BookingEngine {
     await this.wake();
     const id = read.id;
     // A repeat of the same request is not a new hold, so only a new one is counted.
-    if (hold && !this.row(id)) await this.throttle('hold', guest, 3);
+    if (hold && !this.row(id)) {
+      await this.throttle('hold', guest, 3);
+      // Cancelling frees a hold but not the mail it sent, so holds are also counted per link.
+      await this.throttle('hold', 'every guest', 25);
+    }
     // Nothing may be awaited between this read and the insert below.
     const existing = this.row(id);
     if (existing)

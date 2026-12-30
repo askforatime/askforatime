@@ -34,21 +34,32 @@ derived from `HOSTED_KEY` and the owner id, its Google grant is the one the owne
 (`src/core/providers/resend.js`). One `OwnerDirectory` object maps link names, Google accounts and
 Stripe customers to owner ids, so a name is claimed in one place.
 
-| Path                           | Holds                                                                                                                   |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `src/hosted/worker.js`         | The entry: `APP_HOST` goes to the account pages, `<name>.HOSTED_DOMAIN` to that owner                                   |
-| `src/hosted/console.js`        | The account pages: claim a name, sign in, start the plan, hours, delete, Stripe's webhook                               |
-| `src/hosted/owner.js`          | `HostedOwner`: the owner's record, their settings as booking settings, and the app                                      |
-| `src/hosted/directory.js`      | `Directory`: names, Google accounts and Stripe customers to owner ids                                                   |
-| `src/hosted/google.js`         | Sign in with Google, which is also calendar consent (PKCE, state cookie)                                                |
-| `src/hosted/stripe.js`         | Checkout ($0.99 now, then $1.99 a month or $19.99 a year), the billing portal and webhook checks                        |
-| `src/hosted/session.js`        | The signed, host-only session cookie                                                                                    |
-| `src/hosted/devices.js`        | The phone apps' device keys and the one-time sign-in codes that make them (PKCE-bound, 5 minutes)                       |
-| `src/hosted/app-api.js`        | `/app/`: the JSON the phone apps call for the owner's account, hours, pause and sign-out                                |
-| `src/hosted/connections.js`    | `Connections`: the further Google accounts, Apple accounts and calendar links an owner connects, sealed in their record |
-| `src/hosted/calendars-page.js` | "Calendars I check": the page, its summary on the account page, the steps to add one, and the switches' script          |
-| `src/hosted/lookout.js`        | `Lookout`: emails the owner once when a calendar stays unreadable for half an hour                                      |
-| `src/hosted/names.js`          | Which link names are allowed                                                                                            |
+| Path                           | Holds                                                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `src/hosted/worker.js`         | The entry: `APP_HOST` goes to the account pages, `<name>.HOSTED_DOMAIN` to that owner                                     |
+| `src/hosted/console.js`        | The account pages: claim a name, sign in, start the plan, hours, delete, Stripe's webhook                                 |
+| `src/hosted/owner.js`          | `HostedOwner`: the owner's record, their settings as booking settings, and the app                                        |
+| `src/hosted/directory.js`      | `Directory`: names, Google accounts and Stripe customers to owner ids                                                     |
+| `src/hosted/google.js`         | Sign in with Google, which is also calendar consent (PKCE, state cookie)                                                  |
+| `src/hosted/stripe.js`         | Checkout ($0.99 now, then $1.99 a month or $19.99 a year), the billing portal and webhook checks                          |
+| `src/hosted/session.js`        | The signed, host-only session cookie                                                                                      |
+| `src/hosted/devices.js`        | The phone apps' device keys and the one-time sign-in codes that make them (PKCE-bound, 5 minutes)                         |
+| `src/hosted/app-api.js`        | `/app/`: the JSON the phone apps call for the owner's account, hours, pause and sign-out                                  |
+| `src/hosted/connections.js`    | `Connections`: the further Google accounts, Apple accounts and calendar links an owner connects, sealed in their record   |
+| `src/hosted/calendars-page.js` | "Calendars I check": the page, its summary on the account page, the steps to add one, and the switches' script            |
+| `src/hosted/lookout.js`        | `Lookout`: emails the owner once when a calendar stays unreadable for half an hour                                        |
+| `src/hosted/shared-mcp.js`     | `SharedMcp`: the one MCP address for every hosted link, `mcp.HOSTED_DOMAIN`                                               |
+| `src/hosted/limits.js`         | `RequestLimits`: requests made there, counted per guest and for the service, and the notice when the service limit is hit |
+| `src/hosted/names.js`          | Which link names are allowed                                                                                              |
+
+`mcp.askforatime.com` is one MCP address for every hosted link, so a directory can list it.
+`SharedMcp` extends the ordinary `McpSurface`: it builds its tools from the same operations, adds
+`calendar` to each, finds the owner in the directory and runs the call in that owner's object
+through `HostedOwner.ask`. A link answers 120 such calls in 15 minutes. `bookings.create` is also
+counted by `RequestLimits` in the directory object: 3 per guest mailbox in 15 minutes and 10 a day
+across all links, and 200 an hour for the service, after which `SUPPORT_EMAIL` gets one notice.
+A request the link refuses is given back. Only a keyed hash of the guest's address is kept, until
+its window ends and the next request clears it. `mcp` is a reserved link name, and the wildcard route already reaches it.
 
 A phone app signs in at `/app/signin` with a PKCE challenge. After Google, the account pages
 send a one-time code to `askforatime://signed-in` (never an address from the request), and the
@@ -105,6 +116,9 @@ export class CancelBooking extends Operation {
   get name() {
     return 'bookings.cancel';
   }
+  get title() {
+    return 'Cancel a booking';
+  }
   get description() {
     return 'Cancels a booking ...';
   }
@@ -124,7 +138,7 @@ export class CancelBooking extends Operation {
 }
 ```
 
-`audience` is `Guest` by default or `Owner`. `isWebOnly` marks a step only a person may take.
+`title` is what a person reads when their assistant asks to run it. `audience` is `Guest` by default or `Owner`. `mailsPeople` marks a step that can mail a guest. `isWebOnly` marks a step only a person may take.
 
 ## Where a rule lives
 

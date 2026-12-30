@@ -13,6 +13,9 @@ export class CreateInvite extends Operation {
   get name() {
     return 'invites.create';
   }
+  get title() {
+    return 'Create an invite link';
+  }
   get description() {
     return 'Signs an invite that offers only the open times the owner chose, for one event type. Send its url to a guest; availability.list with the invite lists whichever of those times are still open.';
   }

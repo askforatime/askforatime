@@ -22,6 +22,26 @@ export function normalName(value) {
   return NAME.test(name) && !RESERVED.has(name) ? name : '';
 }
 
+/**
+ * The link a caller means by `sam`, `sam.askforatime.com` or a pasted address on it, as
+ * `{ name }`, or `{ elsewhere }` with the host of a link that is not on the hosted domain.
+ * Nothing is fetched: this only reads the text.
+ */
+export function linkNamed(value, domain) {
+  const text = String(value ?? '').trim();
+  if (/^[a-z0-9-]*$/i.test(text)) return { name: normalName(text) };
+  if (text.includes('@')) return { name: '' };
+  let url;
+  try {
+    url = new URL(/^https?:\/\//i.test(text) ? text : 'https://' + text);
+  } catch {
+    return { name: '' };
+  }
+  if (url.hostname === domain || url.hostname.endsWith('.' + domain))
+    return { name: nameOfHost(url.hostname, domain) };
+  return url.hostname.includes('.') ? { elsewhere: url.host } : { name: '' };
+}
+
 /** The link name a host names under the hosted domain, or '' for any other host. */
 export function nameOfHost(host, domain) {
   const suffix = '.' + domain;

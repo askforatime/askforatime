@@ -15,6 +15,10 @@ export class A2aSurface {
     this.env = env;
     this.brand = brand;
   }
+  /** Every message is a POST, reads included, so the app gives this surface the reading allowance. */
+  get readsByPost() {
+    return true;
+  }
   handles(url) {
     return url.pathname === '/a2a' || url.pathname === '/.well-known/agent-card.json';
   }

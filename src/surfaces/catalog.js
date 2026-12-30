@@ -20,6 +20,7 @@ import { SlackSurface } from './slack/slack-surface.js';
  * A surface is `{ handles(url), fetch(request, url, actor) }`. One that proves each request
  * itself, such as a signed webhook, sets `verifiesRequests`: the app then leaves out the owner
  * token, the private trial gate and the address throttle, and passes no actor. One whose
+ * protocol sends reads as `POST` sets `readsByPost`, for the throttle that allows them. One whose
  * protocol has its own error shape adds `refusal(error)`; otherwise a refusal the app raises
  * on its behalf (trial gate, throttle) is answered as JSON.
  *

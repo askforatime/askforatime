@@ -102,9 +102,10 @@ export class BookingApp {
       if (surface?.verifiesRequests) return await surface.fetch(request, url);
       refuseUnless(['GET', 'POST'].includes(request.method), 405, 'Unsupported method');
       await this.engine.throttle(
-        request.method,
+        // Assistants send reads as POST too, and many people's come from one company's addresses.
+        surface?.readsByPost ? channel : request.method,
         request.headers.get('CF-Connecting-IP') ?? 'unknown',
-        request.method === 'POST' ? 25 : 160,
+        request.method === 'POST' && !surface?.readsByPost ? 25 : 160,
       );
       const owner = await this.matches('owner access', this.env.OWNER_TOKEN, this.bearer(request));
       if (!owner && !(await this.trialAccess(request))) {

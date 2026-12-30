@@ -7,6 +7,12 @@ export class CancelBooking extends Operation {
   get name() {
     return 'bookings.cancel';
   }
+  get title() {
+    return 'Cancel a booking';
+  }
+  get mailsPeople() {
+    return true;
+  }
   get description() {
     return 'Cancels a booking and removes the meeting from the calendar, or releases a time that awaits confirmation. Safe to repeat.';
   }

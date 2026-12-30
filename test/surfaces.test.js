@@ -287,3 +287,54 @@ test('a surface added to the catalog is served, and one that verifies its own re
   const off = fixture({ env: { SURFACES: 'api' }, surfaces });
   assert.equal((await off.call('/hook', { method: 'POST' })).status, 404);
 });
+
+test('every MCP tool has a title and says whether it writes and whether it can mail someone', async () => {
+  const f = fixture();
+  const { tools } = (
+    await f.call('/mcp', {
+      method: 'POST',
+      headers: f.ownerHeaders,
+      body: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
+    })
+  ).data.result;
+  const named = (wanted) =>
+    tools
+      .filter(wanted)
+      .map((t) => t.name)
+      .sort();
+  for (const t of tools) {
+    assert.ok(t.title && t.title === t.annotations.title, t.name);
+    assert.equal(t.annotations.destructiveHint, !t.annotations.readOnlyHint, t.name);
+  }
+  const mails = ['bookings_cancel', 'bookings_create', 'bookings_reschedule'];
+  assert.deepEqual(
+    named((t) => t.annotations.openWorldHint),
+    mails,
+  );
+  assert.deepEqual(
+    named((t) => !t.annotations.readOnlyHint),
+    [...mails, 'invites_create', 'passes_issue'],
+  );
+});
+
+test('assistants that share an address read over MCP and A2A as freely as over REST', async () => {
+  const f = fixture();
+  const list = { name: 'event-types_list', arguments: {} };
+  for (let i = 0; i < 40; i++) assert.ok((await rpc(f, '/mcp', 'tools/call', list)).result);
+  // Their calls don't use up the allowance of a person booking from the same address.
+  assert.notEqual(
+    (await f.call('/api/v1/bookings.create', { method: 'POST', body: {} })).status,
+    429,
+  );
+});
+
+test('an MCP batch carries at most twenty messages', async () => {
+  const f = fixture();
+  const batch = (n) =>
+    f.call('/mcp', {
+      method: 'POST',
+      body: Array.from({ length: n }, (_, id) => ({ jsonrpc: '2.0', id, method: 'ping' })),
+    });
+  assert.equal((await batch(20)).data.length, 20);
+  assert.equal((await batch(21)).status, 400);
+});
