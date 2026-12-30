@@ -137,6 +137,10 @@ export function bookingCard({ booking, zone, canCheck, plain }) {
 export const wordsCard = ({ text, plain }) =>
   markup`${top({ mood: 'gone', line: 'That didn’t work.', title: 'No luck this time', plain })}<p>${text}</p>`;
 
+/** A picker the assistant has since listed again. One line, so the chat has one picker to use. */
+export const olderCard = () =>
+  markup`<p class="soft older">There’s a newer list of times in this chat.</p>`;
+
 /** The picker's outline while the assistant is still asking. */
 export const waitingCard = () =>
   markup`<div class="wait" role="status" aria-label="Looking at the calendar"><i class="long"></i><div>${Array.from({ length: 7 }, () => markup`<i></i>`)}</div><div>${Array.from({ length: 4 }, () => markup`<i class="low"></i>`)}</div></div>`;

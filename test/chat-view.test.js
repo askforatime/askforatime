@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fixture, guest } from './support.js';
 import { chatPage } from '../scripts/chat/build.mjs';
 import { bookingCard, pickerCard } from '../src/surfaces/chat/cards.js';
+import { Newest } from '../src/surfaces/chat/newest.js';
 
 const rpc = async (f, method, params) =>
   (await f.call('/mcp', { method: 'POST', body: { jsonrpc: '2.0', id: 1, method, params } })).data;
@@ -31,7 +32,8 @@ test('the tools that list times or touch a booking point at a view the server ha
     'bookings_reschedule',
   ]);
   const { uri } = (await rpc(f, 'resources/list')).result.resources[0];
-  for (const tool of viewed) assert.equal(tool._meta.ui.resourceUri, uri);
+  for (const tool of viewed)
+    assert.deepEqual(tool._meta, { ui: { resourceUri: uri }, 'ui/resourceUri': uri });
   const [page] = (await rpc(f, 'resources/read', { uri })).result.contents;
   assert.equal(page.mimeType, 'text/html;profile=mcp-app');
   assert.match(page.text, /^<!doctype html>/);
@@ -111,4 +113,30 @@ test('a card escapes what a guest typed', () => {
     zone,
   });
   assert.doesNotMatch(String(card), /<img/);
+});
+
+test('when the same times are listed twice, only the newer picker stays', async () => {
+  const pair = (about) => {
+    const older = [];
+    const join = (name, listed) => new Newest(() => older.push(name)).join(about(name), listed);
+    join('first', 1000);
+    join('second', 2000);
+    return new Promise((resolve) => setTimeout(resolve, 100, older));
+  };
+  const { BroadcastChannel } = globalThis,
+    open = [];
+  globalThis.BroadcastChannel = class extends BroadcastChannel {
+    constructor(name) {
+      super(name);
+      open.push(this);
+    }
+  };
+  try {
+    assert.deepEqual(await pair(() => 'navi'), ['first']);
+    open.splice(0).forEach((channel) => channel.close());
+    assert.deepEqual(await pair((name) => name), [], 'two people keep a picker each');
+  } finally {
+    open.forEach((channel) => channel.close());
+    globalThis.BroadcastChannel = BroadcastChannel;
+  }
 });

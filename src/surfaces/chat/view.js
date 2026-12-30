@@ -1,6 +1,15 @@
 import { MIN } from '../../core/schedule.js';
 import { Bridge } from './bridge.js';
-import { PASSING, bookingCard, pickerCard, waitingCard, whenOf, wordsCard } from './cards.js';
+import {
+  PASSING,
+  bookingCard,
+  olderCard,
+  pickerCard,
+  waitingCard,
+  whenOf,
+  wordsCard,
+} from './cards.js';
+import { Newest } from './newest.js';
 
 /**
  * The page a chat app shows for the tools that list times or touch a booking. It reads the same
@@ -65,6 +74,19 @@ function answerOf({ structuredContent, content = [], isError }) {
 }
 const call = async (name, args) => answerOf(await bridge.tool(name, args));
 
+const newest = new Newest(() => draw(olderCard()));
+/** What this list is for, however the assistant wrote the link: navi, navi.askforatime.com. */
+const about = () =>
+  JSON.stringify([
+    (input.calendar ?? '')
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .split(/[./]/)[0],
+    input.event_type,
+    input.booking,
+    input.invite,
+  ]);
+
 function show(result) {
   try {
     shown = answerOf(result);
@@ -78,6 +100,7 @@ function show(result) {
     return;
   }
   render();
+  if (shown.slots) newest.join(about(), Date.parse(shown.offer_expires));
 }
 
 function render() {
