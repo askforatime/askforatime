@@ -50,7 +50,8 @@ export class SharedMcp extends McpSurface {
     return (
       'Every tool takes calendar: the booking link of the person to meet, such as sam.' +
       this.domain +
-      '. Call service_describe with it first. It explains the event types and the booking steps. In a pasted link, the part after /i/ is an invite and the part after /manage/ is a booking token.'
+      '. Call service_describe with it first. It explains the event types and the booking steps. In a pasted link, the part after /i/ is an invite and the part after /manage/ is a booking token. ' +
+      McpSurface.PICKER_NOTE
     );
   }
   tools(actor) {

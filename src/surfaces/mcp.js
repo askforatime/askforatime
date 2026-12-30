@@ -2,10 +2,31 @@ import { Refusal } from '../core/refusal.js';
 import { Kind } from '../operations/operation.js';
 import { OperationRegistry } from '../operations/registry.js';
 import { NAME, VERSION } from '../version.js';
+import { PAGE, PAGE_VERSION } from './chat/page.js';
 import { json, publicDocument, readJson } from './json.js';
 
 /** The most messages one request may carry, so one request can't stand for hundreds. */
 const MAX_BATCH = 20;
+/**
+ * The page chat apps show for a tool's result (MCP Apps). Its address changes when it does, and
+ * an older address answers with today's page, so an old conversation still opens.
+ */
+const VIEW = 'ui://askforatime/view-';
+const VIEW_TYPE = 'text/html;profile=mcp-app';
+const VIEWED = new Set([
+  'availability.list',
+  'bookings.create',
+  'bookings.get',
+  'bookings.reschedule',
+  'bookings.cancel',
+]);
+const VIEW_META = {
+  ui: {
+    prefersBorder: true,
+    // Everything is inside the page. Claude's own typeface is the one thing it may load.
+    csp: { connectDomains: [], resourceDomains: ['https://assets.claude.ai'] },
+  },
+};
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 
 /**
@@ -13,6 +34,9 @@ const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
  * as an underscore (`bookings.create` is `bookings_create`), because not every client takes dots.
  */
 export class McpSurface {
+  /** Both addresses say this, so an assistant doesn't read out what its person is looking at. */
+  static PICKER_NOTE =
+    'Some chat apps show availability_list as a time picker and a booking as a card. There, let the person pick instead of listing the times again. They choose a time by sending a message.';
   constructor({ registry, runner, env, brand }) {
     this.registry = registry;
     this.runner = runner;
@@ -30,7 +54,10 @@ export class McpSurface {
     return 'Check availability and book, move or cancel a meeting with ' + this.brand.owner;
   }
   get instructions() {
-    return 'Call service_describe first. It explains the event types and the booking steps.';
+    return (
+      'Call service_describe first. It explains the event types and the booking steps. ' +
+      McpSurface.PICKER_NOTE
+    );
   }
   tools(actor) {
     return this.registry.outsideWeb(actor).map((o) => McpSurface.tool(o));
@@ -90,7 +117,7 @@ export class McpSurface {
           protocolVersion: VERSIONS.includes(params.protocolVersion)
             ? params.protocolVersion
             : VERSIONS[0],
-          capabilities: { tools: {} },
+          capabilities: { tools: {}, resources: {} },
           serverInfo: {
             name: NAME,
             title: this.title,
@@ -104,9 +131,36 @@ export class McpSurface {
         return reply({ tools: this.tools(actor) });
       case 'tools/call':
         return reply(await this.call(params, actor));
+      case 'resources/list':
+        return reply({ resources: [McpSurface.view()] });
+      case 'resources/templates/list':
+        return reply({ resourceTemplates: [] });
+      case 'resources/read':
+        if (typeof params.uri !== 'string' || !params.uri.startsWith(VIEW))
+          return { jsonrpc: '2.0', id, error: { code: -32002, message: 'Resource not found' } };
+        return reply({
+          contents: [
+            { uri: params.uri, mimeType: VIEW_TYPE, text: this.viewPage(), _meta: VIEW_META },
+          ],
+        });
       default:
         return { jsonrpc: '2.0', id, error: { code: -32601, message: 'Method not found' } };
     }
+  }
+  static view() {
+    return {
+      uri: VIEW + PAGE_VERSION,
+      name: 'time-picker',
+      title: 'Time picker and booking card',
+      description: 'Shows open times to pick from, and a booking as it stands.',
+      mimeType: VIEW_TYPE,
+      _meta: VIEW_META,
+    };
+  }
+  viewPage() {
+    return this.env.THEME === 'plain'
+      ? PAGE.replace('data-brand="tim"', 'data-brand="plain"')
+      : PAGE;
   }
   static toolName(operation) {
     return operation.name.replace('.', '_');
@@ -128,6 +182,9 @@ export class McpSurface {
         destructiveHint: !reads,
         openWorldHint: operation.mailsPeople,
       },
+      ...(VIEWED.has(operation.name) && {
+        _meta: { ui: { resourceUri: McpSurface.view().uri } },
+      }),
     };
   }
   run(operation, input, actor) {

@@ -117,13 +117,12 @@ export function weekStrip({ days, open, pageOf, week, lastWeek }) {
 }
 
 /**
- * The picker's form: `strip` (or none, for an invite, which shows all its days), the times, and
- * `details`, which stay hidden until a time on show is picked.
+ * The day panels, and the CSS that shows the picked day's times, and the details once one of the
+ * times on show is picked. Without a strip (an invite) every day shows.
  */
-export function pickerForm({ path, offer, action, strip, open, minutes, zone, details, button }) {
+export function dayPanels({ strip, open, minutes, zone }) {
   const only = !strip && [...open.values()].flat().length === 1,
     options = { minutes, zone, checked: only };
-  const panels = [...open].map(([key, slots], i) => dayTimes(key, slots, i, options));
   // Which panel goes with which day, for this page's days alone.
   const shown = strip
     ? [...open.keys()].map(
@@ -134,6 +133,18 @@ export function pickerForm({ path, offer, action, strip, open, minutes, zone, de
     : ['.picker .day{display:block}.picker:has([name=start]:checked) .details{display:block}'];
   return {
     css: `@supports selector(:has(a)){.picker .day,.picker .details{display:none}${shown.join('')}}`,
+    panels: [...open].map(([key, slots], i) => dayTimes(key, slots, i, options)),
+  };
+}
+
+/**
+ * The picker's form: `strip` (or none, for an invite, which shows all its days), the times, and
+ * `details`, which stay hidden until a time on show is picked.
+ */
+export function pickerForm({ path, offer, action, strip, open, minutes, zone, details, button }) {
+  const { css, panels } = dayPanels({ strip, open, minutes, zone });
+  return {
+    css,
     form: markup`<form method="post" action="${path}" class="picker"><input type="hidden" name="offer" value="${offer}"><input type="hidden" name="action" value="${action}">${strip}${panels}<div class="details"><p class="when" aria-live="polite"></p>${details}<button data-verb="${button.verb}">${button.label}</button></div></form><script src="/picker.js" defer></script>`,
   };
 }

@@ -1,4 +1,5 @@
 src/surfaces/fonts.js
+src/surfaces/chat/page.js
 package-lock.json
 site/dist/
 # Written by release-please

@@ -80,7 +80,7 @@ test('MCP initializes, lists availability and refuses an argument no operation d
   });
   assert.equal(sloppy.result.isError, true);
   assert.match(sloppy.result.content[0].text, /Unknown field: days/);
-  assert.equal((await rpc(f, '/mcp', 'resources/list')).error.code, -32601);
+  assert.equal((await rpc(f, '/mcp', 'prompts/list')).error.code, -32601);
 });
 
 test('A2A books through message/send and reports refusals as rejected tasks', async () => {
