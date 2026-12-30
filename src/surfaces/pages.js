@@ -1,5 +1,6 @@
 import { FONTS } from './fonts.js';
-import { face, style as timStyle, tim } from './tim.js';
+import { style as timStyle } from './page-style.js';
+import { face, tim } from './tim.js';
 
 import { link, markup, raw } from './html.js';
 import {

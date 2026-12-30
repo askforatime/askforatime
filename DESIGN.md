@@ -55,6 +55,12 @@ this file in the same pull request and say why.
   link's own `/mcp` offers a guest, with one more input, `calendar`, and `test/shared-mcp.test.js`
   fails on any other difference. It has no owner operations, never lists or searches names, and
   never contacts another host: a self-hosted link is answered with its own address.
+- **A chat app may draw the slot picker and a booking, and they are the same screens.** Where an
+  assistant's app shows MCP Apps, `availability.list` appears as the web picker's own week and
+  times, and a booking as a card. It adds no new power: the page reads what the assistant reads,
+  picking a time asks the assistant to ask for it, and the guest still confirms from the email.
+  The page never collects an address, never books by itself and never links to the confirm step.
+  Apps without it get the same answer as text.
 - **Limits count what can be harmed, not who is calling.** Assistants call from their company's
   addresses, so an address says little. Requests are counted per link, per guest mailbox across
   every link, and for the whole service, because each one mails someone.
@@ -128,6 +134,10 @@ Each kind of rule has one home (see the table in ARCHITECTURE.md). In short:
   of days, the picked day's times as buttons, and the guest's fields only once a time is picked.
   No time is picked for the guest, except an invite's only one. Days with nothing open can't be
   picked, and the button names the time it books. It works without its script.
+- **In a chat, Tim is a guest.** The chat app brings the background, the text colours and the type
+  (Claude and ChatGPT both ask for that), and Tim brings himself, the yellow and the rounded
+  shapes. The wordmark and Baloo 2 stay out. It fits the chat's light and dark themes and loads
+  nothing from anywhere.
 - **Mail is a screen too.** Every email gets the same care as a page: Tim, the time in the guest's
   own zone, one clear next step, and dark mode. Never send bare text. The facts stay live text, so
   an email still works with its pictures blocked.
