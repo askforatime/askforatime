@@ -18,6 +18,23 @@ anywhere someone might ask for your time.
 
 On the hosted service the same holds for `you.askforatime.com` and `you.askforatime.com/30min`.
 
+The guest picks a day, then a time, and only then fills in their details. Times show in their own
+time zone.
+
+## Offer a few chosen times
+
+An **invite** is a link that offers only the times you choose, up to five. Ask your own assistant,
+once it has [your owner key](connect-assistants.md#your-owner-key): _"Make Dana an invite for
+Tuesday at 10 or Wednesday at 2."_ Or make one from the command line:
+
+```sh
+ASKFORATIME_OWNER_TOKEN=... node cli/askforatime.js https://book.yourname.com \
+  invites.create --event_type intro --starts 2027-01-12T10:00:00-06:00,2027-01-13T14:00:00-06:00
+```
+
+Each time must be one your link offers now. Send the `url` from the answer. A time somebody else takes drops off the invite, and the invite
+lasts seven days unless you say otherwise. Anyone who has the link can use it.
+
 ## In your email signature
 
 ```text
@@ -47,7 +64,8 @@ the link trustworthy.
 | An assistant             | The time is held, the guest gets an email, and it is booked once they confirm |
 | An assistant with a pass | Booked at once, like a person                                                 |
 
-Change these in your policy under `bookings`. See [Choose your hours and meetings](self-host.md#5-choose-your-hours-and-meetings).
+If you run Tim yourself, change these in your policy under `bookings`. See
+[Choose your hours and meetings](self-host.md#5-choose-your-hours-and-meetings). Hosted links use these defaults.
 
 ## Give a trusted guest a pass
 
@@ -65,6 +83,7 @@ your owner key. See [Connect your assistant](connect-assistants.md#your-owner-ke
 
 ## What your guests get
 
-Every guest gets one email with the invitation, a Google Meet link and a **manage link**. The
+Every guest gets an email from Tim with the invitation, a Google Meet link and a **manage link**, and
+Google Calendar sends its own invitation too. The
 manage link is their whole account: it lets them, or their assistant, see, move or cancel the
 meeting, with no sign-up. Tim sends a reminder before the meeting.

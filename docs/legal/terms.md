@@ -1,7 +1,7 @@
 ---
 title: Terms of service
 description: The agreement between you and Ask for a time when you use the hosted service at askforatime.com.
-updated: 28 December 2026
+updated: 30 December 2026
 ---
 
 # Terms of service
@@ -17,7 +17,7 @@ apply to your own copy.
 
 ## The service
 
-Ask for a time gives you a booking link at `askforatime.com/<your name>`. People and AI
+Ask for a time gives you a booking link at `<your name>.askforatime.com`. People and AI
 assistants can use it to see when you are free and to ask for a time. A booking an assistant asks
 for is held until the guest confirms it by email, unless you gave that assistant a pass.
 
@@ -26,7 +26,7 @@ link.
 
 ## Your account
 
-- You need a Google or Microsoft account to sign in, and you must be at least 16 and able to
+- You need a Google account to sign in, and you must be at least 16 and able to
   agree to these terms.
 - Give us accurate details and keep your sign-in safe. You are responsible for what happens
   under your account, and for what assistants do with an owner key or pass you hand them.
@@ -38,8 +38,8 @@ link.
 - The hosted plan starts with a trial for $0.99. When the trial ends it becomes the plan you
   picked at checkout, $1.99 a month or $19.99 a year, charged to the card you gave there, and
   renews each month or year until you cancel.
-- We show the trial length and the renewal date before you pay, and we email you before each
-  yearly renewal.
+- We show the trial length and the renewal date before you pay, and Link emails you before
+  each yearly renewal.
 - You can cancel any time from your settings page. Your link keeps working to the end of the
   period you paid for. We don't refund payments, the $0.99 trial included, except where the law
   says otherwise or as the next point describes.
@@ -66,8 +66,8 @@ us.
 ## Your data and your calendar
 
 Your bookings and settings are yours. You give us permission to store and process them only to
-run the service for you, as the privacy policy describes. You can export them and delete your
-account at any time.
+run the service for you, as the privacy policy describes. You can ask us for a copy, and
+you can delete your account at any time.
 
 ## Changes and availability
 

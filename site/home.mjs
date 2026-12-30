@@ -35,7 +35,7 @@ export function home() {
     step(
       1,
       'Connect your calendar',
-      "Tim only looks at when you're busy. He never reads what your meetings are about.",
+      "Tim finds when you're busy, in every calendar you keep. He never keeps or shares what your meetings are about.",
     ) +
     step(
       2,
@@ -79,8 +79,8 @@ export function home() {
     '<p>Booking with you is always free for your guests and their assistants.</p></div>' +
     '<div class="grid two">' +
     '<div class="card plan"><h3>Let us host it</h3><p class="price">$19.99 a year</p>' +
-    '<p>Same Tim, nothing to set up. Pick a name, connect your calendar, and your link is live in two minutes. Try it for $0.99, then $1.99 a month or $19.99 a year.</p>' +
-    '<ul class="ticks"><li>you.askforatime.com</li><li>Google Calendar</li><li>Works with AI assistants</li><li>Nothing to install or update</li></ul>' +
+    '<p>Same Tim, nothing to set up. Pick a name, connect your calendar, and your link is live in two minutes. Try it for 30 days for $0.99, then $1.99 a month or $19.99 a year, plus tax where it applies.</p>' +
+    '<ul class="ticks"><li>you.askforatime.com</li><li>Checks Google, Microsoft and Apple calendars</li><li>Works with AI assistants</li><li>Nothing to install or update</li></ul>' +
     '<p class="soon">Opening soon</p>' +
     signupForm() +
     '<p><a class="link" href="/guides/hosted/">How it will work</a></p></div>' +
