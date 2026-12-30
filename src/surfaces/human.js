@@ -1,8 +1,12 @@
+import { dayKey } from '../core/schedule.js';
 import { Refusal, refuseUnless } from '../core/refusal.js';
 import { Actor } from '../operations/actor.js';
 import { RescheduleBooking } from '../operations/catalog/reschedule-booking.js';
 import { link, markup } from './html.js';
 import { readBody } from './json.js';
+
+/** How many weeks past an empty first one the picker looks for open times. */
+const LOOK_AHEAD = 3;
 
 async function formData(request) {
   refuseUnless(
@@ -44,6 +48,7 @@ export class HumanSurface {
   async fetch(request, url) {
     const { pages } = this;
     if (url.pathname === '/timezone.js' && request.method === 'GET') return pages.timezoneScript();
+    if (url.pathname === '/picker.js' && request.method === 'GET') return pages.pickerScript();
     const font = /^\/fonts\/([a-z0-9-]+)\.woff2$/.exec(url.pathname)?.[1];
     if (font && request.method === 'GET') {
       const response = pages.font(font);
@@ -110,15 +115,23 @@ export class HumanSurface {
   async picker(url, type, row) {
     const week = url.searchParams.get('week'),
       zone = url.searchParams.get('zone');
-    const list = await this.run(
-      'availability.list',
-      {
-        ...(row ? {} : { event_type: type.slug }),
-        ...(week !== null && { week: week === '' ? 0 : week }),
-        ...(zone && { time_zone: zone }),
-      },
-      row && { booking: row },
-    );
+    const listed = (week) =>
+      this.run(
+        'availability.list',
+        {
+          ...(row ? {} : { event_type: type.slug }),
+          ...(week !== null && { week: week === '' ? 0 : week }),
+          ...(zone && { time_zone: zone }),
+        },
+        row && { booking: row },
+      );
+    let list = await listed(week);
+    // A guest who asked for no week starts at the first one with times. Each try reads the
+    // owner's calendars, so it looks only a little ahead.
+    if (week === null)
+      for (let next = 1; !list.slots.length && next <= Math.min(LOOK_AHEAD, list.last_week); next++)
+        list = await listed(next);
+    const { engine } = this;
     return this.pages.listPage({
       minutes: type.minutes,
       slots: list.slots.map((slot) => Date.parse(slot.start)),
@@ -126,8 +139,9 @@ export class HumanSurface {
       path: url.pathname,
       week: list.week,
       lastWeek: list.last_week,
+      from: dayKey(engine.now(), engine.zone) + list.week * 7,
       offer: list.offer,
-      managed: !!row,
+      current: row?.start,
       detectZone: !url.searchParams.has('zone') && !row?.guest_zone,
     });
   }
@@ -145,7 +159,6 @@ export class HumanSurface {
         week: 0,
         lastWeek: 0,
         offer: list.offer,
-        managed: false,
         detectZone: !url.searchParams.has('zone'),
         invited: { email: list.guest_email ?? '', page: '/' + type.slug },
       });

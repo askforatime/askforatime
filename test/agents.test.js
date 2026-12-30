@@ -188,7 +188,7 @@ test('booking rules decide per channel: agents off, agents direct, and the web p
   const careful = fixture({ policies: { ...types, bookings: { web: 'confirm' } } });
   const page = await careful.call('/intro');
   const offer = page.data.match(/name="offer" value="([^"]+)"/)[1],
-    start = page.data.match(/<option value="(\d+)"/)[1];
+    start = page.data.match(/name="start" value="(\d+)"/)[1];
   const result = await careful.form('/intro', { action: 'book', email: guest, start, offer });
   assert.equal(result.status, 303);
   assert.match((await careful.call(result.headers.get('Location'))).data, /Confirm this booking/);

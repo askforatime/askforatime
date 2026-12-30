@@ -1,6 +1,15 @@
 import { minutesOf, policyFor } from './schedule.js';
 
-const RESERVED = new Set(['api', 'mcp', 'a2a', 'manage', 'connect', 'timezone.js', 'llms.txt']);
+const RESERVED = new Set([
+  'api',
+  'mcp',
+  'a2a',
+  'manage',
+  'connect',
+  'timezone.js',
+  'picker.js',
+  'llms.txt',
+]);
 const SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const SCHEDULE_FIELDS = [
   'owner_zone',

@@ -1,5 +1,5 @@
 export const MIN = 60000;
-const DAY = 86400000;
+export const DAY = 86400000;
 const formats = new Map();
 function breakdown(stamp, zone) {
   if (!formats.has(zone))

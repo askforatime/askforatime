@@ -115,6 +115,10 @@ Each kind of rule has one home (see the table in ARCHITECTURE.md). In short:
   "Need a time? Ask Tim."
 - Tim's moods (asking, checking, found, booked, gone) each have a short CSS loop that stops under
   `prefers-reduced-motion`.
+- **Picking a time is day first, then time, then details.** The slot picker shows a week as a strip
+  of days, the picked day's times as buttons, and the guest's fields only once a time is picked.
+  No time is picked for the guest, except an invite's only one. Days with nothing open can't be
+  picked, and the button names the time it books. It works without its script.
 - **Mail is a screen too.** Every email gets the same care as a page: Tim, the time in the guest's
   own zone, one clear next step, and dark mode. Never send bare text. The facts stay live text, so
   an email still works with its pictures blocked.

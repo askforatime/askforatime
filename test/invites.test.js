@@ -66,7 +66,7 @@ test("an invite lists only the owner's times, drops a taken one and books direct
   ).text();
   assert.match(html, /picked some times for you/);
   assert.match(html, new RegExp('value="' + guest.replace('.', '\\.') + '"'));
-  assert.equal((html.match(/<option /g) ?? []).length, 2);
+  assert.equal((html.match(/name="start"/g) ?? []).length, 2);
   const offer = /name="offer" value="([^"]+)"/.exec(html)[1].replaceAll('&amp;', '&');
   const response = await f.form('/i/' + made.data.invite, {
     action: 'book',
