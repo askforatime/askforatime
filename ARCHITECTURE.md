@@ -244,7 +244,8 @@ One Durable Object named `owner` holds everything. `BookingEngine.migrate()` onl
 columns (`event_type`, `channel`, `agent`, `expires`) on top of the original schema, and two
 states, `held` and `expired`. A surface that keeps state of its own owns tables named after it
 (`poppy_*`) and creates them itself. A booking token in a `GET` query string is as exposed as the
-manage link itself, which is also a URL; request logging is off in `wrangler.jsonc`.
+manage link itself, which is also a URL; request logging is off in `wrangler.jsonc`. The
+hosted Worker keeps its own error logs, with invocation logs off.
 
 ## Keys and capabilities
 
