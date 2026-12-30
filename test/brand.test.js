@@ -8,7 +8,7 @@ test('the pages are drawn in the Ask for a time brand, with Tim in the mood of e
   const picker = await f.call('/30min');
   assert.match(picker.data, /class="tim t-found"/);
   assert.match(picker.data, /I found some times with/);
-  assert.match(picker.data, /<option value="\d+"/);
+  assert.match(picker.data, /name="start" value="\d+"/);
   assert.match(picker.data, /prefers-reduced-motion/);
   assert.match(picker.headers.get('Content-Security-Policy'), /font-src 'self'/);
   assert.doesNotMatch(picker.data, /fonts\.googleapis|fonts\.gstatic/);

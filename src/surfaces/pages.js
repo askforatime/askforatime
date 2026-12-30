@@ -2,6 +2,16 @@ import { FONTS } from './fonts.js';
 import { face, style as timStyle, tim } from './tim.js';
 
 import { link, markup, raw } from './html.js';
+import {
+  PICKER_SCRIPT,
+  byDay,
+  nextWeek,
+  pickerForm,
+  pickerStyle,
+  stripDays,
+  weekStrip,
+  zoneLine,
+} from './picker.js';
 import { CARD, ICON } from './previews.js';
 
 export { link };
@@ -115,18 +125,27 @@ export class Pages {
    * what Tim says as the heading and `mood` how he looks. Plain pages use `title` alone.
    * `refresh` reloads the page after that many seconds, for a state that settles by itself.
    * `preview` is what a chat app shows for a link to it (see previewTags).
-   * `back` (`{ href, label }`) leads to the page above, over a smaller Tim beside his line.
+   * `beside` draws a smaller Tim next to his line, to leave room for the page's own work, and
+   * `back` (`{ href, label }`) does too, under a link to the page above. `css` is the page's own.
    */
-  page(title, body, status = 200, { mood = 'asking', say, refresh, preview, back } = {}) {
+  page(
+    title,
+    body,
+    status = 200,
+    { mood = 'asking', say, refresh, preview, back, beside, css = '' } = {},
+  ) {
     const { owner, privacyUrl } = this.brand;
     const privacy = privacyUrl ? link(privacyUrl, 'Booking privacy') : '';
-    const top = back
-      ? markup`<a class="back" href="${back.href}">‹ ${back.label}</a><div class="top">${raw(tim(mood, 76))}<h1>${say ?? title}</h1></div>`
-      : markup`${raw(tim(mood))}<p class="eyebrow">${owner}${say && markup` · ${title}`}</p><h1>${say ?? title}</h1>`;
+    const eyebrow = markup`<p class="eyebrow">${owner}${say && markup` · ${title}`}</p>`,
+      heading = markup`<h1>${say ?? title}</h1>`;
+    const top =
+      back || beside
+        ? markup`${back && markup`<a class="back" href="${back.href}">‹ ${back.label}</a>`}<div class="top">${raw(tim(mood, 76))}${beside ? markup`<div>${eyebrow}${heading}</div>` : heading}</div>`
+        : markup`${raw(tim(mood))}${eyebrow}${heading}`;
     const main = this.branded
       ? markup`<div class="card">${top}${body}</div><footer><span>${privacy}</span><span class="brand">${raw(face)}ask for a time</span></footer>`
       : markup`<p>${owner}</p><h1>${title}</h1>${body}${privacy && markup`<footer><p>${privacy}</p></footer>`}`;
-    const style = raw(this.branded ? timStyle : plainStyle);
+    const style = raw((this.branded ? timStyle : plainStyle) + css);
     const name = title + ' · ' + owner;
     return new Response(
       markup`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${refresh && markup`<meta http-equiv="refresh" content="${refresh}">`}<title>${name}</title>${this.previewTags(name, preview)}<style>${style}</style><main>${main}</main></html>`
@@ -155,52 +174,66 @@ export class Pages {
     return new Response(null, { status: 303, headers: { ...headers, Location: href } });
   }
   /**
-   * The slot picker. `invited` (`{ email, page }`) shows an owner's invite: only the times they
-   * chose, the guest's address filled in, and a way to the full picker when none suit.
+   * The slot picker: the days of one week, from day number `from`, then the open times of the day
+   * picked, then the guest's details. `current` is when a booking being moved is now. `invited`
+   * (`{ email, page }`) shows an owner's invite: only the times they chose, on every day at once,
+   * the guest's address filled in, and a way to the full picker when none suit.
    */
-  listPage({ minutes, slots, zone, path, week, lastWeek, offer, managed, detectZone, invited }) {
-    const nav = [],
-      format = timeFormat(zone);
-    const paging = path + (managed ? '?reschedule=1&week=' : '?week=');
-    if (week > 0)
-      nav.push(link(paging + (week - 1) + '&zone=' + encodeURIComponent(zone), 'Previous week'));
-    if (week < lastWeek)
-      nav.push(link(paging + (week + 1) + '&zone=' + encodeURIComponent(zone), 'Next week'));
-    const zoneForm = markup`<form method="get" class="zone">${managed && markup`<input type="hidden" name="reschedule" value="1">`}<label>Time zone <input name="zone" value="${zone}" required maxlength="80" placeholder="${this.brand.zone}"></label><input type="hidden" name="week" value="${week}"><button>Show times</button></form>`;
-    const target = managed ? 'Reschedule' : 'Book a meeting';
+  listPage(list) {
+    const { minutes, slots, zone, path, week, lastWeek, offer, detectZone } = list,
+      { from, current, invited } = list,
+      managed = current !== undefined,
+      open = byDay(slots, zone);
+    const pageOf = (to) =>
+      path +
+      (managed ? '?reschedule=1&week=' : '?week=') +
+      to +
+      '&zone=' +
+      encodeURIComponent(zone);
+    const strip =
+      !invited &&
+      weekStrip({ days: stripDays(from, [...open.keys()]), open, pageOf, week, lastWeek });
     const guestFields = markup`<label>Your email <input type="email" name="email" required maxlength="254" autocomplete="email" value="${invited?.email ?? ''}"></label><label>Additional guest emails (optional) <input type="email" name="additional" multiple maxlength="2048" placeholder="Separate addresses with commas"></label><label>What would you like to discuss? (optional) <textarea name="discussion" rows="3" maxlength="2000"></textarea></label>`;
-    const options = slots.map((t) => markup`<option value="${t}">${format.format(t)}</option>`);
-    const form = slots.length
-      ? markup`<form method="post" action="${path}"><input type="hidden" name="offer" value="${offer}"><input type="hidden" name="action" value="${managed ? 'move' : 'book'}"><label>Available times <select name="start" required>${options}</select></label>${!managed && guestFields}<button>${target}</button></form>`
-      : invited
-        ? markup`<p>None of the chosen times are open any more.</p>`
-        : markup`<p>No available times this week.</p>`;
-    const owner = this.brand.owner;
-    const say = invited
-      ? slots.length
-        ? owner + ' picked some times for you.'
-        : 'Those times have all been taken.'
-      : slots.length
-        ? managed
-          ? "Let's find you a new time."
-          : 'I found some times with ' + owner + '.'
-        : owner + ' is booked up this week.';
-    const nudge = invited
-      ? markup`<p>${slots.length ? "Pick one and I'll sort out the rest. " : ''}${link(invited.page, 'See all of ' + owner + "'s open times")}</p>`
-      : slots.length
-        ? markup`<p>Pick one and I'll sort out the rest.</p>`
-        : markup`<p>Try another week, or another time zone.</p>`;
-    const pager = nav.map((item, i) => (i ? markup` · ${item}` : item));
+    const target = managed ? 'Reschedule' : 'Book a meeting';
+    const { form, css } = slots.length
+      ? pickerForm({
+          path,
+          offer,
+          action: managed ? 'move' : 'book',
+          strip,
+          open,
+          minutes,
+          zone,
+          details: !managed && guestFields,
+          button: { label: target, verb: managed ? 'Move to' : 'Book' },
+        })
+      : {
+          css: '',
+          form: invited
+            ? markup`<p>None of the chosen times are open any more.</p>`
+            : markup`${strip}<p>There are no open times on these days.</p>${week < lastWeek && nextWeek(pageOf(week + 1))}`,
+        };
+    const { owner, firstName } = this.brand;
+    const back = { href: path, label: 'Back to booking' };
     return this.page(
       target + ' · ' + minutes + ' minutes',
-      markup`${invited ? nudge : this.tim(nudge)}${zoneForm}${form}${detectZone && markup`<script src="/timezone.js" defer></script>`}<p>${pager}</p>${managed && markup`<hr>${link(path, 'Back to booking')}`}`,
+      markup`${managed && markup`<p>You're booked for ${timeFormat(zone).format(current)}.</p>`}${invited && markup`<p>${link(invited.page, 'See all of ' + owner + "'s open times")}</p>`}${zoneLine({ zone, week, managed })}${form}${detectZone && markup`<script src="/timezone.js" defer></script>`}${managed && !this.branded && markup`<hr>${link(back.href, back.label)}`}`,
       200,
       {
         mood: slots.length ? 'found' : 'gone',
-        say,
+        say: this.pickerLine({ who: firstName, found: slots.length, managed, invited }),
+        beside: true,
+        back: managed && back,
+        css: pickerStyle + css,
         preview: managed ? undefined : this.bookingPreview(path, { minutes, slots, zone, invited }),
       },
     );
+  }
+  /** What Tim says over the picker. */
+  pickerLine({ who, found, managed, invited }) {
+    if (invited) return found ? who + ' picked some times for you.' : 'Those times have all gone.';
+    if (!found) return who + ' is booked up this week.';
+    return managed ? "Let's find you a new time." : 'I found some times with ' + who + '.';
   }
   management(row, path, zone, slug) {
     if (row.state === 'cancelled')
@@ -253,9 +286,15 @@ export class Pages {
     );
   }
 
+  pickerScript() {
+    return this.script(PICKER_SCRIPT);
+  }
   timezoneScript() {
-    const script =
-      "const input=document.querySelector('input[name=zone]');const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;const url=new URL(location.href);if(input&&zone&&input.value!==zone&&!url.searchParams.has('zone')){url.searchParams.set('zone',zone);location.replace(url.href);}";
+    return this.script(
+      "const input=document.querySelector('[name=zone]');const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;const url=new URL(location.href);if(input&&zone&&input.value!==zone&&!url.searchParams.has('zone')){url.searchParams.set('zone',zone);location.replace(url.href);}",
+    );
+  }
+  script(script) {
     return new Response(script, {
       headers: {
         'Content-Type': 'text/javascript; charset=utf-8',

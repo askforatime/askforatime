@@ -50,7 +50,7 @@ test('a manage link issued by the original Worker still opens, moves and cancels
 
   const picker = (await f.call(path + '?reschedule=1')).data;
   const offer = picker.match(/name="offer" value="([^"]+)"/)[1],
-    target = [...picker.matchAll(/<option value="(\d+)"/g)]
+    target = [...picker.matchAll(/name="start" value="(\d+)"/g)]
       .map((m) => +m[1])
       .find((t) => t > start + 86400000);
   assert.equal((await f.form(path, { action: 'move', start: target, offer })).status, 303);

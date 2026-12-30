@@ -132,7 +132,7 @@ async function offers(app, path) {
     body = await response.text();
   assert.equal(response.status, 200, body);
   const offer = body.match(/name="offer" value="([^"]+)"/)?.[1];
-  const slots = [...body.matchAll(/<option value="(\d+)"/g)].map((m) => +m[1]);
+  const slots = [...body.matchAll(/name="start" value="(\d+)"/g)].map((m) => +m[1]);
   return { offer, slots, body };
 }
 for (const minutes of [30, 60]) {
@@ -359,7 +359,7 @@ test('private launch gate protects availability and writes, restricts recipients
   assert.equal((await attempt('/30min', 'GET', basic)).status, 200);
   const html = await (await attempt('/60min', 'GET', auth)).text();
   const offer = html.match(/name="offer" value="([^"]+)"/)[1],
-    start = html.match(/<option value="(\d+)"/)[1];
+    start = html.match(/name="start" value="(\d+)"/)[1];
   const fields = { action: 'book', offer, start, email: 'other@example.test' };
   assert.equal((await attempt('/60min', 'POST', auth, fields)).status, 403);
   assert.equal(events.size, 0);
