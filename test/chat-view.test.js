@@ -34,6 +34,11 @@ test('the tools that list times or touch a booking point at a view the server ha
   const { uri } = (await rpc(f, 'resources/list')).result.resources[0];
   for (const tool of viewed)
     assert.deepEqual(tool._meta, { ui: { resourceUri: uri }, 'ui/resourceUri': uri });
+  const listed = await rpc(f, 'tools/call', {
+    name: 'availability_list',
+    arguments: { event_type: '30min' },
+  });
+  assert.equal(listed.result._meta.ui.resourceUri, uri);
   const [page] = (await rpc(f, 'resources/read', { uri })).result.contents;
   assert.equal(page.mimeType, 'text/html;profile=mcp-app');
   assert.match(page.text, /^<!doctype html>/);

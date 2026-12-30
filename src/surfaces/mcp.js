@@ -117,7 +117,11 @@ export class McpSurface {
           protocolVersion: VERSIONS.includes(params.protocolVersion)
             ? params.protocolVersion
             : VERSIONS[0],
-          capabilities: { tools: {}, resources: {} },
+          capabilities: {
+            tools: {},
+            resources: {},
+            extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: [VIEW_TYPE] } },
+          },
           serverInfo: {
             name: NAME,
             title: this.title,
@@ -157,6 +161,14 @@ export class McpSurface {
       _meta: VIEW_META,
     };
   }
+  /**
+   * How a tool, and each of its results, names the view. The spec asks for it on the tool alone
+   * and in the nested key; the flat key is what the MCP Apps SDK still writes for older apps.
+   */
+  static viewLink() {
+    const { uri } = McpSurface.view();
+    return { ui: { resourceUri: uri }, 'ui/resourceUri': uri };
+  }
   viewPage() {
     return this.env.THEME === 'plain'
       ? PAGE.replace('data-brand="tim"', 'data-brand="plain"')
@@ -183,11 +195,7 @@ export class McpSurface {
         openWorldHint: operation.mailsPeople,
       },
       ...(VIEWED.has(operation.name) && {
-        // The flat key is the older spelling, which the MCP Apps SDK still writes for older apps.
-        _meta: {
-          ui: { resourceUri: McpSurface.view().uri },
-          'ui/resourceUri': McpSurface.view().uri,
-        },
+        _meta: McpSurface.viewLink(),
       }),
     };
   }
@@ -202,6 +210,7 @@ export class McpSurface {
       return {
         content: [{ type: 'text', text: JSON.stringify(result) }],
         structuredContent: result,
+        ...(VIEWED.has(operation.name) && { _meta: McpSurface.viewLink() }),
       };
     } catch (error) {
       const text =
