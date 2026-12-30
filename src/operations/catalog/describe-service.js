@@ -6,6 +6,9 @@ export class DescribeService extends Operation {
   get name() {
     return 'service.describe';
   }
+  get title() {
+    return 'See how to book';
+  }
   get description() {
     return 'Describes whose calendar this is, the event types on offer and the rules for booking. Start here.';
   }

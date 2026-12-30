@@ -7,6 +7,9 @@ export class GetBooking extends Operation {
   get name() {
     return 'bookings.get';
   }
+  get title() {
+    return 'Check a booking';
+  }
   get description() {
     return 'Reads one booking: its status, time, meeting link once confirmed, and what happens next.';
   }

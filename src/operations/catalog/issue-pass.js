@@ -6,6 +6,9 @@ export class IssuePass extends Operation {
   get name() {
     return 'passes.issue';
   }
+  get title() {
+    return 'Issue a guest pass';
+  }
   get description() {
     return 'Issues a pass for one guest address. An agent that presents it to bookings.create books for that guest at once. It cannot be revoked before it expires.';
   }

@@ -1,6 +1,8 @@
 import { BookingApp } from '../app.js';
 import { Branding } from '../core/branding.js';
 import { b64, bytes, keys, seal, unseal } from '../core/crypto.js';
+import { Refusal, refuseUnless } from '../core/refusal.js';
+import { Actor } from '../operations/actor.js';
 import { Pages } from '../surfaces/pages.js';
 import { Connections } from './connections.js';
 import { MAX_DEVICES, digest, newDevice, parseDeviceKey, sameText } from './devices.js';
@@ -10,6 +12,9 @@ import { Lookout } from './lookout.js';
 export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 /** Billing states in which a link takes bookings. A failed renewal keeps it open while Stripe retries. */
 const LIVE = new Set(['trialing', 'active', 'past_due']);
+
+/** How many calls one link answers through the shared assistant address in 15 minutes. */
+export const ASKS_PER_LINK = 120;
 
 /** The settings a new owner starts with: weekdays 9 to 5, 30-minute meetings. */
 export const DEFAULT_SETTINGS = {
@@ -313,6 +318,26 @@ export class HostedOwner {
       });
     }
     return (await this.app()).fetch(await this.asOwner(request));
+  }
+  /**
+   * Runs one guest operation asked for at the shared assistant address (SharedMcp). Called across
+   * objects, where an error loses its class, so a refusal comes back as a value.
+   */
+  async ask(name, input) {
+    try {
+      refuseUnless(this.live, 404, 'This link isn’t taking bookings right now.');
+      const { engine, registry, runner } = await this.app(),
+        actor = new Actor('mcp'),
+        operation = registry.outsideWeb(actor).find((o) => o.name === name);
+      refuseUnless(operation, 404, 'Unknown operation.');
+      // Assistants share their company's addresses, so the link is what is counted.
+      await engine.throttle('shared address', 'mcp', ASKS_PER_LINK);
+      return { result: await runner.run(operation, input, actor) };
+    } catch (error) {
+      if (error instanceof Refusal)
+        return { refusal: { status: error.status, message: error.message } };
+      throw error;
+    }
   }
   async alarm() {
     if (!this.record) return;

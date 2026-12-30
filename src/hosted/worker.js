@@ -7,16 +7,19 @@ import { Console } from './console.js';
 import { AppCodes } from './devices.js';
 import { Directory } from './directory.js';
 import { GoogleSignIn } from './google.js';
+import { RequestLimits, sendCeilingNotice } from './limits.js';
 import { MicrosoftConsent } from './microsoft.js';
 import { nameOfHost } from './names.js';
 import { HostedOwner } from './owner.js';
 import { Sessions } from './session.js';
+import { SHARED_NAME, SharedMcp } from './shared-mcp.js';
 import { Billing } from './stripe.js';
 
 /**
  * The hosted Ask for a time: the account pages at APP_HOST (my.askforatime.com) and every
  * owner's link at <name>.HOSTED_DOMAIN. Each owner is one Durable Object running the same
  * BookingApp a self-hosted copy runs; one Directory object maps names and accounts to owners.
+ * Assistants reach any of those links at one address, mcp.HOSTED_DOMAIN.
  * Deployed apart from book.ivannovak.com and the site, with deploy/hosted/wrangler.jsonc.
  */
 export class OwnerCalendar extends DurableObject {
@@ -29,6 +32,9 @@ export class OwnerCalendar extends DurableObject {
   }
   alarm() {
     return this.owner.alarm();
+  }
+  ask(name, input) {
+    return this.owner.ask(name, input);
   }
   describe() {
     return this.owner.describe();
@@ -79,6 +85,7 @@ export class OwnerDirectory extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.directory = new Directory(ctx.storage.sql);
+    this.limits = new RequestLimits(ctx.storage.sql);
   }
   ownerOfName(name) {
     return this.directory.ownerOfName(name);
@@ -101,6 +108,12 @@ export class OwnerDirectory extends DurableObject {
   forget(owner) {
     this.directory.forget(owner);
   }
+  takeRequest(guest) {
+    return this.limits.take(guest);
+  }
+  returnRequest(ticket) {
+    this.limits.giveBack(ticket);
+  }
 }
 
 function parts(env) {
@@ -111,7 +124,7 @@ function parts(env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     // www belongs to the website. The wildcard route can still catch it, so send it home.
     if (url.hostname === 'www.' + env.HOSTED_DOMAIN)
@@ -153,6 +166,18 @@ export default {
           origin,
         }),
       }).fetch(request);
+    if (url.protocol === 'https:' && url.hostname === SHARED_NAME + '.' + env.HOSTED_DOMAIN)
+      return new SharedMcp({
+        env,
+        directory,
+        owner,
+        limits: {
+          take: (guest) => directory.takeRequest(guest),
+          giveBack: (ticket) => directory.returnRequest(ticket),
+        },
+        alert: () => sendCeilingNotice(env),
+        defer: (work) => ctx.waitUntil(work),
+      }).fetch(request, url);
     const name = url.protocol === 'https:' ? nameOfHost(url.hostname, env.HOSTED_DOMAIN) : '';
     const id = name && (await directory.ownerOfName(name));
     if (id) return owner(id).fetch(request);

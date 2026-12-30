@@ -49,7 +49,18 @@ Stripe customers to owner ids, so a name is claimed in one place.
 | `src/hosted/connections.js`    | `Connections`: the further Google accounts, Microsoft and Apple accounts and calendar links an owner connects, sealed in their record |
 | `src/hosted/calendars-page.js` | "Calendars I check": the page, its summary on the account page, the steps to add one, and the switches' script                        |
 | `src/hosted/lookout.js`        | `Lookout`: emails the owner once when a calendar stays unreadable for half an hour                                                    |
+| `src/hosted/shared-mcp.js`     | `SharedMcp`: the one MCP address for every hosted link, `mcp.HOSTED_DOMAIN`                                                           |
+| `src/hosted/limits.js`         | `RequestLimits`: requests made there, counted per guest and for the service, and the notice when the service limit is hit             |
 | `src/hosted/names.js`          | Which link names are allowed                                                                                                          |
+
+`mcp.askforatime.com` is one MCP address for every hosted link, so a directory can list it.
+`SharedMcp` extends the ordinary `McpSurface`: it builds its tools from the same operations, adds
+`calendar` to each, finds the owner in the directory and runs the call in that owner's object
+through `HostedOwner.ask`. A link answers 120 such calls in 15 minutes. `bookings.create` is also
+counted by `RequestLimits` in the directory object: 3 per guest mailbox in 15 minutes and 10 a day
+across all links, and 200 an hour for the service, after which `SUPPORT_EMAIL` gets one notice.
+A request the link refuses is given back. Only a keyed hash of the guest's address is kept, until
+its window ends and the next request clears it. `mcp` is a reserved link name, and the wildcard route already reaches it.
 
 A phone app signs in at `/app/signin` with a PKCE challenge. After Google, the account pages
 send a one-time code to `askforatime://signed-in` (never an address from the request), and the
@@ -106,6 +117,9 @@ export class CancelBooking extends Operation {
   get name() {
     return 'bookings.cancel';
   }
+  get title() {
+    return 'Cancel a booking';
+  }
   get description() {
     return 'Cancels a booking ...';
   }
@@ -125,7 +139,7 @@ export class CancelBooking extends Operation {
 }
 ```
 
-`audience` is `Guest` by default or `Owner`. `isWebOnly` marks a step only a person may take.
+`title` is what a person reads when their assistant asks to run it. `audience` is `Guest` by default or `Owner`. `mailsPeople` marks a step that can mail a guest. `isWebOnly` marks a step only a person may take.
 
 ## Where a rule lives
 

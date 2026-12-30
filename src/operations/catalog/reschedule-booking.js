@@ -9,6 +9,12 @@ export class RescheduleBooking extends Operation {
   get name() {
     return 'bookings.reschedule';
   }
+  get title() {
+    return 'Move a booking';
+  }
+  get mailsPeople() {
+    return true;
+  }
   get description() {
     return 'Moves a confirmed booking to another time. Needs an offer from availability.list called with the same booking. The original time is kept until the new one is confirmed.';
   }

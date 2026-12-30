@@ -51,6 +51,15 @@ this file in the same pull request and say why.
   that logic belongs in an operation or the engine.
 - **The surfaces must agree.** `test/surfaces.test.js` fails if REST, MCP and A2A expose different
   operations or inputs. A new surface joins that test.
+- **The shared assistant address adds only whose calendar.** `mcp.askforatime.com` offers what a
+  link's own `/mcp` offers a guest, with one more input, `calendar`, and `test/shared-mcp.test.js`
+  fails on any other difference. It has no owner operations, never lists or searches names, and
+  never contacts another host: a self-hosted link is answered with its own address.
+- **Limits count what can be harmed, not who is calling.** Assistants call from their company's
+  addresses, so an address says little. Requests are counted per link, per guest mailbox across
+  every link, and for the whole service, because each one mails someone.
+- **A tool says what it does before it runs.** Every operation has a title, and MCP marks each one
+  that writes and each one that can mail a guest, so an assistant asks its person first.
 - **A new surface is one catalog entry** in `src/surfaces/catalog.js` and its own folder. `app.js`
   does not name surfaces.
 

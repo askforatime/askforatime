@@ -213,6 +213,44 @@ test(
       assert.match(page, /Sam Example/);
       assert.ok(!google.some((h) => h.startsWith('gmail.')), 'nothing asks Gmail');
 
+      // An assistant reaches the same link through the one shared address, across two objects.
+      const ask = async (name, args) => {
+        const response = await mf.dispatchFetch('https://mcp.askforatime.test/mcp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'tools/call',
+            params: { name, arguments: args },
+          }),
+        });
+        return (await response.json()).result;
+      };
+      const times = await ask('availability_list', {
+        calendar: 'sam.askforatime.test',
+        event_type: '30min',
+        week: 1,
+      });
+      assert.ok(times.structuredContent.slots.length > 0, JSON.stringify(times));
+      const held = await ask('bookings_create', {
+        calendar: 'sam',
+        event_type: '30min',
+        start: times.structuredContent.slots[0].start,
+        offer: times.structuredContent.offer,
+        guest_email: 'dana@example.test',
+      });
+      assert.equal(held.structuredContent?.status, 'awaiting_confirmation', JSON.stringify(held));
+      const refused = await ask('bookings_create', {
+        calendar: 'sam',
+        event_type: '30min',
+        start: times.structuredContent.slots[1].start,
+        offer: 'not an offer',
+        guest_email: 'dana@example.test',
+      });
+      assert.equal(refused.isError, true);
+      assert.doesNotMatch(refused.content[0].text, /temporarily unavailable/);
+
       // Every calendar action crosses from the account page to the owner's object by RPC.
       const post = async (path, body) => {
         const response = await mf.dispatchFetch(APP + '/calendars/' + path, {

@@ -12,6 +12,9 @@ export class ConfirmBooking extends Operation {
   get name() {
     return 'bookings.confirm';
   }
+  get title() {
+    return 'Confirm a booking';
+  }
   get description() {
     return 'Confirms a booking that awaits the guest. Only the guest can do this, from the manage link.';
   }
