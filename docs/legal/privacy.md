@@ -51,9 +51,10 @@ it gave and whether you confirmed.
 **If you join the early list:** your email address.
 
 **When anyone visits:** the service needs your IP address to answer a request and to limit
-abuse. We keep only a keyed, one-way count per address for the rate limit, and we turn request
-logging off. Our error logs hold the name of an operation and an error, never who you are or
-what you booked.
+abuse. For the rate limit we keep only a keyed, one-way count per address, and our own request and
+error logs are not stored. Cloudflare, which hosts the service, keeps a sample of the requests it
+receives, with the page address and your IP address, for about a month. Only we and Cloudflare can
+see it.
 
 We use one cookie to keep an owner signed in, and one that lasts at most 15 minutes while they sign
 in with Google or connect a Google or Microsoft account. There are no analytics, advertising or tracking
