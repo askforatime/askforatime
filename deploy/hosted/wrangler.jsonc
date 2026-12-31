@@ -28,6 +28,7 @@
     "APP_HOST": "my.askforatime.com",
     "HOSTED_DOMAIN": "askforatime.com",
     "PRIVACY_URL": "https://askforatime.com/privacy/",
+    "JOIN_URL": "https://askforatime.com/",
     "MAIL_FROM": "tim@askforatime.com",
     "SUPPORT_EMAIL": "hello@askforatime.com",
     // How many owners there may be until Google approves the calendar permissions. Before that it
@@ -63,6 +64,7 @@
         "APP_HOST": "my.askforatime.dev",
         "HOSTED_DOMAIN": "askforatime.dev",
         "PRIVACY_URL": "https://askforatime.com/privacy/",
+        "JOIN_URL": "https://askforatime.com/",
         "MAIL_FROM": "tim@askforatime.com",
         "SUPPORT_EMAIL": "hello@askforatime.com",
         "GOOGLE_CLIENT_ID": "828538500673-mvoiirasj8m69er1trpho02jb7rq13pj.apps.googleusercontent.com",

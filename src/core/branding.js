@@ -4,6 +4,8 @@ export class Branding {
     this.owner = env.OWNER_NAME || 'the organizer';
     this.title = env.MEETING_TITLE || 'Meeting with ' + this.owner;
     this.privacyUrl = env.PRIVACY_URL || '';
+    /** Where a guest can get a link of their own; the hosted service sets it. */
+    this.joinUrl = env.JOIN_URL || '';
     /** Whether pages and mail wear the Ask for a time brand; THEME=plain turns it off. */
     this.branded = env.THEME !== 'plain';
     this.zone = Branding.ownerZone(env.POLICY_JSON);

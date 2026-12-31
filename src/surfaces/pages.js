@@ -135,8 +135,13 @@ export class Pages {
     status = 200,
     { mood = 'asking', say, refresh, preview, back, beside, css = '' } = {},
   ) {
-    const { owner, privacyUrl } = this.brand;
+    const { owner, privacyUrl, joinUrl } = this.brand;
     const privacy = privacyUrl ? link(privacyUrl, 'Booking privacy') : '';
+    const name = markup`<span class="brand">${raw(face)}ask for a time</span>`,
+      // noreferrer: whose link a guest came from is nobody else's business.
+      wordmark = joinUrl
+        ? markup`<a class="join" href="${joinUrl}" rel="noreferrer">${name}<span>Get your own link</span></a>`
+        : name;
     const eyebrow = markup`<p class="eyebrow">${owner}${say && markup` · ${title}`}</p>`,
       heading = markup`<h1>${say ?? title}</h1>`;
     const top =
@@ -144,12 +149,12 @@ export class Pages {
         ? markup`${back && markup`<a class="back" href="${back.href}">‹ ${back.label}</a>`}<div class="top">${raw(tim(mood, 76))}${beside ? markup`<div>${eyebrow}${heading}</div>` : heading}</div>`
         : markup`${raw(tim(mood))}${eyebrow}${heading}`;
     const main = this.branded
-      ? markup`<div class="card">${top}${body}</div><footer><span>${privacy}</span><span class="brand">${raw(face)}ask for a time</span></footer>`
+      ? markup`<div class="card">${top}${body}</div><footer><span>${privacy}</span>${wordmark}</footer>`
       : markup`<p>${owner}</p><h1>${title}</h1>${body}${privacy && markup`<footer><p>${privacy}</p></footer>`}`;
     const style = raw((this.branded ? timStyle : plainStyle) + css);
-    const name = title + ' · ' + owner;
+    const tab = title + ' · ' + owner;
     return new Response(
-      markup`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${refresh && markup`<meta http-equiv="refresh" content="${refresh}">`}<title>${name}</title>${this.previewTags(name, preview)}<style>${style}</style><main>${main}</main></html>`
+      markup`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${refresh && markup`<meta http-equiv="refresh" content="${refresh}">`}<title>${tab}</title>${this.previewTags(tab, preview)}<style>${style}</style><main>${main}</main></html>`
         .text,
       { status, headers },
     );

@@ -45,5 +45,6 @@ export const style =
   '.nav{display:flex;justify-content:space-between;gap:1rem}hr{margin:1.5rem 0;border:0;border-top:2px dashed #9AA3C7}' +
   'footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.75rem;margin:1rem .25rem;font-size:.85rem;color:#454A6B}' +
   ".brand{display:inline-flex;align-items:center;gap:.4rem;font:800 1rem 'Baloo 2',sans-serif;color:#1F2340}" +
+  '.join{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 .6rem;padding:.4rem 0;color:inherit;text-decoration:none}.join span:last-child{text-decoration:underline}' +
   motion +
   '@media (max-width:30rem){h1{font-size:1.65rem}.card{padding:1.25rem}}';

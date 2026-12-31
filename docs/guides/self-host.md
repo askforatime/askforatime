@@ -180,6 +180,7 @@ In `deploy/me/wrangler.jsonc`, set `"main": "../../src/worker.js"`, then:
 | `OWNER_NAME`    | Your name, as guests see it                                                                                            |
 | `MEETING_TITLE` | The invitation's title, such as `Meeting with Sam Lee`                                                                 |
 | `PRIVACY_URL`   | Optional. A page that says what you keep about guests                                                                  |
+| `JOIN_URL`      | Optional. Where "Get your own link" at the foot of your pages and emails leads. Leave it out and nothing is shown      |
 | `routes`        | `[{ "pattern": "book.yourname.com", "custom_domain": true }]`                                                          |
 | `SURFACES`      | `api,mcp,a2a,poppy` lets AI assistants book. Add `slack` for [Tim in Slack](../slack.md). Empty serves the pages alone |
 

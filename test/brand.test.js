@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fixture } from './support.js';
+import { Branding } from '../src/core/branding.js';
+import { Pages } from '../src/surfaces/pages.js';
 
 test('the pages are drawn in the Ask for a time brand, with Tim in the mood of each state', async () => {
   const f = fixture();
@@ -15,6 +17,20 @@ test('the pages are drawn in the Ask for a time brand, with Tim in the mood of e
   const missing = await f.call('/nope');
   assert.equal(missing.status, 404);
   assert.match(missing.data, /class="tim t-gone"/);
+});
+
+test('a guest can get a link of their own only where the service offers one', async () => {
+  const join = 'https://askforatime.test/',
+    page = async (settings) =>
+      new Pages(new Branding({ OWNER_NAME: 'Sam', ...settings }), settings.THEME)
+        .page('Hi', '')
+        .text();
+  assert.match(
+    await page({ JOIN_URL: join }),
+    /<a class="join" href="https:\/\/askforatime\.test\/" rel="noreferrer">.*Get your own link/,
+  );
+  for (const settings of [{}, { JOIN_URL: join, THEME: 'plain' }])
+    assert.doesNotMatch(await page(settings), /Get your own link/);
 });
 
 test('the brand fonts are served from the Worker, byte for byte', async () => {

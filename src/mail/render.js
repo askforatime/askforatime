@@ -113,8 +113,11 @@ export function letterHtml(letter, { brand, origin }) {
   const privacy =
     brand.privacyUrl &&
     markup`<a href="${brand.privacyUrl}" style="color:inherit;text-decoration:underline">Booking privacy</a>`;
+  const join =
+    brand.joinUrl &&
+    markup`<a href="${brand.joinUrl}" style="color:inherit;text-decoration:underline">Get your own link</a>`;
   const footer = brand.branded
-    ? markup`<span class="ink" style="${heading(16, 24, ink)}">ask for a time</span>${privacy && markup`<br>${privacy}`}`
+    ? markup`<span class="ink" style="${heading(16, 24, ink)}">ask for a time</span>${(join || privacy) && markup`<br>${join}${join && privacy && ' · '}${privacy}`}`
     : privacy;
   // Some clients fill the preview with whatever comes next, so blank space follows it.
   const preview = markup`<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;mso-hide:all">${letter.preview}${raw('&#847;&zwnj;&nbsp;'.repeat(60))}</div>`;
@@ -136,6 +139,7 @@ export function letterText(letter, { brand }) {
     [
       '-- ',
       brand.branded ? 'ask for a time, for ' + letter.owner : letter.owner,
+      brand.branded && brand.joinUrl && 'Get your own link: ' + brand.joinUrl,
       brand.privacyUrl && 'Privacy: ' + brand.privacyUrl,
     ]
       .filter(Boolean)
