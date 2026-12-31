@@ -13,13 +13,13 @@ const statesPending = sqlList(CALENDAR_WORK);
 const active = 'state NOT IN ' + sqlList(RELEASED);
 const DAY = 86400000;
 
+/** How many weeks past an empty first one to look when no week was asked for. */
+const LOOK_AHEAD = 3;
+
 /**
  * The booking ledger of one owner: offers, holds, the calendar state machine, mail and
  * reminders. It knows nothing about HTTP. Every surface reaches it through operations.
  */
-/** How many weeks past an empty first one to look when no week was asked for. */
-const LOOK_AHEAD = 3;
-
 export class BookingEngine {
   constructor(storage, env, { provider, clock = Date.now, onCalendarsRead } = {}) {
     this.storage = storage;
