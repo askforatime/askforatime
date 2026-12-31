@@ -63,6 +63,19 @@ test('every email has Tim, the time in the guest’s zone and its next step, as 
   }
 });
 
+test('every hosted email offers a link of your own, and a self-hosted one does not', () => {
+  const settings = { OWNER_NAME: 'Sam', JOIN_URL: 'https://askforatime.test/' };
+  for (const kind of KINDS) {
+    const { html, text } = drawMail(row, kind, manage, new Branding(settings));
+    assert.match(html, /href="https:\/\/askforatime\.test\/"[^>]*>Get your own link</, kind);
+    assert.match(text, /Get your own link: https:\/\/askforatime\.test\//, kind);
+    for (const brand of [tim, new Branding({ ...settings, THEME: 'plain' })]) {
+      const without = drawMail(row, kind, manage, brand);
+      assert.doesNotMatch(without.html + without.text, /Get your own link/, kind);
+    }
+  }
+});
+
 test('a guest can reach the manage page from every email about a live booking', () => {
   for (const kind of ['confirm', 'confirmed', 'rescheduled', 'reminder'])
     for (const brand of [tim, plain]) {

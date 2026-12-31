@@ -90,7 +90,7 @@ export function checkSettings(input) {
  * a self-hosted copy runs, given the settings a self-hoster would put in wrangler.jsonc.
  *
  * @param env the hosted Worker's settings: HOSTED_DOMAIN, HOSTED_KEY, GOOGLE_CLIENT_ID,
- *   GOOGLE_CLIENT_SECRET, RESEND_API_KEY, MAIL_FROM, PRIVACY_URL, APP_HOST, SUPPORT_EMAIL.
+ *   GOOGLE_CLIENT_SECRET, RESEND_API_KEY, MAIL_FROM, PRIVACY_URL, JOIN_URL, APP_HOST, SUPPORT_EMAIL.
  * @param options passed to BookingApp (tests give a provider and a clock).
  */
 export class HostedOwner {
@@ -283,6 +283,7 @@ export class HostedOwner {
       OWNER_NAME: record.displayName,
       MEETING_TITLE: 'Meeting with ' + record.displayName,
       PRIVACY_URL: env.PRIVACY_URL,
+      JOIN_URL: env.JOIN_URL,
       POLICY_JSON: JSON.stringify(policyOf(record.settings)),
       OWNER_CONFIG_JSON: JSON.stringify(config),
       OAUTH_CLIENTS_JSON: JSON.stringify({

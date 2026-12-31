@@ -157,6 +157,9 @@ Each kind of rule has one home (see the table in ARCHITECTURE.md). In short:
 - **A link is a screen too.** A booking link pasted into a chat shows Tim and, for an invite with
   one time, that time with its zone named. A preview never carries the guest's address, and its
   picture comes from the owner's own origin at an address every guest shares.
+- **Every hosted page and email a guest sees carries one quiet way to get a link of their own.** It
+  sits in the footer beside the wordmark, never above it, never in a chat, and it doesn't say whose
+  link the guest came from. A self-hosted copy shows none unless its owner sets `JOIN_URL`.
 - `THEME=plain` keeps the unbranded pages and mail for a deployment that is not ready to switch.
 
 ## Working on it
