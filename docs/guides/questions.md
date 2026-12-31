@@ -38,6 +38,13 @@ Running it yourself is free. If we host it, it costs $0.99 for a 30-day trial, t
 $19.99 a year, plus tax where it applies. Your guests never pay to book, and neither do their
 assistants.
 
+## Can I try it before I set anything up?
+
+Yes. Book a time at [demo.askforatime.com](https://demo.askforatime.com/). It works like any other
+link, so you get the real emails and a real invitation, but nobody will be at the meeting. Cancel it
+from the email when you're done. Your assistant can try it too: ask it for a time with
+`demo.askforatime.com`.
+
 ## Can I use it today?
 
 You can [run it yourself](self-host.md) today. The hosted service is opening soon, and the

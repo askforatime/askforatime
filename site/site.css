@@ -318,6 +318,11 @@ footer nav a {
   margin-top: 14px;
   white-space: nowrap;
 }
+.try {
+  margin: 1rem 0 0;
+  font-size: 0.95rem;
+}
+
 .picker {
   width: 100%;
   max-width: 400px;

@@ -1,5 +1,5 @@
 import { tim } from '../src/surfaces/tim.js';
-import { signupForm } from './layout.mjs';
+import { DEMO, signupForm } from './layout.mjs';
 
 const step = (n, title, text) =>
   '<li class="card step"><span class="num" aria-hidden="true">' +
@@ -27,6 +27,9 @@ export function home() {
     '<p class="bubble">I found three<br>times with Sam!</p></div>' +
     '<div class="card picker"><p class="url">sam.askforatime.com</p>' +
     '<span class="slot">Tue 10:00</span><span class="slot pick">Tue 2:30</span><span class="slot">Wed 9:00</span></div>' +
+    '<p class="try"><a class="link" href="' +
+    DEMO +
+    '" rel="noopener">Try a real one</a>. It’s a demo: the booking and its emails are real, but nobody will be at the meeting.</p>' +
     '</div></div></section>' +
     // How it works
     '<section id="how" class="wrap block"><div class="intro"><h2>Three steps. No back and forth.</h2>' +

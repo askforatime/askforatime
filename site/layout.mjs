@@ -5,6 +5,8 @@ export const ORIGIN = 'https://askforatime.com';
 /** The product's name, as search engines and link previews show it. */
 export const NAME = 'Ask for a time';
 export const REPO = 'https://github.com/askforatime/askforatime';
+/** A public link anyone may book to see how it works. Nobody attends its meetings. */
+export const DEMO = 'https://demo.askforatime.com/';
 /** The early list for the hosted service: a page with the form, which site/worker.js handles. */
 export const EARLY_LIST = '/early-list/';
 
