@@ -27,6 +27,8 @@ export const GUIDES = [
   { slug: 'connect-assistants', short: 'Connect your assistant' },
   { slug: 'share-your-link', short: 'Share your link' },
   { slug: 'questions', short: 'Questions' },
+  { slug: 'from-calendly', short: 'Coming from Calendly' },
+  { slug: 'from-cal-com', short: 'Coming from Cal.com' },
   { slug: 'developers', short: 'For developers' },
 ];
 

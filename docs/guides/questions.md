@@ -30,6 +30,8 @@ without writing back and forth. Three things set Ask for a time apart:
 
 It is also younger and smaller. See [what it doesn't do](#what-doesnt-it-do) before you switch.
 
+There is more in [Coming from Calendly](from-calendly.md) and [Coming from Cal.com](from-cal-com.md).
+
 ## What does it cost?
 
 Running it yourself is free. If we host it, it costs $0.99 for a 30-day trial, then $1.99 a month or
