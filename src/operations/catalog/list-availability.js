@@ -6,9 +6,6 @@ import { DAY, MIN, dayKey } from '../../core/schedule.js';
 const iso = (t) => new Date(t).toISOString();
 const date = (day) => iso(day * DAY).slice(0, 10);
 
-/** How many weeks past an empty first one to look when no week was asked for. */
-const LOOK_AHEAD = 3;
-
 /** `availability.list`: one week of open times and the offer that a booking must present. */
 export class ListAvailability extends Operation {
   get name() {
@@ -57,17 +54,7 @@ export class ListAvailability extends Operation {
       ? this.engine.types.forRow(booking)
       : this.engine.types.bySlug(event_type ?? '');
     if (!type) throw new Refusal(404, 'Unknown event type.');
-    const list = (week) => this.engine.slots(type, { week, zone: time_zone, row: booking });
-    if (week !== undefined) return list(week);
-    // Each try reads the owner's calendars, so it looks only a little ahead.
-    let listed = await list(0);
-    for (
-      let next = 1;
-      !listed.slots.length && next <= Math.min(LOOK_AHEAD, listed.lastWeek);
-      next++
-    )
-      listed = await list(next);
-    return listed;
+    return this.engine.slots(type, { week, zone: time_zone, row: booking });
   }
   async present({ type, slots, zone, week, lastWeek, expires, offer, guest, invite }) {
     // An invite's times can fall anywhere, so it has no week to name.

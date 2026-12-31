@@ -17,6 +17,9 @@ const DAY = 86400000;
  * The booking ledger of one owner: offers, holds, the calendar state machine, mail and
  * reminders. It knows nothing about HTTP. Every surface reaches it through operations.
  */
+/** How many weeks past an empty first one to look when no week was asked for. */
+const LOOK_AHEAD = 3;
+
 export class BookingEngine {
   constructor(storage, env, { provider, clock = Date.now, onCalendarsRead } = {}) {
     this.storage = storage;
@@ -24,6 +27,7 @@ export class BookingEngine {
     this.env = env;
     this.now = clock;
     this.running = new Map();
+    this.reading = new Set();
     this.keys = keys(env.BOOKING_KEY);
     this.trial = new PrivateTrial(env);
     this.types = new EventTypes(JSON.parse(env.POLICY_JSON));
@@ -189,11 +193,38 @@ export class BookingEngine {
     );
   }
 
-  /** One week of open times, with a signed offer that binds a later booking to this list. */
-  async slots(type, { week = 0, zone, row, only } = {}) {
+  /**
+   * Busy times for a list. Lists asked for at the same moment share one read, because every read
+   * calls each calendar and a Worker may make only so many calls at once. A booking never uses
+   * this: `clear()` reads for itself.
+   */
+  async busyForList(first, last) {
+    const from = Math.floor(first / DAY) * DAY,
+      to = Math.ceil(last / DAY) * DAY;
+    for (const read of this.reading) if (read.from <= from && read.to >= to) return read.busy;
+    const read = { from, to, busy: this.provider.busy(from, to) };
+    this.reading.add(read);
+    try {
+      return await read.busy;
+    } finally {
+      this.reading.delete(read);
+    }
+  }
+  /**
+   * One week of open times, with a signed offer that binds a later booking to this list. With no
+   * `week` it is the first one that has any, found with one read of the calendars.
+   */
+  async slots(type, { week, zone, row, only } = {}) {
     const p = type.policy,
-      lastWeek = Math.floor(p.horizon_days / 7);
-    refuseUnless(Number.isInteger(week) && week >= 0 && week <= lastWeek, 400, 'Invalid week');
+      lastWeek = Math.floor(p.horizon_days / 7),
+      today = dayKey(this.now(), this.zone);
+    refuseUnless(
+      week === undefined || (Number.isInteger(week) && week >= 0 && week <= lastWeek),
+      400,
+      'Invalid week',
+    );
+    const ahead = week === undefined && !only ? Math.min(LOOK_AHEAD, lastWeek) : 0;
+    week ??= 0;
     zone ||= row?.guest_zone || this.zone;
     try {
       if (zone.length > 80) throw Error();
@@ -204,9 +235,9 @@ export class BookingEngine {
     // An invite lists only the times the owner chose, wherever they fall.
     let slots = only
       ? only.filter((t) => this.offered(t, type.key))
-      : grid(this.policies, type.key, this.now(), dayKey(this.now(), this.zone) + week * 7);
+      : grid(this.policies, type.key, this.now(), today + week * 7, (ahead + 1) * 7);
     if (slots.length) {
-      const busy = await this.provider.busy(
+      const busy = await this.busyForList(
         this.span(type, slots[0])[0],
         this.span(type, slots.at(-1))[1],
       );
@@ -216,6 +247,11 @@ export class BookingEngine {
           this.available(t, type.key, row?.id, reservations) &&
           !busy.some((i) => overlaps(i, this.span(type, t))),
       );
+    }
+    if (ahead) {
+      const weekOf = (t) => Math.floor((dayKey(t, this.zone) - today) / 7);
+      week = slots.length ? weekOf(slots[0]) : ahead;
+      slots = slots.filter((t) => weekOf(t) === week);
     }
     // Signing the list's exact instants binds the submitted time to what the guest saw.
     const expires = this.now() + 15 * MIN;

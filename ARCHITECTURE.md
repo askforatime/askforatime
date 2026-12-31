@@ -240,6 +240,11 @@ A time is offered only when it is free in every calendar in `OWNER_CONFIG_JSON`:
 `outlook`, `apple` and `feeds`. They are read together, and one that fails or answers
 incompletely closes availability, because offering a time that is taken is the worse mistake.
 
+Every read calls each calendar, a dozen requests for a busy owner, and Cloudflare caps how many a
+Worker makes at once (50 on its Free plan). So a list with no `week` looks for the first open one
+in a single read, and lists asked for at the same moment share a read (`busyForList` in the
+engine). A booking always reads for itself.
+
 Google and Microsoft answer with busy times. Apple calendars (CalDAV, `apple.js`) and subscribed
 ones (`feed.js`) answer with iCalendar text, which `src/core/icalendar.js` turns into busy times:
 time zones, recurrence rules, moved and skipped occurrences. A rule or zone it doesn't know throws

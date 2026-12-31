@@ -51,6 +51,32 @@ test('an assistant that asks for no week gets the same one, with its dates', asy
   assert.equal(asked.slots.length, 0);
 });
 
+test('lists asked for together share one read of the calendars, but a booking reads for itself', async () => {
+  const f = fixture();
+  taken(f, 0, 7);
+  const { provider } = f.app.engine,
+    busy = provider.busy;
+  let reads = 0;
+  provider.busy = async (...range) => {
+    reads++;
+    await new Promise((done) => setTimeout(done, 5));
+    return busy(...range);
+  };
+  const list = (input) => f.api('availability.list', { event_type: '30min', ...input });
+  const together = await Promise.all([list(), list(), list(), list({ week: 1 })]);
+  assert.deepEqual(
+    together.map(({ data }) => data.week),
+    [1, 1, 1, 1],
+  );
+  assert.equal(reads, 1);
+  const [{ data }] = await Promise.all([
+    list(),
+    f.app.engine.clear({ event_type: '30min', minutes: 30 }, Date.parse('2026-12-21T16:00:00Z')),
+  ]);
+  assert.ok(data.slots.length > 0);
+  assert.equal(reads, 3);
+});
+
 test('an invite lists its times without naming a week', async () => {
   const f = fixture();
   const made = await f.api(
