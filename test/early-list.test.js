@@ -90,5 +90,6 @@ test('the site offers the form where people decide, and its pages exist', () => 
   assert.match(site._headers, /form-action 'self'/);
   // The form replaces the mailto signup. Only the pages people write from give an address.
   for (const [path, contents] of Object.entries(site))
-    if (!/^(privacy|terms|support)\//.test(path)) assert.doesNotMatch(contents, /mailto:/, path);
+    if (!/^(privacy|terms|support|guides\/(connect-assistants|questions))[/.]/.test(path))
+      assert.doesNotMatch(contents, /mailto:/, path);
 });

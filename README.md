@@ -1,9 +1,19 @@
 # Ask for a time
 
-`askforatime` is a calendar booking service for people and for the agents that act for them. It runs as one
-Cloudflare Worker with one SQLite-backed Durable Object, talks to Google Calendar, Gmail,
-Microsoft Graph and iCloud directly, and needs no other service. `src/hosted/` runs the same code for
-many owners at askforatime.com, and `apps/` holds the owner's iPhone and Android apps.
+**An open-source booking link for people and for their AI assistants.** Share one link, and guests
+pick an open time on a page, or their assistant asks for one over MCP, REST or A2A. A person always
+confirms.
+
+- **See it:** [askforatime.com](https://askforatime.com)
+- **Connect Claude, ChatGPT, Cursor or another MCP app:** add `https://mcp.askforatime.com/mcp`, then
+  follow [Connect your assistant](https://askforatime.com/guides/connect-assistants/)
+- **Run it yourself, free:** [the setup guide](https://askforatime.com/guides/self-host/), about 45 minutes
+- **Build on it:** [the developer reference](https://askforatime.com/guides/developers/)
+- **Ask something:** [questions, answered](https://askforatime.com/guides/questions/) or [support](https://askforatime.com/support/)
+
+It runs as one Cloudflare Worker with one SQLite-backed Durable Object, talks to Google Calendar,
+Gmail, Microsoft Graph and iCloud directly, and needs no other service. `src/hosted/` runs the same
+code for many owners at askforatime.com, and `apps/` holds the owner's iPhone and Android apps.
 
 ## What it does
 

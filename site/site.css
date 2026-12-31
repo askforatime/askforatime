@@ -654,10 +654,14 @@ h1.small {
   background: var(--sky);
   font-weight: 800;
 }
+/* A third column keeps room for words, so on a phone the table scrolls instead. */
+.prose td:nth-child(n + 3) {
+  min-width: 220px;
+}
 .prose tr:last-child td {
   border-bottom: 0;
 }
-.prose td:first-child code {
+.prose td:nth-child(-n + 2) code {
   overflow-wrap: normal;
   white-space: nowrap;
 }
@@ -707,7 +711,7 @@ h1.small {
 
 @media (max-width: 860px) {
   .guide {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 28px;
   }
   .toc {

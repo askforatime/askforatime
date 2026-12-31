@@ -1,197 +1,154 @@
 ---
 title: Connect your assistant
-description: Let Claude, ChatGPT, Cursor or your own agent book with you, or with anyone who uses Tim.
+search_title: Connect Claude or ChatGPT to a booking link with MCP
+description: Add one address to Claude, ChatGPT, Cursor or another MCP app, and your assistant can find a time and ask for it with anyone who has an Ask for a time link.
 mood: checking
 ---
 
 # Connect your assistant
 
-Every Ask for a time link speaks to AI assistants as well as to people. An assistant can find
-open times, book them, and move or cancel what it booked, through whichever door it knows:
-MCP, OpenAPI (REST), A2A or the command line. Each door runs the same operations under the same
-rules, so nothing an assistant can do is hidden from the person.
-
-In the examples, `https://book.example.com` stands for any Ask for a time link. Use your own,
-or the link of the person you want to meet.
-
-## One address for every hosted link
-
-To let your assistant book with anyone whose link ends in `askforatime.com`, add this address once:
+Your AI assistant can find open times with someone, ask for one, and move or cancel it later. You
+add one address, once:
 
 ```
 https://mcp.askforatime.com/mcp
 ```
 
-It needs no sign-in. Say whose link you mean when you ask, such as _"Find me 30 minutes with
-sam.askforatime.com next week."_ The setup below is the same, with this address in place of a link.
+It reaches every link that ends in `askforatime.com`. You need no account, no sign-in and no key.
+All you need is the booking link of the person you want to meet.
 
-It has only what a guest can do. For a link someone runs themselves, or to use your owner key, add
-that link's own address, which ends in `/mcp`.
+## Set it up
 
-## The one rule assistants can't skip
+### Claude
 
-When an assistant books, the time is **held**, not booked. The guest gets an email with a
-manage link, and the meeting reaches the calendar only once the guest opens it and confirms.
-That last step is a web page on purpose: it proves a person who reads that inbox agreed. No
-surface lets an assistant take it.
+On the web or in the desktop app:
 
-Two ways around the hold, both chosen by the owner of the link:
+1. Go to **Customize > Connectors**, press **+ Add**, then **Add custom connector**.
+2. Name it _Ask for a time_ and enter `https://mcp.askforatime.com/mcp`.
+3. Leave authentication as **No sign in**, and press **Add**.
 
-- A **pass** lets one trusted guest's assistant book directly. The owner issues it with
-  `passes.issue` and gives it to the guest. Their assistant sends it as `pass`.
-- The owner can set `bookings.agents` to `direct` for everyone, or `off` to turn assistants
-  away. See [Choose your hours and meetings](self-host.md#5-choose-your-hours-and-meetings). Hosted
-  links always hold.
+It then works in Claude's phone apps too. On a Team or Enterprise plan, an owner adds it first, under
+**Organization settings > Connectors**.
 
-## Claude
+### ChatGPT
 
-**Claude on the web, desktop or mobile.** Go to **Customize > Connectors**, choose **Add custom
-connector**, and enter the link followed by `/mcp`, such as `https://book.example.com/mcp`. Leave
-authentication as **No sign-in**. Then ask: _"Find me 30 minutes with Sam next week."_
+On the web:
 
-**Claude Code.**
+1. Open **Plugins**, press **+**, then **Add custom MCP server**.
+2. Name it _Ask for a time_ and enter `https://mcp.askforatime.com/mcp` as the server URL.
+3. Choose **No authentication**, accept the notice, create it, and install it.
+4. In a chat, type `@` and pick it.
 
-```sh
-claude mcp add --transport http sam-calendar https://book.example.com/mcp
-```
+Your plan and workspace settings decide whether you can add your own servers.
 
-For your own link, add your owner key so Claude can also list your bookings and issue passes:
+### Claude Code, Codex and Gemini CLI
 
 ```sh
-claude mcp add --transport http my-calendar https://book.yourname.com/mcp \
-  --header "Authorization: Bearer $ASKFORATIME_OWNER_TOKEN"
+claude mcp add --transport http askforatime https://mcp.askforatime.com/mcp
+codex mcp add askforatime --url https://mcp.askforatime.com/mcp
+gemini mcp add --transport http askforatime https://mcp.askforatime.com/mcp
 ```
 
-## ChatGPT
+### Cursor, VS Code and other apps
 
-On the web, open **Plugins**, press **+**, then **Add custom MCP server**. Give it a name, enter
-`https://book.example.com/mcp` as the server URL, choose **No authentication**, and create it.
-Install it, then type `@` in a chat to pick it. Your plan and workspace settings decide whether
-custom servers are allowed.
-
-## Cursor, VS Code and other MCP clients
-
-Most clients take a server URL in their MCP settings file. For Cursor, `.cursor/mcp.json`:
+Most apps read a list of servers from a settings file. For Cursor that is `.cursor/mcp.json`, and for
+Copilot in VS Code it is `.mcp.json` in your workspace:
 
 ```json
 {
   "mcpServers": {
-    "sam-calendar": { "url": "https://book.example.com/mcp" }
+    "askforatime": { "type": "http", "url": "https://mcp.askforatime.com/mcp" }
   }
 }
 ```
 
-The server speaks streamable HTTP at `/mcp`, without sessions. Its server card is at `/mcp/server-card`.
+If an app asks for the transport, choose **streamable HTTP**.
 
-## What an assistant can do
+## Try it
 
-| Operation             | MCP tool              | Who may use it                | What it does                                                                                             |
-| --------------------- | --------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `service.describe`    | `service_describe`    | anyone                        | Who the link belongs to, the meetings on offer, the booking rules and the steps to book                  |
-| `event-types.list`    | `event-types_list`    | anyone                        | The meetings on offer                                                                                    |
-| `availability.list`   | `availability_list`   | anyone                        | One week of open times, starting at the first week that has any, and a signed offer, good for 15 minutes |
-| `bookings.create`     | `bookings_create`     | anyone                        | Book an offered time for a guest                                                                         |
-| `bookings.get`        | `bookings_get`        | whoever holds the manage link | Status, time, meeting link and what happens next                                                         |
-| `bookings.reschedule` | `bookings_reschedule` | whoever holds the manage link | Move to another offered time                                                                             |
-| `bookings.cancel`     | `bookings_cancel`     | whoever holds the manage link | Cancel, or decline a held time                                                                           |
-| `bookings.list`       | `bookings_list`       | the owner                     | Upcoming bookings and how each was made                                                                  |
-| `passes.issue`        | `passes_issue`        | the owner                     | Let one guest's assistant book without the confirmation email                                            |
-| `invites.create`      | `invites_create`      | the owner                     | One link that offers only the times you chose; `availability.list` with `invite` lists them              |
+Swap in the link of the person you want to meet, and your own email address:
 
-`bookings.confirm` is the guest's step on the web and appears on no other surface.
+- _"Use Ask for a time to find 30 minutes with sam.askforatime.com next week."_
+- _"Ask for Tuesday at 10 with sam.askforatime.com. I'm dana@example.com."_
+- _"Move my meeting to Thursday afternoon."_ Paste the manage link from your email with it.
+- _"Cancel this booking."_ Paste the manage link here too.
 
-## REST and OpenAPI
+In Claude and other apps that can show it, the open times appear as Tim's time picker, and a booking
+appears as a card. Elsewhere your assistant lists the times in words.
 
-Reads are `GET` with a query string. Writes are `POST` with a JSON body. The whole API is
-described at `/api/v1/openapi.json`, which most agent frameworks can load as tools.
+## What happens when it books
 
-```sh
-book=https://book.example.com
-curl "$book/api/v1/availability.list?event_type=intro&time_zone=Europe/Madrid"
-curl -X POST "$book/api/v1/bookings.create" -H 'Content-Type: application/json' -d '{
-  "event_type": "intro",
-  "start": "<a start from the list>",
-  "offer": "<the offer from the list>",
-  "guest_email": "dana@example.com",
-  "agent": "Dana’s assistant"
-}'
-```
+The time is **held**, not booked. The guest gets an email with a **manage link**, and the meeting
+reaches the calendar only once they open it and confirm. If nobody confirms within two hours, the
+time is released.
 
-The answer has `"status": "awaiting_confirmation"` and a `booking` token. Keep the token: it is
-what `bookings.get`, `bookings.reschedule` and `bookings.cancel` take. A refusal comes back as
-`{"error": {"code", "message", "fields"}}` with a 4xx status, worded so an assistant can fix
-its request and try again.
+That last step is a web page on purpose. It proves that a person who reads that inbox agreed, and no
+assistant can take it. A trusted guest can skip it with a [pass](share-your-link.md#give-a-trusted-guest-a-pass)
+from the owner of the link.
 
-## A2A
+## What your assistant can do
 
-The agent card is at `/.well-known/agent-card.json`. Send `message/send` to `/a2a` with a data
-part that names an operation as the skill:
+| Tool                  | Reads or changes | What it does                                                           |
+| --------------------- | ---------------- | ---------------------------------------------------------------------- |
+| `service_describe`    | Reads            | Says whose link it is, which meetings they offer and how booking works |
+| `event-types_list`    | Reads            | Lists the meetings on offer                                            |
+| `availability_list`   | Reads            | Lists a week of open times, starting at the first week that has any    |
+| `bookings_create`     | Changes          | Holds a time and emails the guest to confirm. With a pass, books it    |
+| `bookings_get`        | Reads            | Looks up one booking. Needs its manage link                            |
+| `bookings_reschedule` | Changes          | Moves one booking to another open time. Needs its manage link          |
+| `bookings_cancel`     | Changes          | Cancels one booking, or gives back a held time. Needs its manage link  |
 
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "message/send",
-  "params": {
-    "message": {
-      "role": "user",
-      "parts": [
-        {
-          "kind": "data",
-          "data": { "skill": "availability.list", "input": { "event_type": "intro" } }
-        }
-      ]
-    }
-  }
-}
-```
+Most apps ask you before they use a tool that changes something.
 
-A refusal comes back as a `rejected` task with the reason. Tasks are not stored: read a booking
-again with `bookings.get`.
+## What we receive
 
-## The command line
+Only what your assistant sends to a tool: whose link it is, the time you chose, the guest's email
+address, and a note if you add one. We don't see the rest of your chat. The
+[privacy policy](../legal/privacy.md) says what we keep and for how long.
 
-The CLI reads the link's OpenAPI document and calls it, so it always matches the service.
+## Use it with your own link
+
+Your link has an address of its own, which ends in `/mcp`. Add it with your **owner key** and your
+assistant can also list your bookings, make an invite with a few chosen times, and give a pass to
+someone you trust. In Claude Code:
 
 ```sh
-node cli/askforatime.js https://book.example.com
-node cli/askforatime.js https://book.example.com availability.list --event_type intro
-ASKFORATIME_OWNER_TOKEN=... node cli/askforatime.js https://book.yourname.com passes.issue --guest_email dana@example.com
+claude mcp add --transport http my-calendar https://you.askforatime.com/mcp \
+  --header "Authorization: Bearer $ASKFORATIME_OWNER_TOKEN"
 ```
 
-## How assistants find all this
+In Claude's own apps, add the key under **Request headers** when you add the connector.
 
-An assistant that knows only the link can find everything else:
-
-| Address                        | For                                                                                |
-| ------------------------------ | ---------------------------------------------------------------------------------- |
-| `/.well-known/ai-catalog.json` | A catalog pointing at the MCP server card, the agent card and the OpenAPI document |
-| `/llms.txt`                    | The same in prose, for a model that reads text                                     |
-| `Link` header on every page    | Points at the catalog                                                              |
-
-So an assistant handed `https://book.example.com/intro` in an email can book it without any setup.
+Then ask: _"Who is booked with me this week?"_ or _"Make Dana an invite for Tuesday at 10 or
+Wednesday at 2."_
 
 ## Your owner key
 
-`OWNER_TOKEN` unlocks `bookings.list`, `passes.issue` and `invites.create` on your own link. Send it as
-`Authorization: Bearer <token>`. On the hosted service, open **Show my owner key** in your settings,
-where you can also replace it. Self-hosters get it in step 7 of
-[Run Tim yourself](self-host.md#7-prepare-your-secrets). Keep it private, like a password, and
-give it only to assistants that act for you.
+The owner key unlocks your bookings, your passes and your invites. On the hosted service, open
+**Show my owner key** in your settings, where you can also replace it. If you run Tim yourself, you
+get it in step 7 of [Run Tim yourself](self-host.md#7-prepare-your-secrets).
 
-## Personal agents that speak Poppy
+Keep it private, like a password, and give it only to assistants that act for you.
 
-A link also speaks [Poppy](https://personalagentprotocol.org/docs/1.0/spec), the Personal
-Agent Protocol, when the owner lists `poppy` in `SURFACES`. A personal agent finds it at
-`/.well-known/poppy.json` and talks at `/poppy/conversations`. A message's `data` names an
-operation, such as `{"operation": "availability.list", "input": {"event_type": "intro"}}`. When
-the agent asks to hand off to a person, Tim answers with the soonest times to meet instead.
-Bookings made this way are held for the guest's confirmation, as on every other surface. Hosted
-links don't speak Poppy yet.
+## Links on someone's own domain
 
-## Tim in Slack
+The shared address reaches hosted links only. When someone runs Tim on their own domain, add their
+link followed by `/mcp` instead, such as `https://book.example.com/mcp`. Everything else is the same.
 
-On a link with `slack` in `SURFACES`, `/askforatime @dana` in Slack posts three times for Dana,
-and a click books it for her. The owner can also list bookings and issue passes from Slack.
-Setting up the Slack app is in [Tim in Slack](../slack.md). It works on links you run yourself, not
-on hosted links yet.
+## When something goes wrong
+
+| You see                                     | Do this                                                                                            |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| No time picker, only a list of times        | Disconnect the connector, connect it again and start a new chat. Some apps show times only as text |
+| Your assistant searches the web instead     | Name it: _"Use Ask for a time to…"_, or pick it from the chat's tools                              |
+| _There's no link by that name_              | Check the spelling of the link, or ask the person for it again                                     |
+| _…is not an askforatime.com link_           | They run Tim on their own domain. Add [that link's own address](#links-on-someones-own-domain)     |
+| No open times in any week                   | The person is fully booked, or Tim can't read one of their calendars. Ask them                     |
+| _This link isn't taking bookings right now_ | The person has paused their link. Ask them                                                         |
+| The meeting isn't on the calendar           | The guest still has to confirm. Look for Tim's email, in the spam folder too                       |
+| _Too many requests_                         | Wait 15 minutes, or open the link and pick a time there                                            |
+
+Still stuck? Write to [hello@askforatime.com](mailto:hello@askforatime.com), or see [Support](../support.md).
+
+Building something of your own? The [developer reference](developers.md) covers MCP, REST, A2A and
+the command line.

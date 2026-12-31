@@ -12,17 +12,36 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { motion, tim } from '../src/surfaces/tim.js';
 import { esc, frontMatter, render } from './markdown.mjs';
-import { EARLY_LIST, GUIDES, LEGAL, ORIGIN, REPO, favicon, page, signupForm } from './layout.mjs';
+import {
+  EARLY_LIST,
+  GUIDES,
+  LEGAL,
+  NAME,
+  ORIGIN,
+  REPO,
+  favicon,
+  page,
+  signupForm,
+} from './layout.mjs';
 import { home } from './home.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+/** The one MCP address for every hosted link, served by the hosted Worker. */
+const SHARED_MCP = 'https://mcp.askforatime.com/mcp';
+/** Files the site serves as they are, and where each comes from in the repository. */
+export const COPIED = {
+  'fonts/baloo-2.woff2': 'assets/fonts/baloo-2.woff2',
+  'fonts/nunito.woff2': 'assets/fonts/nunito.woff2',
+  'card.png': 'assets/previews/card.png',
+  'icon.png': 'assets/previews/icon.png',
+};
 
 /** Reads every guide, with its front matter. */
 export function guides() {
   return GUIDES.map((g) => {
     const source = readFileSync(join(root, 'docs/guides', g.slug + '.md'), 'utf8'),
       { meta, body } = frontMatter(source);
-    return { ...g, ...meta, source, body };
+    return { ...g, ...meta, source, body, path: '/guides/' + g.slug + '/' };
   });
 }
 
@@ -45,18 +64,58 @@ function support() {
 export function siteLink(href) {
   if (/^(https?:|mailto:|#)/.test(href)) return href;
   const [path, hash = ''] = href.split('#'),
-    guide = /^(?:\.\/|guides\/|legal\/)?([a-z-]+)\.md$/.exec(path)?.[1];
+    guide = /^(?:\.\/|\.\.\/|guides\/|(?:\.\.\/)?legal\/)?([a-z-]+)\.md$/.exec(path)?.[1];
   if (guide && GUIDES.some((g) => g.slug === guide))
     return '/guides/' + guide + '/' + (hash ? '#' + hash : '');
-  if (guide && LEGAL.some((l) => l.slug === guide))
+  if (guide && (guide === 'support' || LEGAL.some((l) => l.slug === guide)))
     return '/' + guide + '/' + (hash ? '#' + hash : '');
   // Anything else is a file in the repository, relative to docs/guides/.
   const file = new URL(path, 'https://x/docs/guides/').pathname.slice(1);
   return REPO + '/blob/main/' + file + (hash ? '#' + hash : '');
 }
 
+/** A guide as Markdown for a model to read: every link works from any address. */
+export function mirror(guide) {
+  return (
+    guide.body.trimStart().replace(/\]\(([^)\s]+)\)/g, (_, href) => {
+      const target = siteLink(href);
+      return '](' + (/^[/#]/.test(target) ? new URL(target, ORIGIN + guide.path) : target) + ')';
+    }) +
+    '\n---\n\nThis page for people: ' +
+    ORIGIN +
+    guide.path +
+    '\n'
+  );
+}
+
+/** Where a page sits in the site, for the trail search results show. */
+const trail = (...steps) => ({
+  '@type': 'BreadcrumbList',
+  itemListElement: [[NAME, '/'], ...steps].map(([name, path], i) => ({
+    '@type': 'ListItem',
+    position: i + 1,
+    name,
+    item: ORIGIN + path,
+  })),
+});
+
+/** Who the site belongs to, on the homepage only, which is where search engines look for it. */
+const WHO = [
+  { '@type': 'WebSite', name: NAME, alternateName: 'askforatime.com', url: ORIGIN + '/' },
+  {
+    '@type': 'Organization',
+    name: NAME,
+    legalName: 'Novak Web Solutions, LLC',
+    url: ORIGIN + '/',
+    logo: ORIGIN + '/icon.png',
+    email: 'hello@askforatime.com',
+    sameAs: [REPO],
+  },
+];
+
 function guidePage(guide, all) {
-  const { html, toc } = render(guide.body, { link: siteLink }),
+  // The page has its own heading above, so the Markdown's is left out.
+  const { html, toc } = render(guide.body.replace(/^\s*# .*\n/, ''), { link: siteLink }),
     at = all.indexOf(guide),
     next = [...all.slice(at + 1), ...all.slice(0, at)].slice(0, 2);
   const body =
@@ -104,17 +163,23 @@ function guidePage(guide, all) {
     '</div></article></div>';
   return page({
     title: guide.title,
+    searchTitle: guide.search_title && guide.search_title + ' · ' + NAME,
     description: guide.description,
-    path: '/guides/' + guide.slug + '/',
+    path: guide.path,
     body,
+    data: [trail(['Guides', '/guides/'], [guide.title, guide.path])],
+    head: '<link rel="alternate" type="text/markdown" href="/guides/' + guide.slug + '.md">',
   });
 }
 
 function guideIndex(all) {
   return page({
     title: 'Guides',
-    description: 'Get your own link, connect your assistant and share your link.',
+    searchTitle: 'Guides: set up, connect and share your booking link · ' + NAME,
+    description:
+      'How to get your own booking link, run it yourself, connect Claude or ChatGPT, share it, and build on it.',
     path: '/guides/',
+    data: [trail(['Guides', '/guides/'])],
     bodyClass: 'index',
     body:
       '<div class="guide-head"><div class="wrap">' +
@@ -139,7 +204,7 @@ function guideIndex(all) {
 
 /** One readable column: the privacy policy, the terms and the support page. */
 function columnPage(doc) {
-  const { html } = render(doc.body, { link: siteLink });
+  const { html } = render(doc.body.replace(/^\s*# .*\n/, ''), { link: siteLink });
   return page({
     title: doc.title,
     description: doc.description,
@@ -165,6 +230,7 @@ function notFound() {
     title: 'Page not found',
     description: 'There is no page at this address.',
     path: '/404',
+    listed: false,
     body:
       '<section class="wrap block closing">' +
       tim('gone', 140) +
@@ -176,6 +242,7 @@ function notFound() {
 function earlyList() {
   const screen = (path, mood, title, text, extra = '') =>
     page({
+      listed: path === EARLY_LIST,
       title,
       description: 'Hear the day the hosted Ask for a time opens.',
       path,
@@ -219,23 +286,65 @@ function earlyList() {
 /** The site for a model that reads text, pointing at each guide's Markdown. */
 function llms(all) {
   return [
-    '# Ask for a time',
+    '# ' + NAME,
     '',
-    '> A booking link that works for people and for their AI assistants. Each link speaks MCP, OpenAPI (REST), A2A and a CLI, and describes itself at /.well-known/ai-catalog.json and /llms.txt on its own host. Bookings made by assistants are held until the guest confirms by email, unless the owner issued a pass.',
+    '> A booking link that works for people and for their AI assistants. The owner shares one link. A guest picks an open time on a page, or their assistant finds one and asks for it.',
     '',
-    'Free to run yourself on Cloudflare; hosted at askforatime.com for $1.99 a month or $19.99 a year after a $0.99 trial (opening soon).',
+    'To book with someone who has a link ending in askforatime.com, use this MCP server. It needs no account or key:',
+    '',
+    '- MCP (streamable HTTP): ' + SHARED_MCP,
+    "- Each tool takes `calendar`, the person's booking link, such as sam.askforatime.com. Call `service_describe` first.",
+    '- Without MCP, use the link itself: its REST API is described at /api/v1/openapi.json, and /llms.txt on the link says how to book.',
+    '- A time an assistant asks for is held, not booked, until the guest confirms from an email, unless the owner gave the guest a pass. Tell your person so.',
+    '',
+    'It is open source (MIT) and free to run yourself on Cloudflare. Hosted at askforatime.com it costs $1.99 a month or $19.99 a year after a $0.99 trial, plus tax (opening soon). Booking is free for guests. Made by Novak Web Solutions, LLC.',
     '',
     '## Guides',
     ...all.map(
       (g) => '- [' + g.title + '](' + ORIGIN + '/guides/' + g.slug + '.md): ' + g.description,
     ),
     '',
-    '## Source',
-    '- [Repository](' + REPO + ')',
+    '## Also',
+    '- [Support](' + ORIGIN + '/support/)',
+    '- [Privacy policy](' + ORIGIN + '/privacy/)',
+    '- [Terms of service](' + ORIGIN + '/terms/)',
+    '- [Source code](' + REPO + ')',
     '- [Early list for the hosted service](' + ORIGIN + EARLY_LIST + ')',
     '',
   ].join('\n');
 }
+
+/** Everyone may read the site: search engines, assistants and the crawlers behind both. */
+const ROBOTS = 'User-agent: *\nAllow: /\n\nSitemap: ' + ORIGIN + '/sitemap.xml\n';
+
+/** Every page search engines may list, by its canonical address. */
+function sitemap(out) {
+  const pages = Object.values(out)
+    .map((html) => /<link rel="canonical" href="([^"]+)"/.exec(html)?.[1])
+    .filter(Boolean);
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    pages.map((url) => '  <url><loc>' + url + '</loc></url>\n').join('') +
+    '</urlset>\n'
+  );
+}
+
+/** How an agent that knows only askforatime.com finds the shared MCP address. */
+const CATALOG =
+  JSON.stringify(
+    {
+      specVersion: '1.0',
+      entries: [
+        {
+          identifier: 'urn:air:mcp.askforatime.com:mcp:askforatime',
+          type: 'application/mcp-server-card+json',
+          url: SHARED_MCP + '/server-card',
+        },
+      ],
+    },
+    null,
+    2,
+  ) + '\n';
 
 const HEADERS = `/*
   X-Content-Type-Options: nosniff
@@ -244,16 +353,27 @@ const HEADERS = `/*
   Permissions-Policy: interest-cohort=()
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
+/.well-known/ai-catalog.json
+  Content-Type: application/ai-catalog+json; charset=utf-8
+  Access-Control-Allow-Origin: *
 `;
+
+/** Names each guide's page as the original of its Markdown copy, so search lists the page. */
+const mirrorHeaders = (all) =>
+  all
+    .map((g) => '/guides/' + g.slug + '.md\n  Link: <' + ORIGIN + g.path + '>; rel="canonical"\n')
+    .join('');
 
 /** Every file of the site, as { path: contents }. */
 export function files() {
   const all = guides(),
     out = {
       'index.html': page({
-        title: 'Ask for a time',
+        title: NAME,
+        searchTitle: NAME + ': the booking link for people and AI assistants',
         description:
-          'The friendly booking link that works for people and for their AI assistants. Need a time? Ask Tim.',
+          'Share one booking link. People pick a time, or their AI assistant asks for one, and you never write back and forth. Open source and free to run yourself, or hosted.',
+        data: WHO,
         path: '/',
         body: home(),
       }),
@@ -262,15 +382,18 @@ export function files() {
       'site.css': readFileSync(join(root, 'site/site.css'), 'utf8') + motion + '\n',
       'favicon.svg': favicon,
       'llms.txt': llms(all),
-      _headers: HEADERS,
+      'robots.txt': ROBOTS,
+      '.well-known/ai-catalog.json': CATALOG,
+      _headers: HEADERS + mirrorHeaders(all),
       ...earlyList(),
     };
   for (const l of legal()) out[l.slug + '/index.html'] = columnPage(l);
   out['support/index.html'] = columnPage(support());
   for (const g of all) {
     out['guides/' + g.slug + '/index.html'] = guidePage(g, all);
-    out['guides/' + g.slug + '.md'] = g.source;
+    out['guides/' + g.slug + '.md'] = mirror(g);
   }
+  out['sitemap.xml'] = sitemap(out);
   return out;
 }
 
@@ -281,10 +404,11 @@ export function build(dist = join(root, 'site/dist')) {
     mkdirSync(dirname(join(dist, path)), { recursive: true });
     writeFileSync(join(dist, path), contents);
   }
-  mkdirSync(join(dist, 'fonts'), { recursive: true });
-  for (const font of ['baloo-2', 'nunito'])
-    copyFileSync(join(root, 'assets/fonts', font + '.woff2'), join(dist, 'fonts', font + '.woff2'));
-  return Object.keys(out).length + 2;
+  for (const [path, source] of Object.entries(COPIED)) {
+    mkdirSync(dirname(join(dist, path)), { recursive: true });
+    copyFileSync(join(root, source), join(dist, path));
+  }
+  return Object.keys(out).length + Object.keys(COPIED).length;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url))

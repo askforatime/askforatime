@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { files, guides } from '../site/build.mjs';
+import { COPIED, files, guides } from '../site/build.mjs';
+import { REQUEST_LIMITS } from '../src/hosted/limits.js';
 import { McpSurface } from '../src/surfaces/mcp.js';
 import { fixture } from './support.js';
 
@@ -33,7 +34,7 @@ test('every link on askforatime.com leads to a page, and every anchor to a headi
       const file = target
         ? target.replace(/^\//, '').replace(/\/$/, '/index.html').replace(/^$/, 'index.html')
         : path;
-      const known = file in site || ['fonts/baloo-2.woff2', 'fonts/nunito.woff2'].includes(file);
+      const known = file in site || file in COPIED;
       assert.ok(known, path + ' links to ' + href + ', which the site does not have');
       if (hash) assert.ok(ids(site[file]).has(hash), path + ' links to a missing anchor ' + href);
     }
@@ -56,18 +57,97 @@ test('the site loads nothing from another host and draws Tim from the booking pa
   assert.match(site['llms.txt'], /guides\/self-host\.md/);
 });
 
-test('the assistant guide lists every operation, its MCP tool and who may use it', () => {
+test('the developer reference lists every operation, its MCP tool and who may use it', () => {
   const f = fixture(),
-    text = guide('connect-assistants');
+    text = guide('developers');
   for (const operation of f.app.registry.all()) {
     if (operation.isWebOnly) {
       assert.match(text, new RegExp('`' + operation.name + "` is the guest's step on the web"));
       continue;
     }
     const row = rows(text).get('`' + operation.name + '`');
-    assert.ok(row, 'connect-assistants.md has no row for ' + operation.name);
+    assert.ok(row, 'developers.md has no row for ' + operation.name);
     assert.equal(row[1], '`' + McpSurface.toolName(operation) + '`');
     assert.equal(row[2] === 'the owner', operation.audience === 'owner', row.join(' | '));
+  }
+});
+
+test('the assistant guide lists every guest tool, and says which ones change something', () => {
+  const f = fixture(),
+    table = rows(guide('connect-assistants'));
+  for (const tool of new McpSurface({ registry: f.app.registry, env: {} }).tools({
+    owner: false,
+  })) {
+    const row = table.get('`' + tool.name + '`');
+    assert.ok(row, 'connect-assistants.md has no row for ' + tool.name);
+    assert.equal(row[1], tool.annotations.readOnlyHint ? 'Reads' : 'Changes', tool.name);
+  }
+});
+
+test('the limits in the developer reference are the ones the code keeps', () => {
+  const table = rows(guide('developers')),
+    [writes, reads] = /readsByPost \? (\d+) : (\d+)/.exec(read('src/app.js')).slice(1),
+    [quarter, day] = REQUEST_LIMITS.filter((l) => l.name === 'guest').map((l) => l.most),
+    held = /throttle\('hold', guest, (\d+)\)/.exec(read('src/core/engine.js'))[1];
+  assert.equal(table.get('REST and A2A writes, per link and IP address')[1], writes);
+  assert.equal(table.get('REST reads, per link and IP address')[1], reads);
+  assert.equal(table.get('MCP calls of any kind, per link and IP address')[1], reads);
+  assert.equal(table.get('Held bookings for one guest, per link')[1], held);
+  assert.equal(
+    table.get('Requests for one guest, through the shared address')[1],
+    quarter + ', and ' + day + ' in a day',
+  );
+});
+
+test('search engines get one address, one title and one description for each page', () => {
+  const seen = new Set(),
+    listed = [];
+  for (const [path, html] of Object.entries(site)) {
+    if (!path.endsWith('.html')) continue;
+    const one = (pattern) => pattern.exec(html)?.[1];
+    if (/<meta name="robots" content="noindex">/.test(html)) {
+      assert.match(path, /^(404|early-list\/(thanks|oops)\/index)\.html$/);
+      continue;
+    }
+    const url = one(/<link rel="canonical" href="([^"]+)"/),
+      title = one(/<title>([^<]+)</),
+      description = one(/<meta name="description" content="([^"]+)"/);
+    assert.equal(url, 'https://askforatime.com/' + path.replace(/index\.html$/, ''), path);
+    for (const text of [title, description]) {
+      assert.doesNotMatch(text, /^(&#39;|&quot;)/, path + ' shows the quotes of its front matter');
+      assert.ok(!seen.has(text), path + ' repeats ' + text);
+      seen.add(text);
+    }
+    assert.equal(html.match(/<h1/g).length, 1, path + ' has one main heading');
+    assert.ok(
+      one(/<meta property="og:image" content="https:\/\/askforatime\.com\/([^"]+)"/) in COPIED,
+    );
+    for (const [, data] of html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g))
+      assert.equal(JSON.parse(data)['@context'], 'https://schema.org', path);
+    listed.push(url);
+  }
+  const mapped = [...site['sitemap.xml'].matchAll(/<loc>([^<]+)</g)].map((m) => m[1]);
+  assert.deepEqual(mapped.sort(), listed.sort());
+  assert.match(site['robots.txt'], /^User-agent: \*\nAllow: \/\n/);
+  assert.match(site['robots.txt'], /Sitemap: https:\/\/askforatime\.com\/sitemap\.xml/);
+});
+
+test('what assistants read names the shared address and links only to pages that exist', () => {
+  const shared = 'https://mcp.askforatime.com/mcp';
+  assert.ok(site['llms.txt'].includes(shared));
+  assert.equal(
+    JSON.parse(site['.well-known/ai-catalog.json']).entries[0].url,
+    shared + '/server-card',
+  );
+  assert.ok(guide('connect-assistants').includes(shared));
+  for (const [path, text] of Object.entries(site)) {
+    if (!/\.(md|txt)$/.test(path)) continue;
+    for (const [, href] of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+      assert.match(href, /^(https?:|mailto:)/, path + ' has a link that needs its own address');
+      const own = /^https:\/\/askforatime\.com\/([^#]*)/.exec(href)?.[1];
+      if (own !== undefined)
+        assert.ok(own.replace(/(^|\/)$/, '$1index.html') in site, path + ' links to ' + href);
+    }
   }
 });
 

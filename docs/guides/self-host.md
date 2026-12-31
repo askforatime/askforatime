@@ -1,6 +1,7 @@
 ---
 title: Run Tim yourself
-description: Put Ask for a time on your own Cloudflare account and your own domain, for free.
+search_title: Self-host a free, open-source booking page on Cloudflare
+description: Put Ask for a time, an open-source booking page, on your own Cloudflare account and your own domain, for free. Ten steps, about 45 minutes.
 mood: found
 ---
 
