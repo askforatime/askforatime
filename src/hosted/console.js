@@ -57,9 +57,9 @@ const ZONES = (() => {
   }
 })();
 /** What each plan length costs, as the account page says it. Stripe's prices must match. */
+const PRICES = { trial: '$0.99', year: '$19.99 a year', month: '$1.99 a month' };
 const EARLY_LIST = 'https://askforatime.com/early-list/';
 const SELF_HOST = 'https://askforatime.com/guides/self-host/';
-const PRICES = { trial: '$0.99', year: '$19.99 a year', month: '$1.99 a month' };
 const date = (seconds) =>
   new Date(seconds * 1000).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 
