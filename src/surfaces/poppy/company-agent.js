@@ -3,6 +3,9 @@ import { RemoteError } from '../../core/providers.js';
 import { OperationRegistry } from '../../operations/registry.js';
 import { Actor } from '../../operations/actor.js';
 
+/** The dates a list covers. An invite's times have no week. */
+const span = ({ from, to }) => (from ? ' from ' + from + ' to ' + to : ' on this invite');
+
 /**
  * The Company Agent behind the Poppy conversation endpoint. It is not a language model: it runs
  * the same operations as every other surface, asked for in a message's `data` as
@@ -107,15 +110,13 @@ export class CompanyAgent {
         ? result.slots.length +
             ' open times for ' +
             result.event_type +
-            ' in week ' +
-            result.week +
+            span(result) +
             ', shown in ' +
             result.time_zone +
             '. To book one, send bookings.create with this offer and one of these start times.'
         : 'No open times for ' +
             result.event_type +
-            ' in week ' +
-            result.week +
+            span(result) +
             '. Try a later week, up to ' +
             result.last_week +
             '.';
@@ -134,24 +135,21 @@ export class CompanyAgent {
     if (!type) return this.say(intro + 'There are no event types to book.', undefined, asOf);
     try {
       const operation = this.registry.get('availability.list');
-      let result;
-      for (let week = 0; week <= 1; week++) {
-        result = await this.runner.run(
-          operation,
-          {
-            event_type: type.slug,
-            week,
-            ...(context.time_zone && { time_zone: context.time_zone }),
-          },
-          this.actor,
-        );
-        if (result.slots.length) break;
-      }
+      const result = await this.runner.run(
+        operation,
+        {
+          event_type: type.slug,
+          ...(context.time_zone && { time_zone: context.time_zone }),
+        },
+        this.actor,
+      );
       const slots = result.slots.slice(0, 5);
       if (!slots.length)
         return this.say(
           intro +
-            'There are no open times in the next two weeks. Try availability.list for a later week.',
+            'There are no open times through ' +
+            result.to +
+            '. Try availability.list for a later week.',
           { operation: 'availability.list', result },
           asOf,
         );

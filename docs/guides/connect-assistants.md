@@ -85,18 +85,18 @@ The server speaks streamable HTTP at `/mcp`, without sessions. Its server card i
 
 ## What an assistant can do
 
-| Operation             | MCP tool              | Who may use it                | What it does                                                                                |
-| --------------------- | --------------------- | ----------------------------- | ------------------------------------------------------------------------------------------- |
-| `service.describe`    | `service_describe`    | anyone                        | Who the link belongs to, the meetings on offer, the booking rules and the steps to book     |
-| `event-types.list`    | `event-types_list`    | anyone                        | The meetings on offer                                                                       |
-| `availability.list`   | `availability_list`   | anyone                        | One week of open times and a signed offer, good for 15 minutes                              |
-| `bookings.create`     | `bookings_create`     | anyone                        | Book an offered time for a guest                                                            |
-| `bookings.get`        | `bookings_get`        | whoever holds the manage link | Status, time, meeting link and what happens next                                            |
-| `bookings.reschedule` | `bookings_reschedule` | whoever holds the manage link | Move to another offered time                                                                |
-| `bookings.cancel`     | `bookings_cancel`     | whoever holds the manage link | Cancel, or decline a held time                                                              |
-| `bookings.list`       | `bookings_list`       | the owner                     | Upcoming bookings and how each was made                                                     |
-| `passes.issue`        | `passes_issue`        | the owner                     | Let one guest's assistant book without the confirmation email                               |
-| `invites.create`      | `invites_create`      | the owner                     | One link that offers only the times you chose; `availability.list` with `invite` lists them |
+| Operation             | MCP tool              | Who may use it                | What it does                                                                                             |
+| --------------------- | --------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `service.describe`    | `service_describe`    | anyone                        | Who the link belongs to, the meetings on offer, the booking rules and the steps to book                  |
+| `event-types.list`    | `event-types_list`    | anyone                        | The meetings on offer                                                                                    |
+| `availability.list`   | `availability_list`   | anyone                        | One week of open times, starting at the first week that has any, and a signed offer, good for 15 minutes |
+| `bookings.create`     | `bookings_create`     | anyone                        | Book an offered time for a guest                                                                         |
+| `bookings.get`        | `bookings_get`        | whoever holds the manage link | Status, time, meeting link and what happens next                                                         |
+| `bookings.reschedule` | `bookings_reschedule` | whoever holds the manage link | Move to another offered time                                                                             |
+| `bookings.cancel`     | `bookings_cancel`     | whoever holds the manage link | Cancel, or decline a held time                                                                           |
+| `bookings.list`       | `bookings_list`       | the owner                     | Upcoming bookings and how each was made                                                                  |
+| `passes.issue`        | `passes_issue`        | the owner                     | Let one guest's assistant book without the confirmation email                                            |
+| `invites.create`      | `invites_create`      | the owner                     | One link that offers only the times you chose; `availability.list` with `invite` lists them              |
 
 `bookings.confirm` is the guest's step on the web and appears on no other surface.
 
