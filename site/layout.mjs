@@ -2,6 +2,8 @@ import { face } from '../src/surfaces/tim.js';
 import { esc } from './markdown.mjs';
 
 export const ORIGIN = 'https://askforatime.com';
+/** The product's name, as search engines and link previews show it. */
+export const NAME = 'Ask for a time';
 export const REPO = 'https://github.com/askforatime/askforatime';
 /** The early list for the hosted service: a page with the form, which site/worker.js handles. */
 export const EARLY_LIST = '/early-list/';
@@ -24,6 +26,8 @@ export const GUIDES = [
   { slug: 'self-host', short: 'Run it yourself' },
   { slug: 'connect-assistants', short: 'Connect your assistant' },
   { slug: 'share-your-link', short: 'Share your link' },
+  { slug: 'questions', short: 'Questions' },
+  { slug: 'developers', short: 'For developers' },
 ];
 
 /** The legal pages, each docs/legal/<slug>.md, served at /<slug>/. Google's review reads them. */
@@ -75,9 +79,33 @@ export function footer() {
   );
 }
 
-/** One page of the site. `body` is trusted HTML built by this module's callers. */
-export function page({ title, description, path, body, bodyClass = '' }) {
-  const full = title === 'Ask for a time' ? title : title + ' · Ask for a time';
+/** The picture a shared link shows, the same one booking links show. */
+const CARD = { path: '/card.png', width: 1200, height: 630, alt: 'Tim, a yellow clock, waving' };
+
+/** Facts for search engines, as JSON-LD. It is data, not script, so the page's policy allows it. */
+const facts = (data) =>
+  '<script type="application/ld+json">' +
+  JSON.stringify({ '@context': 'https://schema.org', ...data }).replace(/</g, '\\u003c') +
+  '</script>';
+
+/**
+ * One page of the site. `body` is trusted HTML built by this module's callers.
+ * `searchTitle` replaces the title in the browser tab and in search results, where the page's own
+ * heading ("Let us host Tim") says too little on its own. `listed: false` keeps a page out of
+ * search engines and out of the site map.
+ */
+export function page({
+  title,
+  searchTitle = title + ' · ' + NAME,
+  description,
+  path,
+  body,
+  bodyClass = '',
+  listed = true,
+  data = [],
+  head = '',
+}) {
+  const full = searchTitle;
   return (
     '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -85,9 +113,12 @@ export function page({ title, description, path, body, bodyClass = '' }) {
     esc(full) +
     '</title><meta name="description" content="' +
     esc(description) +
-    '"><link rel="canonical" href="' +
-    ORIGIN +
-    path +
+    '">' +
+    (listed
+      ? '<link rel="canonical" href="' + ORIGIN + path + '">'
+      : '<meta name="robots" content="noindex">') +
+    '<meta property="og:type" content="website"><meta property="og:site_name" content="' +
+    NAME +
     '"><meta property="og:title" content="' +
     esc(full) +
     '"><meta property="og:description" content="' +
@@ -95,8 +126,21 @@ export function page({ title, description, path, body, bodyClass = '' }) {
     '"><meta property="og:url" content="' +
     ORIGIN +
     path +
-    '"><meta name="theme-color" content="#FFC83D">' +
+    '"><meta property="og:image" content="' +
+    ORIGIN +
+    CARD.path +
+    '"><meta property="og:image:width" content="' +
+    CARD.width +
+    '"><meta property="og:image:height" content="' +
+    CARD.height +
+    '"><meta property="og:image:alt" content="' +
+    CARD.alt +
+    '"><meta name="twitter:card" content="summary_large_image">' +
+    '<meta name="theme-color" content="#FFC83D">' +
     '<link rel="icon" href="/favicon.svg" type="image/svg+xml">' +
+    '<link rel="apple-touch-icon" href="/icon.png">' +
+    head +
+    data.map(facts).join('') +
     '<link rel="alternate" type="text/plain" href="/llms.txt" title="For AI assistants">' +
     '<link rel="preload" href="/fonts/baloo-2.woff2" as="font" type="font/woff2" crossorigin>' +
     '<link rel="stylesheet" href="/site.css"></head><body' +

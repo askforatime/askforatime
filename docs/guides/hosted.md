@@ -1,5 +1,6 @@
 ---
 title: Let us host Tim
+search_title: 'Hosted booking link: what it costs and how it works'
 description: Your own booking link at askforatime.com, with nothing to set up. $0.99 to try, then $1.99 a month or $19.99 a year.
 mood: asking
 ---

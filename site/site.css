@@ -657,7 +657,7 @@ h1.small {
 .prose tr:last-child td {
   border-bottom: 0;
 }
-.prose td:first-child code {
+.prose td:nth-child(-n + 2) code {
   overflow-wrap: normal;
   white-space: nowrap;
 }
@@ -707,7 +707,7 @@ h1.small {
 
 @media (max-width: 860px) {
   .guide {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 28px;
   }
   .toc {

@@ -1,6 +1,7 @@
 ---
 title: Share your link
-description: Put your link where people ask for your time, and decide who may book straight away.
+search_title: How to share your booking link and offer chosen times
+description: Put your booking link in your email signature, on your website or in a text, offer a few chosen times, and decide whose assistant may book straight away.
 mood: booked
 ---
 
@@ -42,7 +43,7 @@ Need a time? Ask Tim: https://book.yourname.com/intro
 ```
 
 People who use an AI assistant can hand it the email and say _"book me in with Sam"_. The
-assistant finds the rest from the link. See [How assistants find all this](connect-assistants.md#how-assistants-find-all-this).
+assistant finds the rest from the link. See [How assistants find all this](developers.md#how-assistants-find-all-this).
 
 ## On your website
 

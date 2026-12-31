@@ -27,7 +27,14 @@ export function frontMatter(source) {
   const meta = Object.fromEntries(
     match[1].split('\n').map((line) => {
       const at = line.indexOf(':');
-      return [line.slice(0, at).trim(), line.slice(at + 1).trim()];
+      // A value with a colon in it is quoted, so GitHub reads it as YAML too.
+      return [
+        line.slice(0, at).trim(),
+        line
+          .slice(at + 1)
+          .trim()
+          .replace(/^(["'])(.*)\1$/, '$2'),
+      ];
     }),
   );
   return { meta, body: source.slice(match[0].length) };

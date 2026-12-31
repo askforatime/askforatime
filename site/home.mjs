@@ -94,7 +94,7 @@ export function home() {
     // Closing
     '<section class="wrap block closing">' +
     tim('booked', 140) +
-    '<div><h2>Go on, ask for a time.</h2><p class="actions"><a class="btn" href="#ways">Get your link</a></p></div>' +
+    '<div><h2>Go on, ask for a time.</h2><p class="actions"><a class="btn" href="#ways">Get your link</a><a class="link" href="/guides/questions/">Questions, answered</a></p></div>' +
     '</section>'
   );
 }
