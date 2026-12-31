@@ -30,6 +30,13 @@ without writing back and forth. Three things set Ask for a time apart:
 
 It is also younger and smaller. See [what it doesn't do](#what-doesnt-it-do) before you switch.
 
+## Can I try it before I set anything up?
+
+Yes. Book a time at [demo.askforatime.com](https://demo.askforatime.com/). It works like any other
+link, so you get the real emails and a real invitation, but nobody will be at the meeting. Cancel it
+from the email when you're done. Your assistant can try it too: ask it for a time with
+`demo.askforatime.com`.
+
 ## What does it cost?
 
 Running it yourself is free. If we host it, it costs $0.99 for a 30-day trial, then $1.99 a month or
