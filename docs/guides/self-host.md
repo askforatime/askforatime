@@ -182,6 +182,9 @@ In `deploy/me/wrangler.jsonc`, set `"main": "../../src/worker.js"`, then:
 | `routes`        | `[{ "pattern": "book.yourname.com", "custom_domain": true }]`                                                          |
 | `SURFACES`      | `api,mcp,a2a,poppy` lets AI assistants book. Add `slack` for [Tim in Slack](../slack.md). Empty serves the pages alone |
 
+Moving to another link later? Set `MOVED_TO` to its address. Your booking pages then send guests
+there, and the manage links they already have keep working.
+
 `THEME` is `tim` unless you set it to `plain`, which leaves Tim and his colours off the pages and emails.
 
 No domain on Cloudflare? Set `"workers_dev": true`, remove `routes`, deploy once to learn your

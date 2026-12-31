@@ -3,6 +3,9 @@
   // migration tag are those of the Worker deployed from ivannovak-web: deploying this
   // replaces that Worker's code and keeps its ledger, secrets and custom domain.
   // Do not rename any of them. See docs/cutover.md.
+  //
+  // Retired in favour of ivan.askforatime.com: MOVED_TO sends its booking pages there. It stays up
+  // for the manage links guests already hold. See docs/retire-book-ivannovak.md.
   "name": "ivannovak-booking",
   "main": "../../src/worker.js",
   "compatibility_date": "2026-09-01",
@@ -18,7 +21,8 @@
     "SURFACES": "",
     // The pages keep their current unbranded look through the cutover. Set "tim" to switch
     // book.ivannovak.com to the Ask for a time brand.
-    "THEME": "plain"
+    "THEME": "plain",
+    "MOVED_TO": "https://ivan.askforatime.com/"
   },
   "durable_objects": { "bindings": [{ "name": "BOOKINGS", "class_name": "BookingCalendar" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BookingCalendar"] }],

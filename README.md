@@ -139,6 +139,7 @@ issued. To add a capability, add one class to `src/operations/catalog/` and list
 - [DESIGN.md](DESIGN.md): the principles and rules every change is held to
 - [docs/decisions.md](docs/decisions.md): agent identity, discovery, event types, Composio
 - [docs/cutover.md](docs/cutover.md): moving book.ivannovak.com to this repository
+- [docs/retire-book-ivannovak.md](docs/retire-book-ivannovak.md): retiring it for ivan.askforatime.com
 - [docs/guides/](docs/guides/): the guides for owners and assistants, also published by `site/`
   as askforatime.com (`node site/build.mjs`, deployed with `deploy/site/wrangler.jsonc`)
 

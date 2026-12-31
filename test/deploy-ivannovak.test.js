@@ -30,3 +30,11 @@ test('published event policies match the confirmed Calendly schedules in local t
     assert.ok(offered.every((t) => ![0, 6].includes(new Date(t).getUTCDay())));
   }
 });
+
+test('its booking pages lead to the link that replaced it', () => {
+  const config = readFileSync(
+    new URL('../deploy/ivannovak/wrangler.jsonc', import.meta.url),
+    'utf8',
+  );
+  assert.match(config, /"MOVED_TO": "https:\/\/ivan\.askforatime\.com\/"/);
+});
