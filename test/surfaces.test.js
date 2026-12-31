@@ -4,6 +4,7 @@ import { fixture, guest, origin, policy } from './support.js';
 import { AskForATimeCli } from '../cli/askforatime.js';
 import { EventTypes } from '../src/core/event-types.js';
 import { SURFACE_CATALOG } from '../src/surfaces/catalog.js';
+import { McpSurface } from '../src/surfaces/mcp.js';
 
 const rpc = (f, path, method, params) =>
   f
@@ -30,12 +31,16 @@ test('REST, MCP and A2A expose the same operations with the same input, and neve
   assert.deepEqual(skills.map((s) => s.id).sort(), names);
   for (const tool of tools) {
     const skill = skills.find((s) => s.id === tool.name.replace('_', '.'));
-    assert.deepEqual(tool.inputSchema, skill.inputSchema);
+    // The same words, with each operation named as MCP names it.
+    assert.deepEqual(tool.inputSchema, McpSurface.worded(skill.inputSchema));
     assert.match(tool.name, /^[a-zA-Z0-9_-]{1,128}$/);
   }
   const create =
     openapi.paths['/api/v1/bookings.create'].post.requestBody.content['application/json'].schema;
-  assert.deepEqual(create, tools.find((t) => t.name === 'bookings_create').inputSchema);
+  assert.deepEqual(
+    McpSurface.worded(create),
+    tools.find((t) => t.name === 'bookings_create').inputSchema,
+  );
   const owner = (
     await f.call('/mcp', {
       method: 'POST',
@@ -337,4 +342,80 @@ test('an MCP batch carries at most twenty messages', async () => {
     });
   assert.equal((await batch(20)).data.length, 20);
   assert.equal((await batch(21)).status, 400);
+});
+
+/** Checks `value` against the parts of JSON Schema that `src/operations/shape.js` writes. */
+function fits(schema, value, at = 'answer') {
+  if (schema.type === 'object') {
+    assert.equal(typeof value, 'object', at);
+    for (const name of schema.required) assert.ok(name in value, at + '.' + name + ' is missing');
+    for (const [name, inner] of Object.entries(value)) {
+      assert.ok(schema.properties[name], at + '.' + name + ' is not described');
+      fits(schema.properties[name], inner, at + '.' + name);
+    }
+  } else if (schema.type === 'array') {
+    assert.ok(Array.isArray(value), at);
+    value.forEach((inner, i) => fits(schema.items, inner, at + '[' + i + ']'));
+  } else {
+    assert.equal(typeof value, schema.type === 'integer' ? 'number' : 'string', at);
+    if (schema.enum) assert.ok(schema.enum.includes(value), at + ' is ' + value);
+  }
+}
+
+test('MCP describes every answer it gives, in its own tool names and without instructions', async () => {
+  const f = fixture();
+  const ask = async (method, params) =>
+    (
+      await f.call('/mcp', {
+        method: 'POST',
+        headers: f.ownerHeaders,
+        body: { jsonrpc: '2.0', id: 1, method, params },
+      })
+    ).data.result;
+  const { tools } = await ask('tools/list');
+  assert.doesNotMatch(
+    JSON.stringify(tools),
+    /(service|event-types|availability|bookings|passes|invites)\.[a-z]/,
+  );
+  const checked = new Set();
+  const run = async (name, input) => {
+    const result = await ask('tools/call', { name, arguments: input });
+    assert.ok(!result.isError, name + ': ' + result.content[0].text);
+    fits(tools.find((t) => t.name === name).outputSchema, result.structuredContent, name);
+    checked.add(name);
+    return result.structuredContent;
+  };
+  const about = await run('service_describe', {});
+  assert.ok(!('how_to_book' in about));
+  assert.match((await ask('initialize', {})).instructions, /bookings_create with the offer/);
+  await run('event-types_list', {});
+  const list = await run('availability_list', { event_type: '30min' });
+  const { invite } = await run('invites_create', {
+    event_type: '30min',
+    starts: [list.slots[4].start],
+    guest_email: guest,
+  });
+  await run('availability_list', { invite });
+  const { pass } = await run('passes_issue', { guest_email: guest });
+  const book = (extra) =>
+    run('bookings_create', {
+      event_type: '30min',
+      start: list.slots[0].start,
+      offer: list.offer,
+      guest_email: guest,
+      ...extra,
+    });
+  const { booking } = await book();
+  await run('bookings_cancel', { booking });
+  const again = await run('availability_list', { event_type: '30min' });
+  const booked = await book({ offer: again.offer, start: again.slots[0].start, pass });
+  await run('bookings_get', { booking: booked.booking });
+  await run('bookings_list', {});
+  const move = await run('availability_list', { booking: booked.booking });
+  await run('bookings_reschedule', {
+    booking: booked.booking,
+    start: move.slots[3].start,
+    offer: move.offer,
+  });
+  assert.deepEqual([...checked].sort(), tools.map((t) => t.name).sort());
 });

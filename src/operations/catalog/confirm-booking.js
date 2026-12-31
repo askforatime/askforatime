@@ -1,6 +1,6 @@
 import { Kind, Operation } from '../operation.js';
 import { Field } from '../field.js';
-import { BookingPresenter } from './booking-presenter.js';
+import { BOOKING, BookingPresenter } from './booking-presenter.js';
 
 /**
  * `bookings.confirm`: the guest agrees to a booking an agent asked for.
@@ -26,6 +26,9 @@ export class ConfirmBooking extends Operation {
   }
   input() {
     return [Field.booking().required()];
+  }
+  output() {
+    return BOOKING;
   }
   async handle({ booking }) {
     await this.engine.confirm(booking);

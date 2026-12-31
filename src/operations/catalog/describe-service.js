@@ -1,5 +1,17 @@
 import { Operation } from '../operation.js';
 import { Branding } from '../../core/branding.js';
+import { Shape } from '../shape.js';
+
+/** One kind of meeting, as `service.describe` and `event-types.list` answer with it. */
+export const EVENT_TYPE = Shape.object(
+  {
+    name: Shape.text('What to send as event_type.'),
+    title: Shape.text(),
+    minutes: Shape.number(),
+    booking_page: Shape.link('The same meeting on the web, for a person.'),
+  },
+  { description: Shape.text() },
+);
 
 /** `service.describe`: what this calendar offers and how to book it, in one read. */
 export class DescribeService extends Operation {
@@ -10,7 +22,24 @@ export class DescribeService extends Operation {
     return 'See how to book';
   }
   get description() {
-    return 'Describes whose calendar this is, the event types on offer and the rules for booking. Start here.';
+    return 'Tells whose calendar this is, which meetings they offer and how a request is confirmed. Use it first, before listing times.';
+  }
+  output() {
+    const { object, text, number, link, list } = Shape;
+    return object(
+      {
+        owner: text('Whose calendar this is.'),
+        time_zone: text('The owner’s zone.'),
+        event_types: list(EVENT_TYPE),
+        bookings: object({
+          from_agents: text(
+            'What a request from an assistant does: `confirm` holds the time until the guest confirms by email, `direct` books at once, `off` means only the booking page takes bookings.',
+          ),
+          confirmation_window_minutes: number('How long the guest has to confirm.'),
+        }),
+      },
+      { privacy_url: link(), how_to_book: list(text()) },
+    );
   }
   async handle() {
     const { types, env } = this.engine,

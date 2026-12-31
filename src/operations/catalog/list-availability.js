@@ -2,6 +2,7 @@ import { Operation } from '../operation.js';
 import { Field } from '../field.js';
 import { Refusal, refuseUnless } from '../../core/refusal.js';
 import { DAY, MIN, dayKey } from '../../core/schedule.js';
+import { Shape } from '../shape.js';
 
 const iso = (t) => new Date(t).toISOString();
 const date = (day) => iso(day * DAY).slice(0, 10);
@@ -15,7 +16,7 @@ export class ListAvailability extends Operation {
     return 'List open times';
   }
   get description() {
-    return 'Lists one week of open times for an event type, starting at the first week that has any, or the still-open times of an invite, and returns an offer, valid for 15 minutes, that bookings.create or bookings.reschedule must present with one of the listed times.';
+    return 'Lists one week of open times for an event type, starting at the first week that has any. Use it when someone wants to know when they can meet, and always before bookings.create or bookings.reschedule: they need its offer, which lasts 15 minutes, and one of its times. With an invite it lists the times that are still open.';
   }
   input() {
     return [
@@ -40,6 +41,26 @@ export class ListAvailability extends Operation {
         .max(2000)
         .describe('An invite from an owner, to list only its times that are still open.'),
     ];
+  }
+  output() {
+    const { object, text, number, time, date, list } = Shape;
+    return object(
+      {
+        event_type: text(),
+        minutes: number(),
+        time_zone: text('The zone to show the guest.'),
+        week: number('The week listed.'),
+        last_week: number('The last week that can be asked for.'),
+        slots: list(object({ start: time(), end: time() }), 'The open times. Empty when none are.'),
+        offer: text('Send it back with the chosen start. Not for the person to read.'),
+        offer_expires: time(),
+      },
+      {
+        from: date('The first day listed, in the owner’s zone. Missing for an invite.'),
+        to: date('The last day listed.'),
+        guest_email: text('Who the invite is for, when it names someone.'),
+      },
+    );
   }
   async handle({ event_type, week, time_zone, booking, invite }) {
     if (invite !== undefined) {

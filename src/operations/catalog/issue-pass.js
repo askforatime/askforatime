@@ -1,5 +1,6 @@
 import { Audience, Kind, Operation } from '../operation.js';
 import { Field } from '../field.js';
+import { Shape } from '../shape.js';
 
 /** `passes.issue`: let one guest's agent book directly, without the confirmation email. */
 export class IssuePass extends Operation {
@@ -23,6 +24,15 @@ export class IssuePass extends Operation {
       Field.email('guest_email').required().describe('The only guest the pass books for.'),
       Field.integer('days').min(1).max(365).describe('How long the pass lasts. Defaults to 30.'),
     ];
+  }
+  output() {
+    return Shape.object({
+      pass: Shape.text(
+        'Give it to the guest’s assistant. Anyone who has it can book for that guest.',
+      ),
+      guest_email: Shape.text(),
+      expires: Shape.time(),
+    });
   }
   async handle({ guest_email, days = 30 }) {
     return {

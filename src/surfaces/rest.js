@@ -67,7 +67,10 @@ export class RestSurface {
             : { requestBody: { required: true, content: { 'application/json': { schema } } } }),
           ...(operation.audience === 'owner' && { security: [{ owner: [] }] }),
           responses: {
-            200: { description: 'The result.' },
+            200: {
+              description: 'The result.',
+              content: { 'application/json': { schema: operation.output() } },
+            },
             default: { description: 'A refusal: {"error": {"code", "message", "fields"}}.' },
           },
         },

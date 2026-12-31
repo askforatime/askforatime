@@ -1,7 +1,7 @@
 import { Kind, Operation } from '../operation.js';
 import { Field } from '../field.js';
 import { Refusal, refuseUnless } from '../../core/refusal.js';
-import { BookingPresenter } from './booking-presenter.js';
+import { BOOKING, BookingPresenter } from './booking-presenter.js';
 
 /** `bookings.create`: take an offered time for a guest. */
 export class CreateBooking extends Operation {
@@ -15,7 +15,7 @@ export class CreateBooking extends Operation {
     return true;
   }
   get description() {
-    return 'Books an offered time for a guest. From an agent, the guest confirms by email before anything reaches the calendar, unless a pass from the owner is presented. Safe to repeat with the same offer and input.';
+    return 'Asks for an offered time on behalf of a guest. Use it once the person has chosen a time and given the guest’s email address. It emails the guest, who confirms before anything reaches the calendar, unless the owner’s pass is sent or their rules say otherwise. Safe to repeat with the same offer and input.';
   }
   get kind() {
     return Kind.Command;
@@ -56,6 +56,9 @@ export class CreateBooking extends Operation {
           'A pass the owner issued for guest_email. Books directly, without the confirmation email.',
         ),
     ];
+  }
+  output() {
+    return BOOKING;
   }
   async handle(input, actor) {
     const { types } = this.engine,

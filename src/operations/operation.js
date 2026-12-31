@@ -43,6 +43,10 @@ export class Operation {
   input() {
     return [];
   }
+  /** What `present()` returns, as JSON Schema: see `shape.js`. */
+  output() {
+    throw Error('Operation has no output');
+  }
   async handle(_input, _actor) {
     throw Error('Operation does not run');
   }

@@ -1,6 +1,7 @@
 import { Audience, Kind, Operation } from '../operation.js';
 import { Field } from '../field.js';
 import { Refusal, refuseUnless } from '../../core/refusal.js';
+import { Shape } from '../shape.js';
 
 const iso = (t) => new Date(t).toISOString();
 
@@ -44,6 +45,20 @@ export class CreateInvite extends Operation {
         .max(30)
         .describe('How long the invite lasts, at most until its last time. Defaults to 7.'),
     ];
+  }
+  output() {
+    const { object, text, number, time, link, list } = Shape;
+    return object(
+      {
+        invite: text(),
+        url: link('Send this to the guest.'),
+        event_type: text(),
+        minutes: number(),
+        starts: list(time()),
+        expires: time(),
+      },
+      { guest_email: text() },
+    );
   }
   async handle({ event_type, starts, guest_email, days = 7 }) {
     const type = this.engine.types.bySlug(event_type);

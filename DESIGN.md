@@ -66,6 +66,12 @@ this file in the same pull request and say why.
   every link, and for the whole service, because each one mails someone.
 - **A tool says what it does before it runs.** Every operation has a title, and MCP marks each one
   that writes and each one that can mail a guest, so an assistant asks its person first.
+- **An answer over MCP holds facts, not instructions.** How to book is told once, when an assistant
+  connects, because directories refuse services that steer an assistant from inside an answer. So
+  `service_describe` leaves out the `how_to_book` that REST and A2A, which have no such greeting,
+  still give. Tools are named one way there, `availability_list`, in every description.
+- **Every operation declares its answer too.** `output()` describes it with `src/operations/shape.js`,
+  MCP and OpenAPI publish it, and a test checks real answers against it.
 - **A new surface is one catalog entry** in `src/surfaces/catalog.js` and its own folder. `app.js`
   does not name surfaces.
 
