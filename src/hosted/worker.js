@@ -87,6 +87,9 @@ export class OwnerDirectory extends DurableObject {
     this.directory = new Directory(ctx.storage.sql);
     this.limits = new RequestLimits(ctx.storage.sql);
   }
+  owners() {
+    return this.directory.owners();
+  }
   ownerOfName(name) {
     return this.directory.ownerOfName(name);
   }
@@ -138,6 +141,7 @@ export default {
       return new Console({
         origin,
         linkDomain: env.HOSTED_DOMAIN,
+        places: env.OWNER_PLACES,
         directory,
         owner,
         sessions: new Sessions(env.HOSTED_KEY),

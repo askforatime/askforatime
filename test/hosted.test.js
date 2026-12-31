@@ -49,7 +49,7 @@ function wipeable() {
   return s;
 }
 
-function hosted({ now = monday } = {}) {
+function hosted({ now = monday, places } = {}) {
   const directory = new Directory(store().sql);
   const owners = new Map();
   const { provider, sent } = fakeProvider();
@@ -98,6 +98,7 @@ function hosted({ now = monday } = {}) {
   const app = new Console({
     origin: APP,
     linkDomain: env.HOSTED_DOMAIN,
+    places,
     directory,
     owner,
     google,
@@ -246,6 +247,31 @@ test('a new owner claims a name, signs in with Google and lands on their page', 
   const home = await h.call('/');
   assert.match(home.text, /sam\.askforatime\.test/);
   assert.match(home.text, /Start for \$0\.99/);
+});
+
+test('once every place is taken, new people get the early list and owners still sign in', async () => {
+  const h = hosted({ places: '1' });
+  assert.match((await h.call('/')).text, /Continue with Google/, 'a place is open');
+  await signedUp(h);
+  await h.call('/signout', { method: 'POST' });
+  const closed = await h.call('/');
+  assert.match(closed.text, /askforatime\.com\/early-list\//);
+  assert.doesNotMatch(closed.text, /Continue with Google/);
+  const start = await h.call('/start', { method: 'POST', body: { name: 'dana' } });
+  assert.equal(start.headers.get('Location'), null, 'Google is never asked');
+  assert.match(start.text, /early-list/);
+  await h.call('/signin');
+  const back = await h.call('/auth/google?state=st&code=ok');
+  assert.equal(back.status, 303, 'the owner is let in');
+  assert.match((await h.call('/')).text, /sam\.askforatime\.test/);
+});
+
+test('the last place goes to whoever comes back from Google first', async () => {
+  const h = hosted({ places: '1' });
+  await h.call('/start', { method: 'POST', body: { name: 'dana' } });
+  h.directory.claim('sam', 'someone-else');
+  assert.match((await h.call('/auth/google?state=st&code=ok')).text, /early-list/);
+  assert.equal(h.directory.ownerOfName('dana'), null);
 });
 
 test('a new owner starts in their browser time zone and can replace their owner key', async () => {
