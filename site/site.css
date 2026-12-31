@@ -654,6 +654,10 @@ h1.small {
   background: var(--sky);
   font-weight: 800;
 }
+/* A third column keeps room for words, so on a phone the table scrolls instead. */
+.prose td:nth-child(n + 3) {
+  min-width: 220px;
+}
 .prose tr:last-child td {
   border-bottom: 0;
 }
