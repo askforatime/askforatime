@@ -5,9 +5,6 @@ import { RescheduleBooking } from '../operations/catalog/reschedule-booking.js';
 import { link, markup } from './html.js';
 import { readBody } from './json.js';
 
-/** How many weeks past an empty first one the picker looks for open times. */
-const LOOK_AHEAD = 3;
-
 async function formData(request) {
   refuseUnless(
     request.headers.get('Content-Type')?.split(';')[0] === 'application/x-www-form-urlencoded',
@@ -115,22 +112,15 @@ export class HumanSurface {
   async picker(url, type, row) {
     const week = url.searchParams.get('week'),
       zone = url.searchParams.get('zone');
-    const listed = (week) =>
-      this.run(
-        'availability.list',
-        {
-          ...(row ? {} : { event_type: type.slug }),
-          ...(week !== null && { week: week === '' ? 0 : week }),
-          ...(zone && { time_zone: zone }),
-        },
-        row && { booking: row },
-      );
-    let list = await listed(week);
-    // A guest who asked for no week starts at the first one with times. Each try reads the
-    // owner's calendars, so it looks only a little ahead.
-    if (week === null)
-      for (let next = 1; !list.slots.length && next <= Math.min(LOOK_AHEAD, list.last_week); next++)
-        list = await listed(next);
+    const list = await this.run(
+      'availability.list',
+      {
+        ...(row ? {} : { event_type: type.slug }),
+        ...(week !== null && { week: week === '' ? 0 : week }),
+        ...(zone && { time_zone: zone }),
+      },
+      row && { booking: row },
+    );
     const { engine } = this;
     return this.pages.listPage({
       minutes: type.minutes,

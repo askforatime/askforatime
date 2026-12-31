@@ -36,7 +36,7 @@ const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 export class McpSurface {
   /** Both addresses say this, so an assistant doesn't read out what its person is looking at. */
   static PICKER_NOTE =
-    'Some chat apps show availability_list as a time picker and a booking as a card. There, let the person pick instead of listing the times again. The picker turns the weeks itself, so list once, and list a later week only when one has no times. They choose a time by sending a message.';
+    'Some chat apps show availability_list as a time picker and a booking as a card. There, let the person pick instead of listing the times again. The picker turns the weeks itself, so list once, without a week: it opens on the first week with times. They choose a time by sending a message.';
   constructor({ registry, runner, env, brand }) {
     this.registry = registry;
     this.runner = runner;

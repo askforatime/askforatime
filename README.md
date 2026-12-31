@@ -10,19 +10,19 @@ many owners at askforatime.com, and `apps/` holds the owner's iPhone and Android
 Every capability is an **operation**, declared once in `src/operations/catalog/`. Each surface
 runs the same operations and only translates its own request and response.
 
-| Operation             | Kind        | Who                         | What it does                                                |
-| --------------------- | ----------- | --------------------------- | ----------------------------------------------------------- |
-| `service.describe`    | read        | anyone                      | Owner, event types, booking rules and the steps to book     |
-| `event-types.list`    | read        | anyone                      | The meetings on offer                                       |
-| `availability.list`   | read        | anyone                      | One week of open times and a signed offer, valid 15 minutes |
-| `bookings.create`     | write       | anyone                      | Book an offered time for a guest                            |
-| `bookings.get`        | read        | holder of the booking token | Status, time, meeting link, what happens next               |
-| `bookings.reschedule` | write       | holder of the booking token | Move to another offered time                                |
-| `bookings.cancel`     | destructive | holder of the booking token | Cancel, or decline a pending request                        |
-| `bookings.confirm`    | write       | the guest, web only         | Agree to a booking an agent asked for                       |
-| `bookings.list`       | read        | owner                       | Upcoming bookings and the channel each came through         |
-| `passes.issue`        | write       | owner                       | Let one guest's agent book without the confirmation email   |
-| `invites.create`      | write       | owner                       | One link that offers only the times the owner chose         |
+| Operation             | Kind        | Who                         | What it does                                                                          |
+| --------------------- | ----------- | --------------------------- | ------------------------------------------------------------------------------------- |
+| `service.describe`    | read        | anyone                      | Owner, event types, booking rules and the steps to book                               |
+| `event-types.list`    | read        | anyone                      | The meetings on offer                                                                 |
+| `availability.list`   | read        | anyone                      | One week of open times, from the first with any, and a signed offer, valid 15 minutes |
+| `bookings.create`     | write       | anyone                      | Book an offered time for a guest                                                      |
+| `bookings.get`        | read        | holder of the booking token | Status, time, meeting link, what happens next                                         |
+| `bookings.reschedule` | write       | holder of the booking token | Move to another offered time                                                          |
+| `bookings.cancel`     | destructive | holder of the booking token | Cancel, or decline a pending request                                                  |
+| `bookings.confirm`    | write       | the guest, web only         | Agree to a booking an agent asked for                                                 |
+| `bookings.list`       | read        | owner                       | Upcoming bookings and the channel each came through                                   |
+| `passes.issue`        | write       | owner                       | Let one guest's agent book without the confirmation email                             |
+| `invites.create`      | write       | owner                       | One link that offers only the times the owner chose                                   |
 
 | Surface   | Where                                                                                                                      | Notes                                                                                                                                                                   |
 | --------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

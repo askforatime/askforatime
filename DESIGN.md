@@ -134,6 +134,9 @@ Each kind of rule has one home (see the table in ARCHITECTURE.md). In short:
   of days, the picked day's times as buttons, and the guest's fields only once a time is picked.
   No time is picked for the guest, except an invite's only one. Days with nothing open can't be
   picked, and the button names the time it books. It works without its script.
+- **Open times start at the first week that has any.** `availability.list` does this when no week is
+  asked for, so the web picker and every assistant open on the same days. Weeks are counted from
+  today, not from a Monday, so every answer gives its first and last date.
 - **In a chat, Tim is a guest.** The chat app brings the background, the text colours and the type
   (Claude and ChatGPT both ask for that), and Tim brings himself, the yellow and the rounded
   shapes. The wordmark and Baloo 2 stay out. It fits the chat's light and dark themes and loads

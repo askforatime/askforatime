@@ -4,6 +4,8 @@
   "time_zone": "America/Chicago",
   "week": 1,
   "last_week": 2,
+  "from": "2026-12-21",
+  "to": "2026-12-27",
   "slots": [
     {
       "start": "2026-12-21T15:00:00.000Z",

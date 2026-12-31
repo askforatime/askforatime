@@ -37,6 +37,58 @@ test('a guest who asks for no week starts at the first one with open times', asy
   assert.match(asked, /href="\/30min\?week=1[^"]*">Look at the next week/);
 });
 
+test('an assistant that asks for no week gets the same one, with its dates', async () => {
+  const f = fixture();
+  taken(f, 0, 7);
+  const list = async (input) =>
+    (await f.api('availability.list', { event_type: '30min', ...input })).data;
+  const first = await list();
+  assert.deepEqual([first.week, first.from, first.to], [1, '2026-12-21', '2026-12-27']);
+  assert.ok(first.slots.length > 0);
+  // A week that was asked for is answered as asked, even when it is empty.
+  const asked = await list({ week: 0 });
+  assert.deepEqual([asked.week, asked.from, asked.to], [0, '2026-12-14', '2026-12-20']);
+  assert.equal(asked.slots.length, 0);
+});
+
+test('lists asked for together share one read of the calendars, but a booking reads for itself', async () => {
+  const f = fixture();
+  taken(f, 0, 7);
+  const { provider } = f.app.engine,
+    busy = provider.busy;
+  let reads = 0;
+  provider.busy = async (...range) => {
+    reads++;
+    await new Promise((done) => setTimeout(done, 5));
+    return busy(...range);
+  };
+  const list = (input) => f.api('availability.list', { event_type: '30min', ...input });
+  const together = await Promise.all([list(), list(), list(), list({ week: 1 })]);
+  assert.deepEqual(
+    together.map(({ data }) => data.week),
+    [1, 1, 1, 1],
+  );
+  assert.equal(reads, 1);
+  const [{ data }] = await Promise.all([
+    list(),
+    f.app.engine.clear({ event_type: '30min', minutes: 30 }, Date.parse('2026-12-21T16:00:00Z')),
+  ]);
+  assert.ok(data.slots.length > 0);
+  assert.equal(reads, 3);
+});
+
+test('an invite lists its times without naming a week', async () => {
+  const f = fixture();
+  const made = await f.api(
+    'invites.create',
+    { event_type: '30min', starts: ['2026-12-21T16:00:00Z'] },
+    f.ownerHeaders,
+  );
+  const { data } = await f.api('availability.list', { invite: made.data.invite });
+  assert.equal(data.slots.length, 1);
+  assert.ok(!('from' in data) && !('to' in data));
+});
+
 test('a picker with nothing open anywhere ends without a time to pick', async () => {
   const f = fixture();
   taken(f, 0, 60);
