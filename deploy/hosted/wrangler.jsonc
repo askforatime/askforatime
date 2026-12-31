@@ -30,6 +30,10 @@
     "PRIVACY_URL": "https://askforatime.com/privacy/",
     "MAIL_FROM": "tim@askforatime.com",
     "SUPPORT_EMAIL": "hello@askforatime.com",
+    // How many owners there may be until Google approves the calendar permissions. Before that it
+    // allows 100 new sign-ins for the life of the project, and an owner can use several, one per
+    // Google account. Some places stay open, so Google's reviewers can sign up. Remove it to open.
+    "OWNER_PLACES": "25",
     "GOOGLE_CLIENT_ID": "828538500673-mvoiirasj8m69er1trpho02jb7rq13pj.apps.googleusercontent.com",
     "MICROSOFT_CLIENT_ID": "8524fcc7-ba79-4228-871e-0afc008e4ff2",
     // LIVE prices, sold through Stripe Managed Payments. The secrets must be live keys too:

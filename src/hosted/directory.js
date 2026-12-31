@@ -15,6 +15,10 @@ export class Directory {
   one(query, ...args) {
     return this.sql.exec(query, ...args).toArray()[0];
   }
+  /** How many owners hold a link. */
+  owners() {
+    return this.one('SELECT COUNT(*) AS n FROM names').n;
+  }
   ownerOfName(name) {
     return this.one('SELECT owner FROM names WHERE name=?', name)?.owner ?? null;
   }

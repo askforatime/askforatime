@@ -1,6 +1,6 @@
 import { Branding } from '../core/branding.js';
 import { url64 } from '../core/crypto.js';
-import { markup } from '../surfaces/html.js';
+import { link, markup } from '../surfaces/html.js';
 import { Pages } from '../surfaces/pages.js';
 import { AppApi } from './app-api.js';
 import { APP_RETURN, AppCodes } from './devices.js';
@@ -58,6 +58,8 @@ const ZONES = (() => {
 })();
 /** What each plan length costs, as the account page says it. Stripe's prices must match. */
 const PRICES = { trial: '$0.99', year: '$19.99 a year', month: '$1.99 a month' };
+const EARLY_LIST = 'https://askforatime.com/early-list/';
+const SELF_HOST = 'https://askforatime.com/guides/self-host/';
 const date = (seconds) =>
   new Date(seconds * 1000).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 
@@ -69,12 +71,15 @@ const date = (seconds) =>
  *
  * @param parts.directory the Directory (or a stub of its object).
  * @param parts.microsoft the MicrosoftConsent, or nothing where no Microsoft app is set up.
+ * @param parts.places how many owners there may be; new people are sent to the early list once
+ *   they are taken. Nothing set means no limit.
  * @param parts.owner (id) => the HostedOwner (or a stub of its object) for an owner id.
  */
 export class Console {
   constructor({
     origin,
     linkDomain,
+    places,
     directory,
     owner,
     google,
@@ -85,6 +90,7 @@ export class Console {
   }) {
     this.origin = origin;
     this.linkDomain = linkDomain;
+    this.places = places ? Number(places) : Infinity;
     this.directory = directory;
     this.owner = owner;
     this.google = google;
@@ -189,7 +195,18 @@ export class Console {
     }
     return this.page('Page not found', '', 404, { mood: 'gone' });
   }
-  welcome(message = '') {
+  /** Whether every place is taken. An owner who has a link signs in as before. */
+  async isFull() {
+    return this.places !== Infinity && (await this.directory.owners()) >= this.places;
+  }
+  async welcome(message = '') {
+    if (await this.isFull())
+      return this.page(
+        'Opening soon',
+        markup`<p>I’m only looking after a few links until we open to everyone. Join the early list and I’ll send you one email the day we do.</p><p>${link(EARLY_LIST, 'Join the early list')}</p><p>Want yours today? ${link(SELF_HOST, 'Run it yourself')}, free.</p><p>Already have a link? <a href="/signin">Sign in</a>.</p>`,
+        200,
+        { mood: 'asking', say: 'All my places are taken for now.' },
+      );
     return this.page(
       'Get your link',
       markup`${message && markup`<p><strong>${message}</strong></p>`}<p>Pick a name for your link. Then sign in with Google, which also connects your calendar. It’s $0.99 to try, then $1.99 a month or $19.99 a year.</p><form method="post" action="/start"><input type="hidden" name="zone"><label>Your link <input name="name" required minlength="3" maxlength="30" pattern="[a-zA-Z][a-zA-Z0-9-]{2,29}" autocomplete="off" placeholder="sam"></label><p class="fine">It will be <code>name.${this.linkDomain}</code>.</p><button>Continue with Google</button></form><p>Already have a link? <a href="/signin">Sign in</a>.</p><p class="fine">Tim reads only when you’re busy, and changes only the meetings he books. <a href="https://askforatime.com/privacy/">Privacy</a> · <a href="https://askforatime.com/terms/">Terms</a></p><script src="/console.js" defer></script>`,
@@ -198,6 +215,7 @@ export class Console {
     );
   }
   async start(form) {
+    if (await this.isFull()) return this.welcome();
     const name = normalName(form.get('name'));
     if (!name)
       return this.welcome(
@@ -254,7 +272,8 @@ export class Console {
     if (app) return this.appCallback(id, who, app, clear);
     if (!id) {
       const name = normalName(wanted);
-      if (!name) return this.welcome('You don’t have a link yet. Pick a name to start.');
+      if (!name || (await this.isFull()))
+        return this.welcome('You don’t have a link yet. Pick a name to start.');
       id = url64(crypto.getRandomValues(new Uint8Array(16)));
       if (!(await this.directory.claim(name, id)))
         return this.welcome(name + ' was just taken. Try another?');
