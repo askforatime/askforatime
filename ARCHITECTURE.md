@@ -282,7 +282,8 @@ ordinary offer and channel rules. The human surface serves it at `/i/<invite>`.
 
 ## What must not change
 
-book.ivannovak.com runs this code from `deploy/ivannovak/`. Its Worker name
+book.ivannovak.com runs this code from `deploy/ivannovak/`, retired: `MOVED_TO` sends its booking
+pages to ivan.askforatime.com, and only its manage links still work there. Its Worker name
 (`ivannovak-booking`), Durable Object class (`BookingCalendar`), binding (`BOOKINGS`), migration
 tag (`v1`), `BOOKING_KEY` and the stored state words keep its ledger and every link it issued
 working. `test/cutover.test.js` and `test/states.test.js` guard them.

@@ -24,9 +24,13 @@ async function formData(request) {
  * The human surface: the slot picker at `/<event type>`, an owner's invite at `/i/<invite>` (the
  * same picker, showing only the times the owner chose) and the manage link at
  * `/manage/<token>`. It runs the same operations as every other surface and renders HTML.
+ *
+ * `MOVED_TO` retires a deployment without stranding its guests: opening a booking page goes to that
+ * address instead, while manage links, invites and a form that was already open keep working here.
  */
 export class HumanSurface {
-  constructor({ engine, registry, runner, pages }) {
+  constructor({ engine, env, registry, runner, pages }) {
+    this.movedTo = env.MOVED_TO;
     this.engine = engine;
     this.registry = registry;
     this.runner = runner;
@@ -52,9 +56,12 @@ export class HumanSurface {
       refuseUnless(response, 404, 'Page unavailable');
       return response;
     }
-    if (url.pathname === '/' && request.method === 'GET') return this.index();
     let { type, token, invite } = this.route(url),
       row;
+    const home = url.pathname === '/';
+    if (this.movedTo && request.method === 'GET' && (home || type))
+      return pages.redirect(this.movedTo);
+    if (home && request.method === 'GET') return this.index();
     if (invite) return this.invited(request, url, invite);
     refuseUnless(type || token, 404, 'Page unavailable');
     if (token) {

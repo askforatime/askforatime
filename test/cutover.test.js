@@ -92,3 +92,38 @@ test('an existing booking blocks its time for the new surfaces, and old rows kee
     '60min',
   );
 });
+
+test('a retired deployment sends new guests to MOVED_TO and keeps every existing booking manageable', async () => {
+  const { db, start } = originalLedger();
+  const id = TOKEN_FROM_THE_ORIGINAL_WORKER.split('.')[0],
+    path = '/manage/' + TOKEN_FROM_THE_ORIGINAL_WORKER,
+    storage = store(db);
+  const open = fixture({ storage, env: { SURFACES: '' } });
+  const offer = (await open.call('/30min')).data.match(/name="offer" value="([^"]+)"/)[1],
+    slot = (await open.call('/30min')).data.match(/name="start" value="(\d+)"/)[1];
+
+  const MOVED_TO = 'https://sam.askforatime.test/';
+  const f = fixture({ storage, env: { SURFACES: '', MOVED_TO } });
+  f.events.set(id, {
+    id,
+    start: { dateTime: new Date(start).toISOString() },
+    end: { dateTime: new Date(start + 3600000).toISOString() },
+  });
+  for (const page of ['/', '/30min', '/60min', '/60min/?week=1']) {
+    const { status, headers } = await f.call(page);
+    assert.deepEqual([status, headers.get('Location')], [303, MOVED_TO], page);
+    assert.match(headers.get('Cache-Control'), /no-store/);
+  }
+  assert.equal((await f.call('/90min')).status, 404);
+
+  // A form opened just before the pages moved still books.
+  const booked = await f.form('/30min', { action: 'book', start: slot, offer, email: guest });
+  assert.equal(booked.status, 303);
+  assert.match(booked.headers.get('Location'), /^\/manage\//);
+
+  assert.match((await f.call(path)).data, /Your 60-minute meeting/);
+  const picker = (await f.call(path + '?reschedule=1')).data;
+  assert.match(picker, /name="offer"/);
+  assert.equal((await f.form(path, { action: 'cancel' })).status, 303);
+  assert.match((await f.call(path)).data, /Booking canceled/);
+});

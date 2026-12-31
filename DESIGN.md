@@ -98,7 +98,8 @@ Each kind of rule has one home (see the table in ARCHITECTURE.md). In short:
 
 ## Compatibility
 
-- book.ivannovak.com must keep working. Never rename its Worker, Durable Object class, binding or
+- book.ivannovak.com is retired: its booking pages lead to ivan.askforatime.com. The manage links it
+  issued must keep working until its last booking is over (docs/retire-book-ivannovak.md). Never rename its Worker, Durable Object class, binding or
   migration tag, never change `BOOKING_KEY` or the key salt, and never change a stored state word.
 - Storage changes are additive. `migrate()` adds columns and tables and never rewrites or drops.
 - Refactors keep behaviour. When a change should not alter output, prove it: the pages refactor
