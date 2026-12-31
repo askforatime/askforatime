@@ -1,6 +1,6 @@
 import { Kind, Operation } from '../operation.js';
 import { Field } from '../field.js';
-import { BookingPresenter } from './booking-presenter.js';
+import { BOOKING, BookingPresenter } from './booking-presenter.js';
 
 /** `bookings.cancel`: cancel a booking, or decline one that awaits confirmation. */
 export class CancelBooking extends Operation {
@@ -14,13 +14,16 @@ export class CancelBooking extends Operation {
     return true;
   }
   get description() {
-    return 'Cancels a booking and removes the meeting from the calendar, or releases a time that awaits confirmation. Safe to repeat.';
+    return 'Cancels a booking and removes the meeting from the calendar, or releases a time that awaits confirmation. Use it only when the person asks to cancel. It can’t be undone. Safe to repeat.';
   }
   get kind() {
     return Kind.Destructive;
   }
   input() {
     return [Field.booking().required().describe('The booking token.')];
+  }
+  output() {
+    return BOOKING;
   }
   async handle({ booking }) {
     await this.engine.cancel(booking);

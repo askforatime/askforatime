@@ -1,6 +1,7 @@
 import { Audience, Operation } from '../operation.js';
 import { Field } from '../field.js';
-import { BookingPresenter } from './booking-presenter.js';
+import { BOOKING, BookingPresenter } from './booking-presenter.js';
+import { Shape } from '../shape.js';
 
 /** `bookings.list`: the owner's upcoming bookings. */
 export class ListBookings extends Operation {
@@ -18,6 +19,17 @@ export class ListBookings extends Operation {
   }
   input() {
     return [Field.instant('from').describe('Earliest start to include. Defaults to now.')];
+  }
+  output() {
+    const { object, text, list } = Shape;
+    const more = object({ channel: text('How it was made, such as web or mcp.'), agent: text() });
+    return object({
+      bookings: list({
+        ...BOOKING,
+        properties: { ...BOOKING.properties, ...more.properties },
+        required: [...BOOKING.required, ...more.required],
+      }),
+    });
   }
   async handle({ from = this.engine.now() }) {
     return this.engine.rows(

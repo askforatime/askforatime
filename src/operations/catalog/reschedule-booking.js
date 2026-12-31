@@ -1,7 +1,7 @@
 import { Kind, Operation } from '../operation.js';
 import { Field } from '../field.js';
 import { Refusal } from '../../core/refusal.js';
-import { BookingPresenter } from './booking-presenter.js';
+import { BOOKING, BookingPresenter } from './booking-presenter.js';
 
 /** `bookings.reschedule`: move a confirmed booking to another offered time. */
 export class RescheduleBooking extends Operation {
@@ -30,6 +30,9 @@ export class RescheduleBooking extends Operation {
         .required()
         .describe('The offer returned by availability.list for this booking.'),
     ];
+  }
+  output() {
+    return BOOKING;
   }
   async handle({ booking, start, offer }) {
     const outcome = await this.engine.move(booking, { offer, start });

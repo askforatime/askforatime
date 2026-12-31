@@ -5,6 +5,9 @@ import { NAME, VERSION } from '../version.js';
 import { PAGE, PAGE_VERSION } from './chat/page.js';
 import { json, publicDocument, readJson } from './json.js';
 
+/** An operation as the catalog's descriptions name it, such as availability.list. */
+const OPERATION_NAMES = /\b(service|event-types|availability|bookings|passes|invites)\.[a-z]+\b/g;
+
 /** The most messages one request may carry, so one request can't stand for hundreds. */
 const MAX_BATCH = 20;
 /**
@@ -34,6 +37,12 @@ const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
  * as an underscore (`bookings.create` is `bookings_create`), because not every client takes dots.
  */
 export class McpSurface {
+  /**
+   * How to book, told once when an assistant connects. Directories refuse a service that sends
+   * instructions inside its answers, so service_describe leaves them out here.
+   */
+  static BOOKING_NOTE =
+    'To book: call service_describe, then availability_list with an event type. Let the person choose a time and ask for the guest’s email address. Then call bookings_create with the offer, the chosen start and that address. When service_describe says from_agents is confirm, the guest gets an email and nothing is on the calendar until they confirm there, so say so. Keep the booking token: bookings_get, bookings_reschedule and bookings_cancel take it. ';
   /** Both addresses say this, so an assistant doesn't read out what its person is looking at. */
   static PICKER_NOTE =
     'Some chat apps show availability_list as a time picker and a booking as a card. There, let the person pick instead of listing the times again. The picker turns the weeks itself, so list once, without a week: it opens on the first week with times. They choose a time by sending a message.';
@@ -54,10 +63,7 @@ export class McpSurface {
     return 'Check availability and book, move or cancel a meeting with ' + this.brand.owner;
   }
   get instructions() {
-    return (
-      'Call service_describe first. It explains the event types and the booking steps. ' +
-      McpSurface.PICKER_NOTE
-    );
+    return McpSurface.BOOKING_NOTE + McpSurface.PICKER_NOTE;
   }
   tools(actor) {
     return this.registry.outsideWeb(actor).map((o) => McpSurface.tool(o));
@@ -177,6 +183,12 @@ export class McpSurface {
   static toolName(operation) {
     return operation.name.replace('.', '_');
   }
+  /** The catalog's own words, with each operation called what it is called here. */
+  static worded(value) {
+    return JSON.parse(
+      JSON.stringify(value).replace(OPERATION_NAMES, (name) => name.replace('.', '_')),
+    );
+  }
   /**
    * The annotations decide whether an assistant asks its person before a call. Anything that
    * writes says it may be destructive, because mail to a guest or a signed pass can't be undone.
@@ -186,8 +198,9 @@ export class McpSurface {
     return {
       name: McpSurface.toolName(operation),
       title: operation.title,
-      description: operation.description,
-      inputSchema: OperationRegistry.inputSchema(operation),
+      description: McpSurface.worded(operation.description),
+      inputSchema: McpSurface.worded(OperationRegistry.inputSchema(operation)),
+      outputSchema: McpSurface.worded(McpSurface.output(operation)),
       annotations: {
         title: operation.title,
         readOnlyHint: reads,
@@ -199,6 +212,12 @@ export class McpSurface {
       }),
     };
   }
+  /** An operation's answer without the booking steps, which are in the instructions. */
+  static output(operation) {
+    const { properties, ...rest } = operation.output(),
+      { how_to_book: _, ...kept } = properties;
+    return { ...rest, properties: kept };
+  }
   run(operation, input, actor) {
     return this.runner.run(operation, input, actor);
   }
@@ -206,7 +225,7 @@ export class McpSurface {
     const operation = this.registry.outsideWeb(actor).find((o) => McpSurface.toolName(o) === name);
     try {
       if (!operation) throw new Refusal(404, 'Unknown tool: ' + name);
-      const result = await this.run(operation, input, actor);
+      const { how_to_book: _, ...result } = await this.run(operation, input, actor);
       return {
         content: [{ type: 'text', text: JSON.stringify(result) }],
         structuredContent: result,

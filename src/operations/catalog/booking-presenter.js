@@ -1,4 +1,5 @@
 import { MIN } from '../../core/schedule.js';
+import { Shape } from '../shape.js';
 
 const iso = (t) => new Date(t).toISOString();
 const STATUS = {
@@ -27,6 +28,37 @@ const NEXT = {
   expired:
     'The guest did not confirm in time and the time was released. List availability and book again.',
 };
+
+const { object, text, number, time, link, list } = Shape;
+/** A booking as every operation answers with it. */
+export const BOOKING = object(
+  {
+    booking: text('The booking token. Keep it: checking, moving and cancelling need it.'),
+    status: text(
+      'Where the booking stands. While it is `awaiting_confirmation` or `pending`, nothing is on the calendar yet.',
+      {
+        enum: [...new Set(Object.values(STATUS))],
+      },
+    ),
+    event_type: text(),
+    minutes: number(),
+    start: time(),
+    end: time(),
+    time_zone: text('The zone to show the guest.'),
+    guest_email: text(),
+    additional_emails: list(text()),
+    manage_url: link(
+      'The guest’s own page for this booking. Whoever has it can change the booking.',
+    ),
+    revision: number('Goes up each time the booking moves.'),
+    next: text('What happens next, in words.'),
+  },
+  {
+    requested_start: time('Where the booking is being moved to.'),
+    meeting_url: link('The video link, once confirmed.'),
+    confirm_by: time('When the held time is released unless the guest confirms.'),
+  },
+);
 
 /** The one shape in which a booking leaves the service, on every surface. */
 export class BookingPresenter {
