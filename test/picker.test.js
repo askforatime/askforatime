@@ -54,12 +54,23 @@ test('an assistant that asks for no week gets the same one, with its dates', asy
 test('lists asked for together share one read of the calendars, but a booking reads for itself', async () => {
   const f = fixture();
   taken(f, 0, 7);
-  const { provider } = f.app.engine,
-    busy = provider.busy;
-  let reads = 0;
+  const { engine } = f.app,
+    { provider } = engine,
+    { busy } = provider,
+    { busyForList } = engine;
+  // The calendars answer once all four lists have asked, however slowly those arrive.
+  let reads = 0,
+    asked = 0,
+    answer;
+  const allAsked = new Promise((done) => (answer = done));
+  engine.busyForList = (...range) => {
+    const shared = busyForList.apply(engine, range);
+    if (++asked === 4) answer();
+    return shared;
+  };
   provider.busy = async (...range) => {
     reads++;
-    await new Promise((done) => setTimeout(done, 5));
+    await allAsked;
     return busy(...range);
   };
   const list = (input) => f.api('availability.list', { event_type: '30min', ...input });
@@ -71,7 +82,7 @@ test('lists asked for together share one read of the calendars, but a booking re
   assert.equal(reads, 1);
   const [{ data }] = await Promise.all([
     list(),
-    f.app.engine.clear({ event_type: '30min', minutes: 30 }, Date.parse('2026-12-21T16:00:00Z')),
+    engine.clear({ event_type: '30min', minutes: 30 }, Date.parse('2026-12-21T16:00:00Z')),
   ]);
   assert.ok(data.slots.length > 0);
   assert.equal(reads, 3);
