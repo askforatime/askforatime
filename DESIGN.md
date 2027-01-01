@@ -34,6 +34,15 @@ this file in the same pull request and say why.
   sign a few open times into one link (`invites.create`). A guest who picks one of them on the
   web is booking in person, so the pick is their confirmation and the web rule applies, as on the
   slot picker. An agent that books from an invite is still held like any other agent booking.
+- **Paying is how a guest confirms a meeting that has a price.** So a paid booking is always held
+  first, whoever asks and whatever `bookings` or a pass says, and nothing reaches the calendar
+  before the money does. Paying is web-only (`bookings.pay`): an assistant is told the price and the
+  refund terms, and never gets the payment page. The ChatGPT and Claude directories both turn away
+  services that sell or move money from inside a chat.
+- **The money is the owner's, from guest to bank.** It goes to the owner's own Stripe account, on
+  Stripe's own page. We hold none of it, take no cut and never see a card.
+- **When in doubt, the guest gets their money back.** If the time is gone by the time they have paid,
+  or the owner calls it off, the refund is full and nobody has to ask for it.
 - **It is free to run yourself, where you like.** The same code runs on a server of the owner's own,
   as one Node process with one SQLite file, and in their Cloudflare account, with no other service.
   Neither is a lesser version: a feature that works on one works on the other. The hosted layer stays thin and flat-priced.

@@ -14,14 +14,14 @@ opening soon.
 
 ## What changes
 
-|                               | Calendly                                                                      | Ask for a time                                                              |
-| ----------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Free plan                     | [One event type and one calendar](https://calendly.com/pricing)               | Everything, on your own server or Cloudflare                                |
-| Paid plans                    | [Priced per seat](https://calendly.com/pricing)                               | Hosted: one flat price, $1.99 a month or $19.99 a year, after a $0.99 trial |
-| Calendars checked             | [One on the free plan, up to six on paid plans](https://calendly.com/pricing) | Google, Microsoft, Apple and calendar links, as many as you keep            |
-| Your own assistant            | [Connects to your Calendly account](https://calendly.com/blog/mcp-server)     | Connects with your owner key                                                |
-| Source code                   | Closed                                                                        | Open, under the MIT license                                                 |
-| Payments, routing, team pages | Yes, depending on the plan                                                    | No                                                                          |
+|                               | Calendly                                                                      | Ask for a time                                                                             |
+| ----------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Free plan                     | [One event type and one calendar](https://calendly.com/pricing)               | Everything, on your own server or Cloudflare                                               |
+| Paid plans                    | [Priced per seat](https://calendly.com/pricing)                               | Hosted: one flat price, $1.99 a month or $19.99 a year, after a $0.99 trial                |
+| Calendars checked             | [One on the free plan, up to six on paid plans](https://calendly.com/pricing) | Google, Microsoft, Apple and calendar links, as many as you keep                           |
+| Your own assistant            | [Connects to your Calendly account](https://calendly.com/blog/mcp-server)     | Connects with your owner key                                                               |
+| Source code                   | Closed                                                                        | Open, under the MIT license                                                                |
+| Payments, routing, team pages | Yes, depending on the plan                                                    | [Payments](self-host.md#charge-for-a-meeting) when you run it yourself, the others not yet |
 
 The other difference is who can ask. Your guest's AI assistant can ask for a time too, with no account
 and no key. Tim holds the time, and nothing reaches your calendar until a person confirms.
@@ -30,9 +30,10 @@ Calendly's details are from its own pages, read in December 2026. Check them bef
 
 ## When to stay with Calendly
 
-Stay if you take payment when someone books, share meetings out among a team, send people to
-different hosts from a form, or need the booking page inside your own website. Ask for a time does
-[none of those yet](questions.md#what-doesnt-it-do). Bookings also land on a Google calendar, so it
+Stay if you share meetings out among a team, send people to different hosts from a form, or need
+the booking page inside your own website. Ask for a time does
+[none of those yet](questions.md#what-doesnt-it-do). It takes payment when someone books only
+[on your own copy](self-host.md#charge-for-a-meeting), not on a hosted link. Bookings also land on a Google calendar, so it
 isn't for you if you only use Outlook.
 
 ## How to switch

@@ -38,12 +38,14 @@ const safeReasons = new Set([
   'invalidArgument',
   'backendError',
   'unavailable',
+  'charge_already_refunded',
 ]);
 export const providerReason = (value) => (safeReasons.has(value) ? value : 'rejected');
 export class RemoteError extends Error {
   constructor(status, stage, reason) {
     super('Provider unavailable');
     this.status = status;
+    this.reason = reason;
     this.diagnostic = [stage, status, reason].join('/');
   }
 }
@@ -56,6 +58,7 @@ function stageOf(url) {
   if (hostname === 'openidconnect.googleapis.com') return 'google-identity';
   if (hostname === 'graph.microsoft.com')
     return pathname.endsWith('/me') ? 'microsoft-identity' : 'microsoft-availability';
+  if (hostname === 'api.stripe.com') return 'stripe';
   if (isApple(hostname)) return 'apple-availability';
   if (hostname === 'www.googleapis.com' && pathname.endsWith('/freeBusy'))
     return 'google-availability';

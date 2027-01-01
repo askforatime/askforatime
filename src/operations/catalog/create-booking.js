@@ -15,7 +15,7 @@ export class CreateBooking extends Operation {
     return true;
   }
   get description() {
-    return 'Asks for an offered time on behalf of a guest. Use it once the person has chosen a time and given the guest’s email address. It emails the guest, who confirms before anything reaches the calendar, unless the owner’s pass is sent or their rules say otherwise. Safe to repeat with the same offer and input.';
+    return 'Asks for an offered time on behalf of a guest. Use it once the person has chosen a time and given the guest’s email address. It emails the guest, who confirms before anything reaches the calendar, unless the owner’s pass is sent or their rules say otherwise. A meeting with a price is confirmed by paying for it, which the guest does from that email. Safe to repeat with the same offer and input.';
   }
   get kind() {
     return Kind.Command;
@@ -53,7 +53,7 @@ export class CreateBooking extends Operation {
       Field.text('pass')
         .max(400)
         .describe(
-          'A pass the owner issued for guest_email. Books directly, without the confirmation email.',
+          'A pass the owner issued for guest_email. Books directly, without the confirmation email. It doesn’t pay for a meeting that has a price.',
         ),
     ];
   }

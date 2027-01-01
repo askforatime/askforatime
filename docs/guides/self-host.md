@@ -151,6 +151,7 @@ applies them. On Cloudflare, add them under your Worker's **Settings > Variables
 | `JOIN_URL`                                       | Where "Get your own link" at the foot of your pages leads. Nothing is shown without it                                             |
 | `THEME`                                          | `plain` leaves Tim and his colours off the pages and emails                                                                        |
 | `MOVED_TO`                                       | Another booking link. Your pages send guests there, and manage links keep working                                                  |
+| `STRIPE_SECRET_KEY`                              | Your Stripe key, to [charge for a meeting](#charge-for-a-meeting)                                                                  |
 | `POLICY_JSON`                                    | Replaces the hours on the setup page. See below                                                                                    |
 | `PUBLIC_ORIGIN`                                  | Your link, with no trailing slash. Needed only on a server without Docker                                                          |
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | Your Microsoft app, to check Outlook calendars                                                                                     |
@@ -172,6 +173,8 @@ in `.env` wrap it in single quotes. Each event type becomes a page: `intro` is s
 | `daily_limit`                                   | The most meetings of a type in one day                                                            | `4`                                                 |
 | `step_minutes`                                  | How far apart the offered start times are                                                         | `30`                                                |
 | `reminder_minutes`                              | When the reminder email goes out. Short-notice bookings get it an hour before                     | `1440`                                              |
+| `price`                                         | What a guest pays to book it. See [Charge for a meeting](#charge-for-a-meeting)                   | `"150 USD"`                                         |
+| `refund_notice_minutes`                         | How long before a paid meeting a guest can still cancel for a full refund                         | `1440`                                              |
 | `event_types`                                   | Your meetings, by page name: `minutes`, `title`, an optional `description`, and any setting above | `"intro": { "minutes": 30, "title": "Intro call" }` |
 | `bookings.web`                                  | `direct` books at once. `confirm` asks people to confirm by email first                           | `"direct"`                                          |
 | `bookings.agents`                               | The same for AI assistants, plus `off` to turn them away                                          | `"confirm"`                                         |
@@ -179,6 +182,39 @@ in `.env` wrap it in single quotes. Each event type becomes a page: `intro` is s
 | `bookings.hold_minutes`, `bookings.max_holds`   | How long an unconfirmed booking holds its time, and how many may wait at once                     | `120`, `6`                                          |
 
 Settings under `defaults` apply to every event type unless the event type sets its own.
+
+## Charge for a meeting
+
+Put a price on a meeting and the guest pays before it reaches your calendar. The money goes straight
+to your own Stripe account. Ask for a time takes no part of it and never sees a card.
+
+1. In Stripe, open **Developers > API keys** and create a **restricted key** that can write
+   **Checkout Sessions** and **Refunds**. Leave everything else at **None**. Start with a key from a
+   Stripe sandbox, so you can pay with the test card `4242 4242 4242 4242`.
+2. Add the key as the [setting](#settings) `STRIPE_SECRET_KEY`. On Cloudflare, make it a secret.
+3. Add a `price` to an event type in your [policy](#more-control-over-hours-and-meetings). The setup
+   page can't set prices yet, so this needs `POLICY_JSON`:
+
+   ```json
+   "advice": { "minutes": 60, "title": "Advice call", "price": "150 USD" }
+   ```
+
+Add the key first: a price without one stops your booking pages, rather than giving the meeting away. You
+can charge in USD, EUR, GBP, CAD, AUD, NZD, CHF, SEK, NOK, DKK, SGD, HKD, MXN, BRL, PLN or JPY.
+
+- **On your pages**, the button says what the meeting costs and leads to Stripe's page. The time is
+  held for 35 minutes while the guest pays, and opens up again if they don't.
+- **From an assistant or Slack**, Tim holds the time and emails the guest a link to pay. The
+  assistant is told the price but never gets the payment page. A pass doesn't waive the price.
+- **Moving a paid meeting is free.**
+- **Cancelling refunds the guest in full** until a day before the meeting. Change that with
+  `refund_notice_minutes`. When you cancel it yourself, with your owner key, the guest always gets
+  the money back. If the time is taken while the guest is paying, Tim refunds them and emails them.
+
+Stripe keeps its processing fee when you refund. Guests pay by card, Apple Pay or Google Pay. Tax on
+what you charge is yours to work out: Tim adds none. Deleting the meeting in Google Calendar doesn't
+refund anyone, so cancel it through your assistant instead. There is no webhook to set up, because
+Tim asks Stripe whether the guest has paid.
 
 ## When something goes wrong
 

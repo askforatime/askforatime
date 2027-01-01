@@ -7,6 +7,7 @@ export const SCENES = {
   confirmed: { mood: 'booked', say: 'You’re booked!' },
   rescheduled: { mood: 'found', say: 'Here’s your new time!' },
   cancelled: { mood: 'asking', say: 'All done. It’s off the calendar.' },
+  refunded: { mood: 'gone', say: 'Sorry, that time is gone.' },
   unreadable: { mood: 'gone', say: 'I’ve lost sight of a calendar.' },
   reminder: { mood: 'asking', say: 'Your meeting is coming up!' },
 };

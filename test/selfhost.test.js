@@ -259,6 +259,25 @@ test('POLICY_JSON replaces the hours on the page', async (t) => {
   assert.match((await call('/setup')).text, /come from <code>POLICY_JSON/);
 });
 
+test('a price in POLICY_JSON is charged with the Stripe key from the settings', async (t) => {
+  const policy = {
+    owner_zone: 'UTC',
+    defaults: {
+      weekly_hours: { mon: [['09:00', '10:00']] },
+      horizon_days: 30,
+      notice_minutes: 0,
+      buffer_before_minutes: 0,
+      buffer_after_minutes: 0,
+    },
+    event_types: { advice: { minutes: 30, step_minutes: 30, price: '150 USD' } },
+  };
+  const env = { POLICY_JSON: JSON.stringify(policy), STRIPE_SECRET_KEY: 'rk_test_1' };
+  const { call, setUp, service } = link(t, { env });
+  await setUp();
+  assert.match((await call('/advice')).text, /\$150/);
+  assert.ok((await service.app()).engine.provider.stripe);
+});
+
 test('a link moves when its owner opens the setup page at a new address', async (t) => {
   const { call, setUp, service } = link(t);
   await setUp();

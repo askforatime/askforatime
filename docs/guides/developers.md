@@ -44,7 +44,8 @@ only. To set it up in an app, see [Connect your assistant](connect-assistants.md
 | `passes.issue`        | `passes_issue`        | the owner                     | Let one guest's assistant book without the confirmation email                                            |
 | `invites.create`      | `invites_create`      | the owner                     | One link that offers only the times you chose; `availability.list` with `invite` lists them              |
 
-`bookings.confirm` is the guest's step on the web and appears on no other surface.
+`bookings.confirm` is the guest's step on the web and appears on no other surface. `bookings.pay` is the guest's step on the web
+too, for a [meeting that costs money](#a-meeting-with-a-price).
 
 ## Book a time, start to finish
 
@@ -109,6 +110,27 @@ Sending the same request again with the same offer is safe: it doesn't book twic
 
 Tell your person that the time is held, and that the meeting is booked once they confirm from Tim's
 email. Read `bookings.get` later to see whether they did.
+
+### A meeting with a price
+
+Some meetings cost money. `service.describe` and `availability.list` then give a `price`, such as
+`$150`, so tell your person before you ask for a time. The booking comes back held, as always, with
+a `payment`:
+
+```json
+"payment": {
+  "status": "due",
+  "price": "$150",
+  "amount": 15000,
+  "currency": "USD",
+  "refundable_until": "2026-12-13T15:00:00.000Z"
+}
+```
+
+The guest confirms by paying, from the link in Tim's email. An agent never gets the payment page,
+and a pass doesn't waive the price. `status` is then `paid`, and after a cancellation
+`refund_pending` or `refunded`. Cancelling after `refundable_until` doesn't give the money back, so
+say so before you cancel. Moving a paid meeting is free.
 
 ## Who decides
 

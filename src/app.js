@@ -5,6 +5,7 @@ import { RemoteError } from './core/providers.js';
 import { Actor } from './operations/actor.js';
 import { OperationRegistry } from './operations/registry.js';
 import { OperationRunner } from './operations/runner.js';
+import { BookingPresenter } from './operations/catalog/booking-presenter.js';
 import { OPERATIONS } from './operations/catalog/index.js';
 import { mailArt } from './mail/art.js';
 import { Pages } from './surfaces/pages.js';
@@ -35,7 +36,14 @@ export class BookingApp {
       parts = { engine: this.engine, env, brand, registry, runner };
     this.registry = registry;
     this.runner = runner;
-    this.pages = new Pages(brand, env.THEME, env.PUBLIC_ORIGIN);
+    // Paying is a confirmation that no operation sees arrive, so observers are told of it here.
+    this.engine.onPaid = (row) =>
+      runner.notify({
+        operation: registry.get('bookings.confirm'),
+        result: new BookingPresenter(this.engine).present(row),
+        actor: Actor.web(),
+      });
+    this.pages = new Pages(brand, env.THEME, env.PUBLIC_ORIGIN, () => this.engine.now());
     this.human = new HumanSurface({ ...parts, pages: this.pages });
     ({ surfaces: this.machine, discovery: this.discovery } = enabledSurfaces(
       { ...parts, options },

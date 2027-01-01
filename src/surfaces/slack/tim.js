@@ -45,7 +45,8 @@ const meeting = (type) =>
   '*' +
   esc(type.title) +
   '*' +
-  (type.title.includes(type.minutes + '-minute') ? '' : ' (' + type.minutes + ' min)');
+  (type.title.includes(type.minutes + '-minute') ? '' : ' (' + type.minutes + ' min)') +
+  (type.price ? ' for ' + type.price.text : '');
 // Tim's face as a custom emoji (SLACK_TIM_EMOJI, such as :tim:), or nothing: the app icon is Tim.
 const lead = (face) => (face ? face + ' ' : '');
 
@@ -76,7 +77,8 @@ export const Tim = {
       context(
         'Shown in ' +
           esc(zone.replaceAll('_', ' ')) +
-          ' time. One click and I’ll book it.' +
+          ' time. One click and I’ll ' +
+          (type.price ? 'hold it while you pay.' : 'book it.') +
           (others.length
             ? ' Other meetings: ' + others.map((t) => '`' + t.slug + '`').join(', ') + '.'
             : ''),
@@ -128,7 +130,9 @@ export const Tim = {
             who(member, result.guest_email) +
             ' and ' +
             esc(owner) +
-            '. Check your email to confirm it, and I’ll put it on the calendar.',
+            '. Check your email to ' +
+            (result.payment ? 'pay for' : 'confirm') +
+            ' it, and I’ll put it on the calendar.',
         ),
       ]);
     return message('Booked!', [
@@ -267,14 +271,16 @@ export const Tim = {
           esc(owner) +
           ' for you, ' +
           slackTime(result.start) +
-          '. Nothing is on the calendar until you say yes. I’ll hold it until ' +
+          '. Nothing is on the calendar until you ' +
+          (result.payment ? 'pay' : 'say yes') +
+          '. I’ll hold it until ' +
           slackTime(result.confirm_by) +
           '.',
       ),
       {
         type: 'actions',
         elements: [
-          button('Review and confirm', {
+          button(result.payment ? 'Review and pay' : 'Review and confirm', {
             action_id: 'open_manage',
             url: result.manage_url,
             style: 'primary',

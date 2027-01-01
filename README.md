@@ -31,6 +31,7 @@ runs the same operations and only translates its own request and response.
 | `bookings.reschedule` | write       | holder of the booking token | Move to another offered time                                                          |
 | `bookings.cancel`     | destructive | holder of the booking token | Cancel, or decline a pending request                                                  |
 | `bookings.confirm`    | write       | the guest, web only         | Agree to a booking an agent asked for                                                 |
+| `bookings.pay`        | write       | the guest, web only         | Pay for a held booking that costs money, which confirms it                            |
 | `bookings.list`       | read        | owner                       | Upcoming bookings and the channel each came through                                   |
 | `passes.issue`        | write       | owner                       | Let one guest's agent book without the confirmation email                             |
 | `invites.create`      | write       | owner                       | One link that offers only the times the owner chose                                   |

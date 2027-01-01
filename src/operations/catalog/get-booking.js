@@ -20,7 +20,7 @@ export class GetBooking extends Operation {
     return BOOKING;
   }
   async handle({ booking }) {
-    return booking;
+    return this.engine.current(booking);
   }
   present(row) {
     return new BookingPresenter(this.engine).present(row);

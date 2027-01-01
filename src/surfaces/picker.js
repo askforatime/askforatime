@@ -145,7 +145,7 @@ export function pickerForm({ path, offer, action, strip, open, minutes, zone, de
   const { css, panels } = dayPanels({ strip, open, minutes, zone });
   return {
     css,
-    form: markup`<form method="post" action="${path}" class="picker"><input type="hidden" name="offer" value="${offer}"><input type="hidden" name="action" value="${action}">${strip}${panels}<div class="details"><p class="when" aria-live="polite"></p>${details}<button data-verb="${button.verb}">${button.label}</button></div></form><script src="/picker.js" defer></script>`,
+    form: markup`<form method="post" action="${path}" class="picker"><input type="hidden" name="offer" value="${offer}"><input type="hidden" name="action" value="${action}">${strip}${panels}<div class="details"><p class="when" aria-live="polite"></p>${details}<button data-verb="${button.verb}">${button.label}</button>${button.note && markup`<p class="fine">${button.note}</p>`}</div></form><script src="/picker.js" defer></script>`,
   };
 }
 

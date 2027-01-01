@@ -1,3 +1,5 @@
+import { Payment, refundableUntil, termsNow } from '../core/payments.js';
+import { Price, refundTerms } from '../core/price.js';
 import { FONTS } from './fonts.js';
 import { style as timStyle } from './page-style.js';
 import { face, tim } from './tim.js';
@@ -25,6 +27,11 @@ const headers = {
   'X-Content-Type-Options': 'nosniff',
   'X-Robots-Tag': 'noindex',
 };
+/** Browsers check where a form leads through its redirects, so a page that pays names Stripe. */
+const payingPolicy = headers['Content-Security-Policy'].replace(
+  "form-action 'self'",
+  "form-action 'self' https://checkout.stripe.com",
+);
 function timeFormat(zone) {
   return new Intl.DateTimeFormat('en-US', {
     timeZone: zone,
@@ -68,9 +75,10 @@ const plainStyle =
  */
 export class Pages {
   /** `origin` is where the pages are served, for the addresses in a link preview. */
-  constructor(brand, theme = 'tim', origin) {
+  constructor(brand, theme = 'tim', origin, clock = Date.now) {
     this.brand = brand;
     this.origin = origin;
+    this.now = clock;
     this.branded = theme !== 'plain';
   }
   /** Markup only the branded pages show. */
@@ -128,12 +136,13 @@ export class Pages {
    * `preview` is what a chat app shows for a link to it (see previewTags).
    * `beside` draws a smaller Tim next to his line, to leave room for the page's own work, and
    * `back` (`{ href, label }`) does too, under a link to the page above. `css` is the page's own.
+   * `pays` lets its forms lead to Stripe's payment page.
    */
   page(
     title,
     body,
     status = 200,
-    { mood = 'asking', say, refresh, preview, back, beside, css = '' } = {},
+    { mood = 'asking', say, refresh, preview, back, beside, css = '', pays } = {},
   ) {
     const { owner, privacyUrl, joinUrl } = this.brand;
     const privacy = privacyUrl ? link(privacyUrl, 'Booking privacy') : '';
@@ -156,7 +165,10 @@ export class Pages {
     return new Response(
       markup`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${refresh && markup`<meta http-equiv="refresh" content="${refresh}">`}<title>${tab}</title>${this.previewTags(tab, preview)}<style>${style}</style><main>${main}</main></html>`
         .text,
-      { status, headers },
+      {
+        status,
+        headers: { ...headers, ...(pays && { 'Content-Security-Policy': payingPolicy }) },
+      },
     );
   }
   /** The brand fonts, served from the Worker so no font host sees a guest's request. */
@@ -187,7 +199,7 @@ export class Pages {
    */
   listPage(list) {
     const { minutes, slots, zone, path, week, lastWeek, offer, detectZone } = list,
-      { from, current, invited } = list,
+      { from, current, invited, price, refundNotice } = list,
       managed = current !== undefined,
       open = byDay(slots, zone);
     const pageOf = (to) =>
@@ -211,7 +223,13 @@ export class Pages {
           minutes,
           zone,
           details: !managed && guestFields,
-          button: { label: target, verb: managed ? 'Move to' : 'Book' },
+          button: price
+            ? {
+                label: 'Pay ' + price.text + ' and book',
+                verb: 'Pay ' + price.text + ' for',
+                note: 'You pay on Stripe’s page. ' + refundTerms(refundNotice),
+              }
+            : { label: target, verb: managed ? 'Move to' : 'Book' },
         })
       : {
           css: '',
@@ -222,7 +240,7 @@ export class Pages {
     const { owner, firstName } = this.brand;
     const back = { href: path, label: 'Back to booking' };
     return this.page(
-      target + ' · ' + minutes + ' minutes',
+      target + ' · ' + minutes + ' minutes' + (price ? ' · ' + price.text : ''),
       markup`${managed && markup`<p>You're booked for ${timeFormat(zone).format(current)}.</p>`}${invited && markup`<p>${link(invited.page, 'See all of ' + owner + "'s open times")}</p>`}${zoneLine({ zone, week, managed })}${form}${detectZone && markup`<script src="/timezone.js" defer></script>`}${managed && !this.branded && markup`<hr>${link(back.href, back.label)}`}`,
       200,
       {
@@ -231,6 +249,7 @@ export class Pages {
         beside: true,
         back: managed && back,
         css: pickerStyle + css,
+        pays: !!price,
         preview: managed ? undefined : this.bookingPreview(path, { minutes, slots, zone, invited }),
       },
     );
@@ -241,29 +260,74 @@ export class Pages {
     if (!found) return who + ' is booked up this week.';
     return managed ? "Let's find you a new time." : 'I found some times with ' + who + '.';
   }
+  /** What happened to the money of a booking that is off, or nothing when none was taken. */
+  refundLine(row) {
+    const price = Price.of(row)?.text;
+    if (row.payment === Payment.Refunding || row.payment === Payment.Refunded)
+      return markup`<p>Your ${price} is on its way back. Banks usually take 5 to 10 days to show it.</p>`;
+    return (
+      row.payment === Payment.Paid &&
+      markup`<p>It was too late for a refund, so your ${price} was not returned.</p>`
+    );
+  }
+  /** What a guest who paid gets back if they cancel now. */
+  paidLine(row, zone) {
+    if (row.payment !== Payment.Paid) return '';
+    const until = refundableUntil(row),
+      paid = 'You paid ' + Price.of(row).text + '. ';
+    return markup`<p class="fine">${paid}${
+      until >= this.now()
+        ? 'Cancel by ' + timeFormat(zone).format(until) + ' for a full refund.'
+        : 'It’s too late for a refund if you cancel.'
+    }</p>`;
+  }
+  /** A held booking its guest confirms by paying for it. */
+  payment(row, path, zone) {
+    const price = Price.of(row).text,
+      asker = row.agent ? 'An assistant (' + row.agent + ')' : 'An assistant',
+      until = new Intl.DateTimeFormat('en-US', {
+        timeZone: zone,
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZoneName: 'short',
+      }).format(row.expires),
+      terms = termsNow(row, this.now());
+    return this.page(
+      'Pay for your ' + row.minutes + '-minute meeting',
+      markup`<p>${row.channel !== 'web' && asker + ' asked for this time for you. '}Nothing is scheduled until you pay. The time is held until ${until}.</p><p class="when">${timeFormat(zone).format(row.start)}</p><form method="post" action="${path}"><input type="hidden" name="action" value="pay"><button>Pay ${price} and book</button></form><p class="fine">You pay on Stripe’s page. ${terms}</p><form method="post" action="${path}"><input type="hidden" name="action" value="cancel"><button class="quiet">${row.channel === 'web' ? 'Never mind' : 'Decline'}</button></form>`,
+      200,
+      {
+        mood: 'asking',
+        say:
+          row.channel === 'web' ? 'I’m holding this time for you.' : 'Is this time good for you?',
+        pays: true,
+      },
+    );
+  }
   management(row, path, zone, slug) {
     if (row.state === 'cancelled')
       return this.page(
         'Booking canceled',
-        markup`<p>This meeting has been removed from the calendar.</p>`,
+        markup`<p>This meeting has been removed from the calendar.</p>${this.refundLine(row)}`,
         200,
         { mood: 'asking', say: "All done. It's off the calendar." },
       );
     if (row.state === 'conflict')
       return this.page(
         'This time is no longer available',
-        link('/' + slug, 'Choose another time'),
+        markup`${this.refundLine(row)}${link('/' + slug, 'Choose another time')}`,
         409,
         { mood: 'gone', say: 'Oh no, someone just took that time.' },
       );
     if (row.state === 'expired')
       return this.page(
         'This request was not confirmed in time',
-        markup`<p>The time was released.</p>${link('/' + slug, 'Choose a time')}`,
+        markup`<p>The time was released.</p>${this.refundLine(row)}${link('/' + slug, 'Choose a time')}`,
         410,
         { mood: 'gone', say: 'That request ran out of time.' },
       );
     const when = timeFormat(zone).format(row.start);
+    if (row.state === 'held' && row.payment) return this.payment(row, path, zone);
     if (row.state === 'held') {
       const asker = row.agent ? 'An assistant (' + row.agent + ')' : 'An assistant';
       return this.page(
@@ -286,7 +350,7 @@ export class Pages {
     );
     return this.page(
       'Your ' + row.minutes + '-minute meeting',
-      markup`<p class="when">${when}</p>${aside}<p>${link(row.meet, 'Join Google Meet')}</p><p>${link(path + '?reschedule=1', 'Reschedule')}</p><form method="post" action="${path}"><input type="hidden" name="action" value="cancel"><button class="quiet">Cancel this booking</button></form>`,
+      markup`<p class="when">${when}</p>${aside}${this.paidLine(row, zone)}<p>${link(row.meet, 'Join Google Meet')}</p><p>${link(path + '?reschedule=1', 'Reschedule')}</p><form method="post" action="${path}"><input type="hidden" name="action" value="cancel"><button class="quiet">Cancel this booking</button></form>`,
       200,
       { mood: 'booked', say: "You're booked!" },
     );

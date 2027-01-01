@@ -7,6 +7,7 @@ import { sendThroughGmail } from './providers/gmail.js';
 import { GoogleCalendar } from './providers/google-calendar.js';
 import { carriesInvitation, composeMessage } from './providers/mail.js';
 import { ResendMail } from './providers/resend.js';
+import { StripePayments } from './providers/stripe.js';
 
 export { RemoteError } from './providers/remote.js';
 
@@ -17,8 +18,10 @@ export { RemoteError } from './providers/remote.js';
  * `MAIL_PROVIDER=resend` booking mail goes through Resend (`RESEND_API_KEY`, `MAIL_FROM`)
  * instead of the organizer's Gmail, as the hosted service does.
  *
- * The engine relies on: busy, get, create, discardable, discard, check, invite, move, cancel
- * and mail. test/support.js has an in-memory stand-in with the same shape.
+ * A meeting with a price needs `STRIPE_SECRET_KEY`, the key of the owner's own Stripe account.
+ *
+ * The engine relies on: busy, get, create, discardable, discard, check, invite, move, cancel,
+ * mail, and for paid meetings openPayment, payment, closePayment and refundPayment. test/support.js has an in-memory stand-in with the same shape.
  */
 export class Providers {
   constructor(env, sql, keypair, { onCalendarsRead } = {}) {
@@ -26,6 +29,10 @@ export class Providers {
     this.owner.outlook ??= [];
     this.brand = new Branding(env);
     this.destination = this.owner.destination;
+    const types = new EventTypes(JSON.parse(env.POLICY_JSON));
+    if (env.STRIPE_SECRET_KEY) this.stripe = new StripePayments(env.STRIPE_SECRET_KEY, this.brand);
+    else if (types.all().some((type) => type.price))
+      throw Error('A meeting with a price needs STRIPE_SECRET_KEY');
     const writers = this.owner.google.filter((g) =>
       g.calendars.some((c) => lower(c.calendar_id) === lower(this.destination)),
     );
@@ -34,12 +41,7 @@ export class Providers {
     this.grants = new OAuthGrants(env, sql, keypair);
     // The parts ask for tokens through this.token, so a test can stand in for every grant.
     const tokens = { token: (provider, account) => this.token(provider, account) };
-    this.availability = new Availability(
-      this.owner,
-      tokens,
-      new EventTypes(JSON.parse(env.POLICY_JSON)).zone,
-      onCalendarsRead,
-    );
+    this.availability = new Availability(this.owner, tokens, types.zone, onCalendarsRead);
     this.calendar = new GoogleCalendar({
       destination: this.destination,
       writer: this.writer,
@@ -83,6 +85,23 @@ export class Providers {
   }
   cancel(row, event, manage) {
     return this.calendar.cancel(row, event, manage);
+  }
+  /** The booking's payment, from the owner's Stripe account. */
+  get payments() {
+    if (!this.stripe) throw Error('Missing STRIPE_SECRET_KEY');
+    return this.stripe;
+  }
+  openPayment(row, manage) {
+    return this.payments.open(row, manage);
+  }
+  payment(row) {
+    return this.payments.read(row);
+  }
+  closePayment(row) {
+    return this.payments.close(row);
+  }
+  refundPayment(row) {
+    return this.payments.refund(row);
   }
   /** Sends one mail about a booking, from Gmail or Resend, and returns the message id. */
   async mail(row, kind, event, url) {

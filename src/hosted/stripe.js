@@ -1,18 +1,6 @@
 import { bytes } from '../core/crypto.js';
 import { request } from '../core/providers/remote.js';
-
-const API = 'https://api.stripe.com/v1';
-
-/** Stripe's nested form fields, such as line_items[0][price], from a plain object. */
-export function form(fields, prefix = '', out = new URLSearchParams()) {
-  for (const [key, value] of Object.entries(fields)) {
-    const name = prefix ? prefix + '[' + key + ']' : key;
-    if (value === undefined) continue;
-    if (value !== null && typeof value === 'object') form(value, name, out);
-    else out.append(name, String(value));
-  }
-  return out;
-}
+import { STRIPE_API, form } from '../core/providers/stripe.js';
 
 /**
  * Billing through Stripe's hosted pages, so no card ever reaches the service. A plan is a
@@ -45,7 +33,7 @@ export class Billing {
     this.origin = origin;
   }
   call(path, fields, method = 'POST') {
-    return request(API + path, {
+    return request(STRIPE_API + path, {
       method,
       token: this.secretKey,
       body: fields && form(fields),

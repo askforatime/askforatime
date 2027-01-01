@@ -1,3 +1,5 @@
+import { Payment, termsNow } from '../core/payments.js';
+import { Price } from '../core/price.js';
 import { SCENES } from './scenes.js';
 
 /**
@@ -65,6 +67,22 @@ const WORDS = {
       note: () => '',
     },
   },
+  /** Paid for, but the time couldn't be booked. */
+  refunded: {
+    status: 'Refunded',
+    action: 'Find another time',
+    tim: {
+      lead: (f) =>
+        'I couldn’t book this time after all, so your ' + f.price + ' is on its way back.',
+      note: () => 'Banks usually take 5 to 10 days to show it. I’m happy to look for another time.',
+    },
+    plain: {
+      heading: 'Your payment is refunded',
+      lead: (f) =>
+        'This time could no longer be booked, so your ' + f.price + ' is on its way back.',
+      note: () => 'Banks usually take 5 to 10 days to show it.',
+    },
+  },
   reminder: {
     status: 'Reminder',
     tim: {
@@ -78,6 +96,31 @@ const WORDS = {
     },
   },
 };
+
+/** What a letter about a paid meeting adds or says instead, on top of the words above. */
+function aboutMoney(kind, row, facts, now) {
+  const { price } = facts;
+  if (kind === 'confirm' && [Payment.Due, Payment.Open].includes(row.payment))
+    return {
+      status: 'Pay to confirm',
+      action: 'Review and pay',
+      lead:
+        facts.asker +
+        ' asked for this time for you. It costs ' +
+        price +
+        ', and nothing is on the calendar until you pay. ' +
+        termsNow(row, now),
+    };
+  if (kind === 'confirmed' && row.payment === Payment.Paid)
+    return { more: ' Your ' + price + ' is paid. ' + termsNow(row, now) };
+  if (kind === 'cancelled' && [Payment.Refunding, Payment.Refunded].includes(row.payment))
+    return {
+      more: ' Your ' + price + ' is on its way back. Banks usually take 5 to 10 days to show it.',
+    };
+  if (kind === 'cancelled' && row.payment === Payment.Paid)
+    return { more: ' It was too late for a refund, so your ' + price + ' was not returned.' };
+  return {};
+}
 
 /** Intl puts narrow and thin spaces in times, which some mail clients draw as boxes. */
 const spaced = (text) => text.replace(/[\u2009\u202f]/g, ' ');
@@ -114,7 +157,7 @@ function moment(row, f) {
 }
 
 /** Everything one email says, before it is drawn. `url` is the guest's manage link. */
-export function letter(row, kind, url, brand) {
+export function letter(row, kind, url, brand, now = Date.now()) {
   const words = WORDS[kind],
     voice = brand.branded ? words.tim : words.plain,
     f = formatter(row.guest_zone || brand.zone),
@@ -123,27 +166,32 @@ export function letter(row, kind, url, brand) {
     asker: row.agent ? 'An assistant (' + row.agent + ')' : 'An assistant',
     until:
       row.expires && f.text(row.expires, { weekday: 'long' }) + ' at ' + f.text(row.expires, CLOCK),
+    price: Price.of(row)?.text,
   };
+  const money = aboutMoney(kind, row, facts, now),
+    status = money.status ?? words.status,
+    lead = (money.lead ?? voice.lead(facts)) + (money.more ?? '');
   const heading = brand.branded ? SCENES[kind].say : voice.heading;
   const book = new URL('/', url).href;
   return {
     kind,
-    status: words.status,
-    subject: words.status + ': ' + brand.title + ' on ' + when.short,
+    status,
+    subject: status + ': ' + brand.title + ' on ' + when.short,
     // The line an inbox shows after the subject, which already has the time.
-    preview: voice.lead(facts),
+    preview: lead,
     heading,
     title: brand.title,
     owner: brand.owner,
     when: { ...when, minutes: row.minutes + ' minutes' },
-    lead: voice.lead(facts),
+    lead,
     note: voice.note(facts),
     action: {
-      confirm: { label: words.action, href: url },
+      confirm: { label: money.action ?? words.action, href: url },
+      refunded: { label: words.action, href: book },
       cancelled: { label: words.action, href: book },
     }[kind] ?? { label: 'Join Google Meet', href: row.meet },
     // The confirm email's button already opens the manage page, and a canceled booking has none.
-    manage: ['confirm', 'cancelled'].includes(kind)
+    manage: ['confirm', 'cancelled', 'refunded'].includes(kind)
       ? null
       : { label: 'Reschedule or cancel', href: url },
   };

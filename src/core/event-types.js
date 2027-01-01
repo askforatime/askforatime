@@ -1,3 +1,4 @@
+import { Price } from './price.js';
 import { minutesOf, policyFor } from './schedule.js';
 
 const RESERVED = new Set([
@@ -21,9 +22,14 @@ const SCHEDULE_FIELDS = [
   'buffer_after_minutes',
   'daily_limit',
   'reminder_minutes',
+  'price',
+  'refund_notice_minutes',
 ];
 
-/** One bookable meeting: its length, its route and its scheduling rules. */
+/** How long before a paid meeting a guest can still cancel for a refund, unless the owner says. */
+const REFUND_NOTICE = 1440;
+
+/** One bookable meeting: its length, its route, its scheduling rules and what it costs, if anything. */
 export class EventType {
   constructor(key, slug, policy) {
     this.key = key;
@@ -32,6 +38,10 @@ export class EventType {
     this.minutes = minutesOf(policy, key);
     this.title = policy.title || this.minutes + '-minute meeting';
     this.description = policy.description || '';
+    this.price = Price.read(policy.price);
+    this.refundNotice = policy.refund_notice_minutes ?? REFUND_NOTICE;
+    if (!Number.isSafeInteger(this.refundNotice) || this.refundNotice < 0)
+      throw Error('Invalid refund_notice_minutes');
   }
   /** What a booking row stores: nothing for a legacy length-keyed type, else the slug. */
   get stored() {
