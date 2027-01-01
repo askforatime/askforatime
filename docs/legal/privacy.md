@@ -12,8 +12,8 @@ owners who have a link, the guests who book with them, and anyone who joins our 
 
 Ask for a time is run by Novak Web Solutions, LLC ("NWS", "we", "us").
 
-If you run Ask for a time yourself from the open-source template, your copy runs in your own
-Cloudflare account and we never see its data. This policy does not apply to it.
+If you run Ask for a time yourself from the open-source template, your copy runs on your own
+server or Cloudflare account and we never see its data. This policy does not apply to it.
 
 The short version: Tim looks for when you are busy, and never keeps or shares what your meetings
 are about. He

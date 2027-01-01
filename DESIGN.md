@@ -16,6 +16,11 @@ this file in the same pull request and say why.
   my.askforatime.com. Calendars have a page of their own under it, because an owner may juggle
   twenty: one line per account, switches that save themselves, and one way to add another. Guests still see only the slot picker and the manage link, and an owner's
   booking service is the same code a self-hoster runs.
+- **So does a self-hosted link, for its owner only.** `/setup` on the link is the calendar consent
+  screen, grown to hold what consent needs: the owner's own Google app, their sign-in, hours and
+  calendars. It is the hosted account page's own code without names or billing, so the two can't
+  drift apart. Nobody claims a link without its setup code, and after that only the Google account
+  it was set up with gets in. A deployment run from files has no such page.
 - **The phone apps bend it the same way, for owners only.** An owner's app has three screens of
   its own: Home (what's next and the times to offer), a booking, and Settings. Its settings are
   the account page's own record, read and written through `/app/` on the account host, so the web
@@ -40,8 +45,9 @@ this file in the same pull request and say why.
   assistant address, which is listed in those directories.
 - **When in doubt, the guest gets their money back.** If the time is gone by the time they have paid,
   or the owner calls it off, the refund is full and nobody has to ask for it.
-- **It is free to run yourself.** The template deploys to one owner's Cloudflare account with no
-  other service. The hosted layer stays thin and flat-priced.
+- **It is free to run yourself, where you like.** The same code runs on a server of the owner's own,
+  as one Node process with one SQLite file, and in their Cloudflare account, with no other service.
+  Neither is a lesser version: a feature that works on one works on the other. The hosted layer stays thin and flat-priced.
 - **The hosted layer asks for as little as it can.** It requests no Gmail scope: booking mail goes
   through Resend from the service's own domain, and replies go to the owner. Its only sensitive
   Google scope is `calendar.events.owned`, and only the account bookings go to is asked for it.

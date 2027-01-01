@@ -7,11 +7,12 @@ confirms.
 - **See it:** [askforatime.com](https://askforatime.com)
 - **Connect Claude, ChatGPT, Cursor or another MCP app:** add `https://mcp.askforatime.com/mcp`, then
   follow [Connect your assistant](https://askforatime.com/guides/connect-assistants/)
-- **Run it yourself, free:** [the setup guide](https://askforatime.com/guides/self-host/), about 45 minutes
+- **Run it yourself, free:** [the setup guide](https://askforatime.com/guides/self-host/), on your server or on Cloudflare
 - **Build on it:** [the developer reference](https://askforatime.com/guides/developers/)
 - **Ask something:** [questions, answered](https://askforatime.com/guides/questions/) or [support](https://askforatime.com/support/)
 
-It runs as one Cloudflare Worker with one SQLite-backed Durable Object, talks to Google Calendar,
+It runs on a server of your own as one container with one SQLite file, or as one Cloudflare Worker
+with one SQLite-backed Durable Object. It talks to Google Calendar,
 Gmail, Microsoft Graph and iCloud directly, and needs no other service. `src/hosted/` runs the same
 code for many owners at askforatime.com, and `apps/` holds the owner's iPhone and Android apps.
 
@@ -46,7 +47,7 @@ runs the same operations and only translates its own request and response.
 | CLI       | `node cli/askforatime.js <origin> <operation> --field value`                                                               | A client of REST; holds no logic. Reads `ASKFORATIME_OWNER_TOKEN` for owner operations                                                                                  |
 | Discovery | `/.well-known/ai-catalog.json`, `/.well-known/agent-card.json`, `/.well-known/poppy.json`, `/mcp/server-card`, `/llms.txt` | See [docs/decisions.md](docs/decisions.md)                                                                                                                              |
 
-A self-hosted copy has no account system. A guest's authority over a booking is the signed token in its
+A self-hosted copy has no account system for guests. A guest's authority over a booking is the signed token in its
 manage link. The owner's authority is `OWNER_TOKEN`, sent as a bearer token.
 
 ## Booking as an agent
@@ -93,25 +94,24 @@ conversation endpoint at `/poppy/conversations` (section 8 of the spec).
 
 ## Deploy your own
 
-The step-by-step walkthrough, with Google's console and troubleshooting, is
-[docs/guides/self-host.md](docs/guides/self-host.md). In short:
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/askforatime/askforatime)
 
-1. Copy `wrangler.jsonc`, set `name`, the route, `PUBLIC_ORIGIN`, `OWNER_NAME` and `MEETING_TITLE`.
-2. Write your policy from `policy.example.json`: event types, hours, limits, booking rules.
-3. Grant calendar access. Today this is a local step: `scripts/consent/owner_oauth.py` runs the
-   Google and Microsoft consent in your browser and keeps the grants in a private directory,
-   and `scripts/consent/prepare_secrets.py` turns them into a secrets file. An in-Worker
-   consent page is designed but not built; see "Not built yet".
-4. `wrangler secret bulk <file>` with these secrets, then `wrangler deploy`.
+Or on a server with Docker, with your domain pointed at it:
 
-| Secret               | Contents                                                                                                                                  |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `BOOKING_KEY`        | 32 random bytes, base64. Signs manage links and offers and encrypts stored grants. Never replace it: every issued link would stop working |
-| `OWNER_CONFIG_JSON`  | Calendars to check for conflicts and the one Google calendar that receives bookings. Outlook, Apple and subscribed calendars are optional |
-| `OAUTH_CLIENTS_JSON` | Google client ID and secret; Microsoft client and tenant ID if Outlook is used                                                            |
-| `OAUTH_GRANTS_JSON`  | The grants from step 3                                                                                                                    |
-| `POLICY_JSON`        | Your policy                                                                                                                               |
-| `OWNER_TOKEN`        | Optional. A long random string that unlocks the owner operations                                                                          |
+```sh
+git clone https://github.com/askforatime/askforatime.git && cd askforatime
+echo DOMAIN=book.example.com > .env
+docker compose up -d
+docker compose logs tim   # shows your setup page
+```
+
+Then open `/setup` on your link. Tim helps you make your own Google app, connects your calendar and
+asks for your hours. [The guide](docs/guides/self-host.md) covers both ways, updates, backups and
+every setting.
+
+A deployment can also be run from files alone, with `OWNER_CONFIG_JSON` and its companions as secrets.
+Everything set up before there was a setup page works that way, and still does: see
+[docs/self-host-files.md](docs/self-host-files.md).
 
 `TRIAL_ACCESS_TOKEN` and `TRIAL_GUEST` are optional. Together they put the whole host, machine
 surfaces included, behind a private trial in which bookings may invite only `TRIAL_GUEST`.
@@ -156,8 +156,6 @@ issued. To add a capability, add one class to `src/operations/catalog/` and list
 
 ## Not built yet
 
-- **Calendar consent in a self-hosted Worker.** Consent still runs on the owner's machine with the
-  scripts above. The hosted service has it on the web.
 - **An audit log** of operations by channel. Bookings record their channel and agent label only.
 - **Stored A2A tasks.** `tasks/get` answers "not found"; a caller reads the booking instead.
 

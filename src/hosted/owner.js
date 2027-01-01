@@ -1,12 +1,13 @@
 import { BookingApp } from '../app.js';
 import { Branding } from '../core/branding.js';
+import { deliver } from '../core/providers/resend.js';
 import { b64, bytes, keys, seal, unseal } from '../core/crypto.js';
 import { Refusal, refuseUnless } from '../core/refusal.js';
 import { Actor } from '../operations/actor.js';
 import { Pages } from '../surfaces/pages.js';
 import { Connections } from './connections.js';
 import { MAX_DEVICES, digest, newDevice, parseDeviceKey, sameText } from './devices.js';
-import { GoogleSignIn } from './google.js';
+import { GOOGLE_SCOPES, GoogleSignIn } from './google.js';
 import { Lookout } from './lookout.js';
 import { priceOf } from './payouts.js';
 
@@ -163,8 +164,38 @@ export class HostedOwner {
     if (text !== JSON.stringify(before))
       this.storage.sql.exec("INSERT OR REPLACE INTO hosted(key, value) VALUES('health', ?)", text);
   }
+  /** The BOOKING_KEY of this owner's link. */
+  bookingKey(owner) {
+    return ownerKey(this.env.HOSTED_KEY, owner);
+  }
   async keys(owner) {
-    return keys(await ownerKey(this.env.HOSTED_KEY, owner));
+    return keys(await this.bookingKey(owner));
+  }
+  /** The Google app that owners sign in to, and what the account bookings go to grants it. */
+  get googleClientId() {
+    return this.env.GOOGLE_CLIENT_ID;
+  }
+  get scopes() {
+    return GOOGLE_SCOPES;
+  }
+  /** Where the owner's own pages are, for the mail that leads to them. */
+  get consoleOrigin() {
+    return 'https://' + this.env.APP_HOST;
+  }
+  get calendarsAddress() {
+    return this.consoleOrigin + '/calendars';
+  }
+  /** Mails the owner themself. The same `key` is not sent twice. */
+  tellOwner(key, { subject, html, text }) {
+    const { env, record } = this;
+    return deliver(env.RESEND_API_KEY, key, {
+      from: 'Ask for a time <' + env.MAIL_FROM + '>',
+      to: [record.email],
+      ...(env.SUPPORT_EMAIL && { reply_to: env.SUPPORT_EMAIL }),
+      subject,
+      html,
+      text,
+    });
   }
   /**
    * Creates the owner on their first sign-in, or refreshes their Google grant on a later one.
@@ -307,7 +338,7 @@ export class HostedOwner {
         },
       }),
       OAUTH_GRANTS_JSON: JSON.stringify(grants),
-      BOOKING_KEY: await ownerKey(env.HOSTED_KEY, record.id),
+      BOOKING_KEY: await this.bookingKey(record.id),
       OWNER_TOKEN: record.ownerToken,
       SURFACES: 'api,mcp,a2a',
       THEME: 'tim',

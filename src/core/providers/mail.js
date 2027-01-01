@@ -82,6 +82,21 @@ export function invitationIcs(row, event, url, { brand, destination }) {
   return lines.map((l) => l.match(/.{1,72}/gu).join('\r\n ')).join('\r\n') + '\r\n';
 }
 
+/** The whole RFC 5322 message for a mail to the owner themself. `id` makes its Message-ID. */
+export function composeNotice({ address, id, subject, html, text }) {
+  return [
+    'From: ' + address,
+    'To: ' + address,
+    'Subject: ' + headerText(subject),
+    'Message-ID: <' + id + '@' + address.split('@')[1] + '>',
+    'MIME-Version: 1.0',
+    ...multipart('alternative', 'words-notice', [
+      part('text/plain', text),
+      part('text/html', html),
+    ]),
+  ].join('\r\n');
+}
+
 /**
  * The whole RFC 5322 message for one mail about a booking. An invitation (`confirmed`,
  * `rescheduled`) also carries the event as an .ics attachment; the caller verifies the event
