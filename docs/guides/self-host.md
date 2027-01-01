@@ -1,76 +1,88 @@
 ---
 title: Run Tim yourself
-search_title: Self-host a free, open-source booking page on Cloudflare
-description: Put Ask for a time, an open-source booking page, on your own Cloudflare account and your own domain, for free. Ten steps, about 45 minutes.
+search_title: Self-host a free, open-source booking page with Docker or on Cloudflare
+description: Run Ask for a time, an open-source booking page, on your own server with Docker or on your own Cloudflare account. Free, and you set it up in the browser.
 mood: found
 ---
 
 # Run Tim yourself
 
-Ask for a time is a free, open template. You deploy it to your own Cloudflare account, it books
-meetings on your own Google calendar, and your bookings never leave your account. The first
-setup takes about 45 minutes, most of it in Google's console. After that, updates are one command.
+Ask for a time is free and open source. Put it on your own server or your own Cloudflare account,
+then open your link and Tim walks you through the rest. Your bookings stay with you.
 
 > Rather not do the setup? [Let us host it](hosted.md) for $1.99 a month or $19.99 a year, after a $0.99 trial, plus tax.
 
-## What you need
+## Where should Tim live?
 
-| You need                                             | Why                                                                                    |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| A Cloudflare account                                 | Tim runs as one Worker with one Durable Object. The free plan is enough for one person |
-| A domain on Cloudflare, or a `workers.dev` address   | Your booking link, such as `book.yourname.com`                                         |
-| A Google account, Gmail or Workspace                 | Bookings land on this calendar, and guests get their emails from this address          |
-| Node.js 22.13 or later, Python 3.9 or later, and git | To run the tests, the calendar connection and `wrangler`                               |
+|                  | Your own server                                     | Cloudflare                                      |
+| ---------------- | --------------------------------------------------- | ----------------------------------------------- |
+| You need         | A Linux server with Docker, and a domain            | A free Cloudflare account. A domain is optional |
+| To start it      | Two commands                                        | One button                                      |
+| Looking after    | You keep the server running and backed up           | Nothing to look after                           |
+| Your data        | One folder on your server                           | In your Cloudflare account                      |
+| **Choose it if** | You already have a server, or want everything on it | You want the easiest way                        |
 
-Outlook, Apple and subscribed calendars can be checked for conflicts too. See
-[Add an Outlook calendar](#add-an-outlook-calendar), [Add an Apple calendar](#add-an-apple-calendar)
-and [Add a subscribed calendar](#add-a-subscribed-calendar).
+Either way you also need a Google account, Gmail or Workspace. Bookings land on its calendar.
 
-> Working with an AI coding assistant such as Claude Code? Open a terminal in an empty folder and
-> paste this: _"Clone https://github.com/askforatime/askforatime and follow docs/guides/self-host.md
-> with me. Stop and ask me whenever a step needs my browser or my accounts."_ It can run every
-> command below. You still click through Google's console yourself.
+## On your own server
 
-## 1. Get the code
+Any small VPS will do. Point your link's domain at it first, such as `book.yourname.com`, and open
+ports 80 and 443. Then, with [Docker](https://docs.docker.com/engine/install/) and git installed:
 
 ```sh
-git clone https://github.com/askforatime/askforatime.git
-cd askforatime
-node --test test/*.test.js
-npx wrangler login
+git clone https://github.com/askforatime/askforatime.git && cd askforatime
+echo DOMAIN=book.yourname.com > .env
+docker compose up -d
+docker compose logs tim
 ```
 
-The tests need no accounts. They should all pass before you go on.
+The last line shows the address of your setup page, with a code that works until you've finished. The
+HTTPS certificate is fetched and renewed for you. Now [set up your link](#set-up-your-link).
 
-## 2. Make a private folder
+**Already running a web server, or at home behind a tunnel?** Start Tim alone with
+`docker compose up -d tim` and point your proxy or tunnel at `127.0.0.1:8787`. It has to pass on the
+`Host` header, and nginx also needs `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
 
-Your calendar grants and secrets live outside the code, in a folder only you can read. The
-scripts refuse to use a folder that others can read or one inside the checkout.
+**No Docker?** Tim needs only Node.js 22.13 or later. Run this under systemd or whatever keeps
+your services up, behind a proxy that does HTTPS:
 
 ```sh
-mkdir -m 700 ~/.askforatime ~/.askforatime/grants
+PUBLIC_ORIGIN=https://book.yourname.com DATA_DIR=/var/lib/askforatime node src/server/main.js
 ```
 
-## 3. Create your Google app
+## On Cloudflare
 
-Google lets a program reach a calendar only through an app registered in Google Cloud. This
-app is yours alone and nobody else ever sees it. This is the fiddly step, so take it slowly.
+[Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/askforatime/askforatime)
+makes your own copy of the code and starts it. It asks for one thing, a `SETUP_CODE`: choose a long
+password of at least 12 characters, and keep it. Then open `/setup` on the address Cloudflare gives you.
 
-1. Open the [Google Cloud console](https://console.cloud.google.com/) and create a project,
-   for example `askforatime`.
-2. In **APIs & Services > Library**, enable the **Google Calendar API** and the **Gmail API**.
-3. Open **Google Auth Platform** (it may still be called the OAuth consent screen). Choose
-   **External** for a Gmail account, or **Internal** for a Workspace account. Give the app a
-   name and your email address.
-4. Under **Data access**, add these three scopes:
-   `.../auth/calendar.events.freebusy`, `.../auth/calendar.events.owned` and `.../auth/gmail.send`.
-5. Under **Audience**, press **Publish app** so its status reads **In production**. An app left
-   in **Testing** loses its calendar access after seven days. You don't need Google to verify
-   it, because you are its only user. Internal apps skip this step.
-6. Under **Clients**, create a client of type **Desktop app**. Download its JSON file and save it
-   as `~/.askforatime/google-client.json`, then run `chmod 600 ~/.askforatime/google-client.json`.
+Prefer a terminal? With Node.js 22.13 or later:
 
-What Tim asks for, and why:
+```sh
+git clone https://github.com/askforatime/askforatime.git && cd askforatime
+npx wrangler deploy
+npx wrangler secret put SETUP_CODE
+```
+
+**Want your own domain?** Add it before you set up your link: in Cloudflare, open your Worker, then
+**Settings > Domains & Routes > Add > Custom domain**. Then use that address for everything below.
+
+## Set up your link
+
+Open `/setup` on your link and enter the setup code. There are three steps:
+
+1. **Make a Google app.** Google lets a program reach a calendar only through an app, and this one is
+   yours alone. It's the longest step. Tim links to each page in Google's console and shows
+   the one address to paste there. Don't skip **Publish app**: until Google says the app is **In
+   production**, it blocks every sign-in.
+2. **Sign in with Google.** Use the account your meetings go to. Google warns that it hasn't verified
+   the app, which is expected, because you just made it. Tick every box.
+3. **Check your hours.** Your link is open. Choose your days, times and meeting lengths.
+
+Tim then checks that he can read your calendar and use your Gmail, and tells you if something at
+Google is still switched off.
+
+What he asks for, and why:
 
 | Scope                      | Tim uses it to                                                           |
 | -------------------------- | ------------------------------------------------------------------------ |
@@ -78,36 +90,77 @@ What Tim asks for, and why:
 | `calendar.events.owned`    | Add, move and cancel the meetings he booked, with a Google Meet link     |
 | `gmail.send`               | Send guests their invitation, reminder and manage link from your address |
 
-## 4. Tell Tim about your calendars
+Next, [connect your AI assistant](connect-assistants.md) and [share your link](share-your-link.md).
 
-Save this as `~/.askforatime/owner.json`, with your own address:
+## Change something later
 
-```json
-{
-  "destination": "you@example.com",
-  "google": [
-    {
-      "account": "you@example.com",
-      "calendars": [{ "calendar_id": "you@example.com" }]
-    }
-  ],
-  "outlook": []
-}
-```
+Open `/setup` and sign in with the same Google account. You can change your hours, pause your link,
+see your owner key, and add more calendars: another Google account, Apple, or any calendar link.
+A time is offered only when it's free in all of them.
 
-- `destination` is the calendar that receives bookings, and the address guests' emails come from.
-- `calendars` lists every calendar Tim checks for conflicts. Your main calendar's ID is your
-  email address. Find the IDs of the others in Google Calendar under **Settings > Integrate calendar**.
-- To check calendars in a second Google account, add a second entry under `google`. Each account
-  is connected separately in step 6.
+**Microsoft calendars** need an app of their own, as Google's do. In the
+[Microsoft Entra admin center](https://entra.microsoft.com/), register an app for accounts in any
+organization and personal accounts. Add the **Web** redirect URI
+`https://book.yourname.com/setup/auth/microsoft` and the delegated permissions `User.Read`,
+`Calendars.ReadBasic` and `offline_access`. Then add its ID and secret as the
+[settings](#settings) `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`, and Microsoft appears
+under **Add a calendar**.
 
-## 5. Choose your hours and meetings
+**Moving to another address?** On Cloudflare, add the new domain, open `/setup` there and enter your
+setup code. On a server, change `DOMAIN` and run `docker compose up -d`. Then add the new address to
+your Google app. Links to the old address keep working for as long as it still leads to Tim.
+
+## Update and back up
+
+On a server:
 
 ```sh
-cp policy.example.json ~/.askforatime/policy.json
+git pull && docker compose up -d --build
 ```
 
-Edit it to suit you. Each event type becomes a page: `intro` is served at `/intro`.
+On Cloudflare, deploy the newest code over your Worker. Use the name it has in your dashboard:
+
+```sh
+git clone https://github.com/askforatime/askforatime.git && cd askforatime
+npx wrangler deploy --name askforatime
+```
+
+Your settings and bookings stay as they are.
+
+A server's bookings, settings and sign-ins are in one SQLite file. To copy it, stop Tim for a moment:
+
+```sh
+docker compose stop tim
+docker compose cp tim:/data ./backup
+docker compose start tim
+```
+
+Keep the copy private. It can read your calendar, and it holds the key that every manage link depends on.
+
+## Settings
+
+None of these is required. On a server they go in `.env`, one per line, and `docker compose up -d`
+applies them. On Cloudflare, add them under your Worker's **Settings > Variables and Secrets**.
+
+| Setting                                          | What it does                                                                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `SETUP_CODE`                                     | Opens the setup page. Cloudflare needs it. A server makes one for you and retires it after setup                                   |
+| `SURFACES`                                       | How assistants reach you: `api,mcp,a2a,poppy` unless set. Add `slack` for [Tim in Slack](../slack.md). Empty leaves only the pages |
+| `MEETING_TITLE`                                  | The invitation's title. `Meeting with` your name unless set                                                                        |
+| `PRIVACY_URL`                                    | A page that says what you keep about guests                                                                                        |
+| `JOIN_URL`                                       | Where "Get your own link" at the foot of your pages leads. Nothing is shown without it                                             |
+| `THEME`                                          | `plain` leaves Tim and his colours off the pages and emails                                                                        |
+| `MOVED_TO`                                       | Another booking link. Your pages send guests there, and manage links keep working                                                  |
+| `POLICY_JSON`                                    | Replaces the hours on the setup page. See below                                                                                    |
+| `PUBLIC_ORIGIN`                                  | Your link, with no trailing slash. Needed only on a server without Docker                                                          |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | Your Microsoft app, to check Outlook calendars                                                                                     |
+
+## More control over hours and meetings
+
+The setup page offers one set of hours and four meeting lengths. For buffers, daily limits, named
+meetings or different hours per meeting, put a policy in `POLICY_JSON`. Start from
+[policy.example.json](https://github.com/askforatime/askforatime/blob/main/policy.example.json), and
+in `.env` wrap it in single quotes. Each event type becomes a page: `intro` is served at `/intro`.
 
 | Setting                                         | Means                                                                                             | Example                                             |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
@@ -127,191 +180,24 @@ Edit it to suit you. Each event type becomes a page: `intro` is served at `/intr
 
 Settings under `defaults` apply to every event type unless the event type sets its own.
 
-## 6. Connect your calendar
-
-```sh
-export BOOKING_GOOGLE_CLIENT_FILE=~/.askforatime/google-client.json
-export BOOKING_GRANT_DIR=~/.askforatime/grants
-export BOOKING_EMAIL_PROVIDER=gmail
-python3 scripts/consent/owner_oauth.py --config ~/.askforatime/owner.json --provider google --index 1
-```
-
-Your browser opens Google's sign-in. Pick the account from `owner.json`. Google warns that it
-hasn't verified the app, which is expected for an app only you use: choose **Advanced**, then
-**Go to** your app's name. Tick every permission. Tim jumps for joy, and the terminal says
-_Account verified and offline grant saved._
-
-For a second Google account, run the last line again with `--index 2`.
-
-## 7. Prepare your secrets
-
-```sh
-python3 scripts/consent/prepare_secrets.py --private-dir ~/.askforatime \
-  --policy ~/.askforatime/policy.json --output ~/.askforatime/secrets.json
-```
-
-This writes six secrets to `~/.askforatime/secrets.json`:
-
-| Secret               | Holds                                                                                                                        |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `BOOKING_KEY`        | Signs every manage link and encrypts the stored grants. **Never change it**: every link already sent would stop working      |
-| `OWNER_TOKEN`        | Your own key, for your assistant to list your bookings and issue passes. See [Connect your assistant](connect-assistants.md) |
-| `OWNER_CONFIG_JSON`  | Your `owner.json`                                                                                                            |
-| `OAUTH_CLIENTS_JSON` | Your Google app's client ID and secret                                                                                       |
-| `OAUTH_GRANTS_JSON`  | The calendar grants from step 6                                                                                              |
-| `POLICY_JSON`        | Your hours and meetings                                                                                                      |
-
-Back this file up somewhere safe, such as a password manager. It is the only copy of `BOOKING_KEY`.
-
-## 8. Name your Worker
-
-Make your own deploy settings so that updates to the template never overwrite them:
-
-```sh
-mkdir -p deploy/me && cp wrangler.jsonc deploy/me/wrangler.jsonc
-```
-
-In `deploy/me/wrangler.jsonc`, set `"main": "../../src/worker.js"`, then:
-
-| Setting         | Set it to                                                                                                              |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `name`          | A name for the Worker, such as `askforatime`                                                                           |
-| `PUBLIC_ORIGIN` | Your link, such as `https://book.yourname.com`, with no trailing slash                                                 |
-| `OWNER_NAME`    | Your name, as guests see it                                                                                            |
-| `MEETING_TITLE` | The invitation's title, such as `Meeting with Sam Lee`                                                                 |
-| `PRIVACY_URL`   | Optional. A page that says what you keep about guests                                                                  |
-| `JOIN_URL`      | Optional. Where "Get your own link" at the foot of your pages and emails leads. Leave it out and nothing is shown      |
-| `routes`        | `[{ "pattern": "book.yourname.com", "custom_domain": true }]`                                                          |
-| `SURFACES`      | `api,mcp,a2a,poppy` lets AI assistants book. Add `slack` for [Tim in Slack](../slack.md). Empty serves the pages alone |
-
-Moving to another link later? Set `MOVED_TO` to its address. Your booking pages then send guests
-there, and the manage links they already have keep working.
-
-`THEME` is `tim` unless you set it to `plain`, which leaves Tim and his colours off the pages and emails.
-
-No domain on Cloudflare? Set `"workers_dev": true`, remove `routes`, deploy once to learn your
-`https://<name>.<you>.workers.dev` address, put it in `PUBLIC_ORIGIN`, and deploy again.
-
-## 9. Deploy
-
-```sh
-npx wrangler deploy -c deploy/me/wrangler.jsonc
-npx wrangler secret bulk ~/.askforatime/secrets.json -c deploy/me/wrangler.jsonc
-```
-
-The first command creates the Worker and its Durable Object. The second gives it its secrets,
-and the Worker starts using them within a few seconds.
-
-## 10. Check that it works
-
-- Open your link, such as `https://book.yourname.com/`. Tim lists your meetings.
-- Open one, such as `/intro`, and book a time from another email address. The invitation should
-  arrive from your address with a Google Meet link and a manage link.
-- Ask the service to describe itself, the way an AI assistant would:
-
-```sh
-node cli/askforatime.js https://book.yourname.com service.describe
-curl https://book.yourname.com/llms.txt
-```
-
-Your link is live. Next, [connect your AI assistant](connect-assistants.md) and
-[share your link](share-your-link.md).
-
-## Update to a new version
-
-```sh
-git pull
-node --test test/*.test.js
-npx wrangler deploy -c deploy/me/wrangler.jsonc
-```
-
-Your secrets and bookings stay as they are.
-
-## Change your hours or reconnect a calendar
-
-Edit `policy.json` or `owner.json`, run step 6 again if you reconnected or added an account,
-then prepare the secrets without new keys and send them:
-
-```sh
-python3 scripts/consent/prepare_secrets.py --private-dir ~/.askforatime \
-  --policy ~/.askforatime/policy.json --output ~/.askforatime/update.json --without-keys
-npx wrangler secret bulk ~/.askforatime/update.json -c deploy/me/wrangler.jsonc
-rm ~/.askforatime/update.json
-```
-
-`--without-keys` leaves `BOOKING_KEY` and `OWNER_TOKEN` alone, so every link already sent keeps working.
-
-## Add an Outlook calendar
-
-Tim can check Outlook calendars for conflicts. Bookings still land on your Google calendar.
-
-1. In the [Microsoft Entra admin center](https://entra.microsoft.com/), register an app under
-   **App registrations**. Add a **Mobile and desktop** platform with the redirect URI
-   `http://localhost`, and the delegated Microsoft Graph permissions `User.Read`,
-   `Calendars.ReadBasic` and `offline_access`.
-2. Save `~/.askforatime/microsoft-client.json` with
-   `{"BOOKING_MS_CLIENT_ID": "<application ID>", "BOOKING_MS_TENANT_ID": "<directory ID>"}`
-   and `chmod 600` it.
-3. Add `{"mailbox": "you@company.com"}` under `outlook` in `owner.json`.
-4. Connect it with the IDs from step 2 in the environment:
-
-```sh
-export BOOKING_MS_CLIENT_ID=<application ID> BOOKING_MS_TENANT_ID=<directory ID>
-python3 scripts/consent/owner_oauth.py --config ~/.askforatime/owner.json --provider outlook --index 1
-```
-
-Then send the updated secrets as in [Change your hours or reconnect a calendar](#change-your-hours-or-reconnect-a-calendar).
-
-## Add an Apple calendar
-
-Tim can check the calendars in your iCloud account, including the ones you subscribe to there.
-Apple has no sign-in for this, so it uses an app-specific password. That password could also open
-your iCloud Mail and Contacts. Tim never does, but keep it as safe as the rest of this folder.
-
-1. At [account.apple.com](https://account.apple.com/), under **Sign-In and Security**, make an
-   **app-specific password** named after your Worker.
-2. Add your account to `owner.json`, then run `chmod 600 ~/.askforatime/owner.json`:
-
-```json
-"apple": [{ "account": "you@icloud.com", "password": "abcd-efgh-ijkl-mnop", "skip": ["Birthdays"] }]
-```
-
-`skip` names the calendars that should not block a time. Leave it out to check them all. Calendars
-kept only on a Mac or phone ("On My Mac") are not in iCloud, so Tim can't see them.
-
-Then send the updated secrets as in [Change your hours or reconnect a calendar](#change-your-hours-or-reconnect-a-calendar).
-Changing your Apple password cancels every app-specific password, so make a new one when you do.
-
-## Add a subscribed calendar
-
-Tim can check any calendar published as a link that starts with `webcal://` or `https://`, such as
-a team's fixtures or a calendar from a program he doesn't know. Add the links to `owner.json`:
-
-```json
-"feeds": [{ "url": "webcal://example.com/fixtures.ics" }]
-```
-
-Tim looks at each link at most every five minutes. An event marked free doesn't block a time. Any
-other event does, so an all-day event closes the whole day.
-
-Tim offers no times at all while any calendar can't be read, so remove one you no longer use.
-
 ## When something goes wrong
 
-| You see                                           | Do this                                                                                                    |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| _Grant expired or revoked_                        | The app was left in **Testing**, or you removed its access. Publish it (step 3.5), then reconnect          |
-| _Use an owner-only private file outside the site_ | `chmod 600` the file, and keep it out of the checkout                                                      |
-| _Owner grant directory requires mode 0700_        | `chmod 700 ~/.askforatime/grants`                                                                          |
-| _Incomplete booking calendar configuration_       | Exactly one Google account must list the `destination` among its `calendars`                               |
-| Every page says _Page unavailable_                | `PUBLIC_ORIGIN` must match the address in your browser exactly                                             |
-| No times on any day                               | A calendar in `owner.json` can't be read, or an all-day event covers the day. Reconnect or remove it       |
-| Guests get no email                               | The `destination` account must have granted `gmail.send`: reconnect it with `BOOKING_EMAIL_PROVIDER=gmail` |
+| You see                                           | Do this                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| _Setup code needed_                               | Add the `SETUP_CODE` secret to your Worker, at least 12 characters                                                                                                                                                                                                                             |
+| `redirect_uri_mismatch` at Google                 | Your Google app doesn't list the address the setup page shows, or you added it a minute ago. Google can take a few to notice                                                                                                                                                                   |
+| _Access blocked_ or `access_denied` at Google     | The Google app is still in **Testing**. Under **Audience** in Google's console, press **Publish app**, then sign in again                                                                                                                                                                      |
+| **Publish app** is greyed out                     | Something is missing under **Branding** in Google's console, often a privacy policy address. Or use Google's [Personal mode](https://console.cloud.google.com/auth/overview/personal) in a new project: there is nothing to publish, but only the Google account that made the app can sign in |
+| _Google's Calendar API is off_                    | Use the link beside it, wait a minute, then press **Check again**                                                                                                                                                                                                                              |
+| No times on any day                               | Open `/setup`. A calendar Tim can't read is named there, with the way to fix it                                                                                                                                                                                                                |
+| Access stops after seven days                     | The Google app was left in **Testing**. Press **Publish app**, then sign in again at `/setup`                                                                                                                                                                                                  |
+| _Another copy is already running_                 | Two servers share one data folder. Stop one                                                                                                                                                                                                                                                    |
+| The browser can't reach your server over `https`  | The domain must point at the server, and ports 80 and 443 must be open. `docker compose logs https` says what failed                                                                                                                                                                           |
+| Google sign-in doesn't work and you're locked out | Set a new `SETUP_CODE`, and open `/setup` with it                                                                                                                                                                                                                                              |
 
 Still stuck? The [architecture notes](https://github.com/askforatime/askforatime/blob/main/ARCHITECTURE.md) explain how the pieces fit.
 
-## Coming soon
+## Set up before there was a setup page?
 
-A **Deploy to Cloudflare** button and a setup page where Tim walks you through connecting your
-calendar in the browser, so that steps 2 to 9 become a few clicks. Your own Google app stays,
-because it is what keeps your calendar yours alone.
+Nothing changes for you. A link set up with `owner.json` and the Python scripts keeps running from
+its files, and [Run Tim from files](../self-host-files.md) has those steps.

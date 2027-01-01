@@ -21,7 +21,7 @@ can't find the email, write to us or to the person you booked with.
 - [Questions, answered](guides/questions.md): what it costs, what it works with and what it doesn't do.
 - [Connect your assistant](guides/connect-assistants.md): setup for Claude, ChatGPT and others, and what to do when it doesn't work.
 - [Let us host Tim](guides/hosted.md): your own link at askforatime.com, with nothing to set up.
-- [Run Tim yourself](guides/self-host.md): the free version, on your own Cloudflare account.
+- [Run Tim yourself](guides/self-host.md): the free version, on your own server or Cloudflare account.
 - [Privacy policy](legal/privacy.md): what we keep, why, and how to have it deleted.
 - [Terms of service](legal/terms.md): the agreement for the hosted service.
 

@@ -16,7 +16,7 @@ opening soon.
 
 |                               | Calendly                                                                      | Ask for a time                                                              |
 | ----------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Free plan                     | [One event type and one calendar](https://calendly.com/pricing)               | Everything, on your own Cloudflare account                                  |
+| Free plan                     | [One event type and one calendar](https://calendly.com/pricing)               | Everything, on your own server or Cloudflare                                |
 | Paid plans                    | [Priced per seat](https://calendly.com/pricing)                               | Hosted: one flat price, $1.99 a month or $19.99 a year, after a $0.99 trial |
 | Calendars checked             | [One on the free plan, up to six on paid plans](https://calendly.com/pricing) | Google, Microsoft, Apple and calendar links, as many as you keep            |
 | Your own assistant            | [Connects to your Calendly account](https://calendly.com/blog/mcp-server)     | Connects with your owner key                                                |

@@ -1,9 +1,9 @@
-import { bytes, url64 } from './crypto.js';
 import { Branding } from './branding.js';
 import { EventTypes } from './event-types.js';
-import { lower, request } from './providers/remote.js';
+import { lower } from './providers/remote.js';
 import { OAuthGrants } from './providers/grants.js';
 import { Availability } from './providers/availability.js';
+import { sendThroughGmail } from './providers/gmail.js';
 import { GoogleCalendar } from './providers/google-calendar.js';
 import { carriesInvitation, composeMessage } from './providers/mail.js';
 import { ResendMail } from './providers/resend.js';
@@ -101,12 +101,6 @@ export class Providers {
       error.beforeSend = true;
       throw error;
     }
-    const result = await request('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
-      method: 'POST',
-      token,
-      body: { raw: url64(bytes(content)) },
-    });
-    if (!result.id) throw Error('Missing email receipt');
-    return result.id;
+    return sendThroughGmail(token, content);
   }
 }

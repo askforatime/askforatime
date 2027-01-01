@@ -1,23 +1,14 @@
 {
-  // Template settings. Copy, set your host and name, then follow README "Deploy your own".
+  // Ask for a time on Cloudflare. `npx wrangler deploy` is all it needs: you set the rest up at
+  // /setup on your link. See docs/guides/self-host.md.
   "name": "askforatime",
   "main": "src/worker.js",
   "compatibility_date": "2026-09-01",
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },
-  "vars": {
-    "PUBLIC_ORIGIN": "https://book.example.com",
-    "OWNER_NAME": "Your Name",
-    "MEETING_TITLE": "Meeting with Your Name",
-    "PRIVACY_URL": "",
-    // Machine surfaces to switch on: any of api, mcp, a2a, poppy, slack. Empty serves the booking
-    // pages only. slack also needs SLACK_OWNER_USER here and two secrets; see docs/slack.md.
-    "SURFACES": "api,mcp,a2a,poppy",
-    // "tim" draws the pages in the Ask for a time brand; "plain" keeps them unbranded.
-    "THEME": "tim"
-  },
+  // Settings added in Cloudflare's dashboard stay when you deploy again.
+  "keep_vars": true,
   "durable_objects": { "bindings": [{ "name": "BOOKINGS", "class_name": "BookingCalendar" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BookingCalendar"] }],
-  "routes": [{ "pattern": "book.example.com", "custom_domain": true }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BookingCalendar"] }]
 }

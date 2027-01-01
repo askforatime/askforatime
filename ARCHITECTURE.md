@@ -18,10 +18,44 @@ CLI ─REST──┘
 ```
 
 One Worker, one Durable Object (`BookingCalendar`, named `owner`) and its SQLite storage hold one
-owner's whole service. `src/worker.js` hands every request to `BookingApp` (`src/app.js`), which
+owner's whole service. `src/worker.js` hands every request to `createService` (`src/service.js`) and
+from there to `BookingApp` (`src/app.js`), which
 checks the host, picks the surface, applies the owner token, the optional private trial and the
 address throttle, and lets the surface translate. Every surface runs the same operations through
 the same runner.
+
+## Running it yourself
+
+`createService(storage, env)` returns one owner's service, `{ fetch, alarm }`, for whatever runs it:
+
+- **With `OWNER_CONFIG_JSON`** it is a `BookingApp` that reads everything from its settings
+  (docs/self-host-files.md). Every deployment made before the setup page is one of these.
+- **Without it** it is a `SelfHostedOwner` (`src/selfhost/owner.js`), set up in the browser at `/setup`.
+  It extends `HostedOwner`, so the owner's record, calendars, health and the email about an unreadable
+  calendar are the hosted service's. What the hosted service takes from its settings it keeps in its
+  own `hosted` table: the booking key, the Google app (its secret sealed), the address and the setup
+  code. Mail goes through the owner's Gmail. `SetupConsole` (`src/selfhost/console.js`) extends the
+  hosted `Console` in the same way, under the `base` path `/setup`, with the two steps before sign-in.
+
+The setup code comes from `SETUP_CODE`. A server without one makes its own, prints it until the first
+sign-in and then forgets it. Entering the code says where the link lives: without `PUBLIC_ORIGIN`, the
+address the page was opened at becomes the link's, and a former address redirects there.
+
+Two things run that service:
+
+| Runs on                        | Entry                                                                             | Storage and alarm                                                                                                      | HTTPS   |
+| ------------------------------ | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------- |
+| Cloudflare                     | `src/service.js`, `src/worker.js`                                                 | What runs for one owner (see [Running it yourself](#running-it-yourself)), and the Durable Object and the Worker entry |
+| `src/selfhost/`, `src/server/` | The setup page of a self-hosted link, and the server that runs without Cloudflare |
+| Your server                    | `src/server/main.js`                                                              | `FileStorage`: one SQLite file, one timer                                                                              | A proxy |
+
+`src/server/` does for Node what the Workers runtime does by itself. `storage.js` has the few methods
+of a Durable Object's storage that the code uses. It keeps the file locked, because the engine relies
+on being the only writer. `http.js` turns Node's requests into the ones a Worker gets, and takes the
+guest's address from the proxy. `public-fetch.js` is how Poppy reads the documents a stranger's agent
+names: a server can reach a private network, which a Worker can't, so it connects to public addresses
+only. `Dockerfile` and `compose.yaml` put it behind Caddy. Nothing outside `src/server/` may import
+from `node:`, and `test/server.test.js` and `test/selfhost-workerd.test.cjs` set up both.
 
 ## The hosted service
 

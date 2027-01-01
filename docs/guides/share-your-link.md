@@ -66,7 +66,7 @@ the link trustworthy.
 | An assistant with a pass | Booked at once, like a person                                                 |
 
 If you run Tim yourself, change these in your policy under `bookings`. See
-[Choose your hours and meetings](self-host.md#5-choose-your-hours-and-meetings). Hosted links use these defaults.
+[More control over hours and meetings](self-host.md#more-control-over-hours-and-meetings). Hosted links use these defaults.
 
 ## Give a trusted guest a pass
 

@@ -151,8 +151,9 @@ test('what assistants read names the shared address and links only to pages that
   }
 });
 
-test('the self-host guide names every policy setting and every secret the Worker reads', () => {
+test('the self-host guides name every setting, policy field and secret the service reads', () => {
   const text = guide('self-host'),
+    files = read('docs/self-host-files.md'),
     fields = /SCHEDULE_FIELDS = \[([^\]]+)\]/.exec(read('src/core/event-types.js'))[1];
   for (const [, name] of fields.matchAll(/'([a-z_]+)'/g))
     assert.match(text, new RegExp('`' + name + '`'), 'self-host.md does not explain ' + name);
@@ -172,10 +173,13 @@ test('the self-host guide names every policy setting and every secret the Worker
       'OWNER_TOKEN',
     ]),
   );
-  const table = rows(text);
-  for (const secret of made) assert.ok(table.has('`' + secret + '`'), secret);
+  const secrets = rows(files);
+  for (const secret of made) assert.ok(secrets.has('`' + secret + '`'), secret);
   for (const v of ['PUBLIC_ORIGIN', 'OWNER_NAME', 'MEETING_TITLE', 'PRIVACY_URL', 'SURFACES'])
-    assert.ok(table.has('`' + v + '`'), v);
+    assert.ok(secrets.has('`' + v + '`'), v);
+  const settings = rows(text);
+  for (const v of ['SETUP_CODE', 'PUBLIC_ORIGIN', 'MEETING_TITLE', 'PRIVACY_URL', 'SURFACES'])
+    assert.ok(settings.has('`' + v + '`'), v);
 });
 
 test('every page links the privacy policy and terms that Google verification reads', () => {

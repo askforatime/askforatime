@@ -126,7 +126,7 @@ Wednesday at 2."_
 
 The owner key unlocks your bookings, your passes and your invites. On the hosted service, open
 **Show my owner key** in your settings, where you can also replace it. If you run Tim yourself, you
-get it in step 7 of [Run Tim yourself](self-host.md#7-prepare-your-secrets).
+find it in the same place, at `/setup` on your link.
 
 Keep it private, like a password, and give it only to assistants that act for you.
 
