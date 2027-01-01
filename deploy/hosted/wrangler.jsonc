@@ -14,6 +14,12 @@
   //                          Microsoft calendars; until then they stay hidden
   //   STRIPE_SECRET_KEY      a restricted key: Checkout Sessions, Billing Portal, Subscriptions
   //   STRIPE_WEBHOOK_SECRET  the whsec_ of the endpoint https://<APP_HOST>/stripe/webhook
+  //   STRIPE_CONNECT_KEY     lets owners charge their guests; until it is set that stays hidden. A
+  //                          restricted key of a SECOND Stripe account, a Connect platform: the
+  //                          one above uses Managed Payments, which doesn't support Connect. On the
+  //                          account itself: Accounts v2 merchant, write. On connected accounts:
+  //                          Checkout Sessions write, and Charges and Refunds write. Once owners
+  //                          have connected, don't remove it: their paid links would stop
   //   RESEND_API_KEY         a sending-only key for the MAIL_FROM domain
   "name": "askforatime-hosted",
   "main": "../../src/hosted/worker.js",

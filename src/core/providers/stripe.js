@@ -18,19 +18,23 @@ export function form(fields, prefix = '', out = new URLSearchParams()) {
  * no card ever reaches the service. `key` can be a restricted one: it needs to write Checkout
  * Sessions and Refunds, and nothing else.
  *
+ * `account` is for the hosted service, whose key belongs to a Connect platform: every call is then
+ * made in the owner's connected account, so the payment is theirs and not the platform's.
+ *
  * Only cards and the wallets that carry them, because those are paid or not at once. A bank
  * transfer can take days, and a held time can't wait for it.
  */
 export class StripePayments {
-  constructor(key, brand) {
+  constructor(key, brand, account) {
     this.key = key;
+    this.account = account;
     this.brand = brand;
   }
   call(path, fields, { method = 'POST', headers } = {}) {
     return request(STRIPE_API + path, {
       method,
       token: this.key,
-      headers,
+      headers: { ...headers, ...(this.account && { 'Stripe-Account': this.account }) },
       body: fields && form(fields),
     });
   }

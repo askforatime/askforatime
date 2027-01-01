@@ -33,6 +33,7 @@ const units = (currency) => 10 ** money(currency).resolvedOptions().maximumFract
 
 /** What a guest pays for a meeting. `amount` is in the currency's smallest unit, as Stripe counts. */
 export class Price {
+  static CURRENCIES = Object.keys(LEAST);
   constructor(amount, currency) {
     this.amount = amount;
     this.currency = currency.toUpperCase();

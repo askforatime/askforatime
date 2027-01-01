@@ -183,6 +183,31 @@ export class Payments {
     if (row.payment === Payment.Paid && this.engine.now() > (refundableUntil(row) ?? -Infinity))
       this.set(row.id, Payment.Paid, { firm: 1 });
   }
+  /**
+   * Ends every open page and gives back what is owed, for a ledger about to be erased. Nobody can
+   * then pay for a meeting nothing remembers. Throws when Stripe can't be reached.
+   */
+  async windUp() {
+    const { engine } = this;
+    const ids = (where) =>
+      engine.sql
+        .exec('SELECT p.id FROM payments p JOIN bookings ON bookings.id=p.id WHERE ' + where)
+        .toArray()
+        .map((row) => row.id);
+    for (const id of ids("p.state='open'")) {
+      const row = engine.row(id),
+        found = await this.look(row);
+      if (found.status === 'paid') this.set(id, Payment.Refunding, { intent: found.intent });
+      else {
+        // Stripe refuses this when the guest pays at the same moment, and nothing is erased.
+        if (found.status === 'open') await engine.provider.closePayment(row);
+        this.set(id, Payment.Due, { closes: null, session: '' });
+      }
+    }
+    for (const id of ids("p.state='paid' AND bookings.state='" + State.Conflict + "'"))
+      this.set(id, Payment.Refunding);
+    for (const id of ids("p.state='refunding'")) await this.refund(id);
+  }
   async refund(id) {
     const row = this.engine.row(id);
     if (row.payment !== Payment.Refunding) return;

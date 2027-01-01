@@ -11,6 +11,7 @@ import { RequestLimits, sendCeilingNotice } from './limits.js';
 import { MicrosoftConsent } from './microsoft.js';
 import { nameOfHost } from './names.js';
 import { HostedOwner } from './owner.js';
+import { Payouts } from './payouts.js';
 import { Sessions } from './session.js';
 import { SHARED_NAME, SharedMcp } from './shared-mcp.js';
 import { Billing } from './stripe.js';
@@ -75,6 +76,9 @@ export class OwnerCalendar extends DurableObject {
   }
   disconnect(id, calendar) {
     return this.owner.disconnect(id, calendar);
+  }
+  settlePayments() {
+    return this.owner.settlePayments();
   }
   erase(keep) {
     return this.owner.erase(keep);
@@ -169,6 +173,7 @@ export default {
           managedPayments: env.STRIPE_MANAGED_PAYMENTS,
           origin,
         }),
+        payouts: env.STRIPE_CONNECT_KEY && new Payouts({ key: env.STRIPE_CONNECT_KEY, origin }),
       }).fetch(request);
     if (url.protocol === 'https:' && url.hostname === SHARED_NAME + '.' + env.HOSTED_DOMAIN)
       return new SharedMcp({

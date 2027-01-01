@@ -35,7 +35,9 @@ this file in the same pull request and say why.
   refund terms, and never gets the payment page. The ChatGPT and Claude directories both turn away
   services that sell or move money from inside a chat.
 - **The money is the owner's, from guest to bank.** It goes to the owner's own Stripe account, on
-  Stripe's own page. We hold none of it, take no cut and never see a card.
+  Stripe's own page. We hold none of it, take no cut and never see a card. On a hosted link
+  the owner connects Stripe once and is still the seller. Meetings with a price stay off the shared
+  assistant address, which is listed in those directories.
 - **When in doubt, the guest gets their money back.** If the time is gone by the time they have paid,
   or the owner calls it off, the refund is full and nobody has to ask for it.
 - **It is free to run yourself.** The template deploys to one owner's Cloudflare account with no

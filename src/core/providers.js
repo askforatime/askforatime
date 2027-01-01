@@ -19,6 +19,7 @@ export { RemoteError } from './providers/remote.js';
  * instead of the organizer's Gmail, as the hosted service does.
  *
  * A meeting with a price needs `STRIPE_SECRET_KEY`, the key of the owner's own Stripe account.
+ * The hosted service gives its platform's key and the owner's connected account, `STRIPE_ACCOUNT`.
  *
  * The engine relies on: busy, get, create, discardable, discard, check, invite, move, cancel,
  * mail, and for paid meetings openPayment, payment, closePayment and refundPayment. test/support.js has an in-memory stand-in with the same shape.
@@ -30,7 +31,8 @@ export class Providers {
     this.brand = new Branding(env);
     this.destination = this.owner.destination;
     const types = new EventTypes(JSON.parse(env.POLICY_JSON));
-    if (env.STRIPE_SECRET_KEY) this.stripe = new StripePayments(env.STRIPE_SECRET_KEY, this.brand);
+    if (env.STRIPE_SECRET_KEY)
+      this.stripe = new StripePayments(env.STRIPE_SECRET_KEY, this.brand, env.STRIPE_ACCOUNT);
     else if (types.all().some((type) => type.price))
       throw Error('A meeting with a price needs STRIPE_SECRET_KEY');
     const writers = this.owner.google.filter((g) =>

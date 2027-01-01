@@ -18,6 +18,7 @@ import { GOOGLE_BUSY_SCOPES, GoogleSignIn } from './google.js';
 import { cookies } from './session.js';
 import { normalName } from './names.js';
 import { DAYS, checkSettings, zoneOf } from './owner.js';
+import { checkPrices, paymentsSection } from './payouts.js';
 import { planChange } from './stripe.js';
 
 const OAUTH_COOKIE = '__Host-aft-oauth';
@@ -71,6 +72,7 @@ const date = (seconds) =>
  *
  * @param parts.directory the Directory (or a stub of its object).
  * @param parts.microsoft the MicrosoftConsent, or nothing where no Microsoft app is set up.
+ * @param parts.payouts the Payouts, or nothing where owners can't charge their guests.
  * @param parts.places how many owners there may be; new people are sent to the early list once
  *   they are taken. Nothing set means no limit.
  * @param parts.owner (id) => the HostedOwner (or a stub of its object) for an owner id.
@@ -85,6 +87,7 @@ export class Console {
     google,
     microsoft,
     billing,
+    payouts,
     sessions,
     codes,
   }) {
@@ -96,6 +99,7 @@ export class Console {
     this.google = google;
     this.microsoft = microsoft;
     this.billing = billing;
+    this.payouts = payouts;
     this.sessions = sessions;
     this.codes = codes;
     this.pages = new Pages(new Branding({ OWNER_NAME: 'Ask for a time' }));
@@ -112,7 +116,7 @@ export class Console {
         .replace("default-src 'none'", "default-src 'none'; connect-src 'self'")
         .replace(
           "form-action 'self'",
-          "form-action 'self' https://accounts.google.com https://login.microsoftonline.com https://checkout.stripe.com https://billing.stripe.com",
+          "form-action 'self' https://accounts.google.com https://login.microsoftonline.com https://checkout.stripe.com https://billing.stripe.com https://accounts.stripe.com https://connect.stripe.com",
         ),
     );
     return response;
@@ -164,6 +168,8 @@ export class Console {
     if (!owner) return this.go('/');
     if (request.method === 'GET' && /^\/calendars(\/|$)/.test(url.pathname))
       return this.calendars(owner, url);
+    // Stripe sends the browser back here when its page has expired.
+    if (route === 'GET /payments/connect') return this.connectStripe(owner);
     const form = await request.formData().catch(() => new FormData());
     switch (route) {
       case 'POST /checkout':
@@ -190,6 +196,10 @@ export class Console {
         return this.choose(owner, form);
       case 'POST /calendars/remove':
         return this.disconnect(owner, form);
+      case 'POST /payments/connect':
+        return this.connectStripe(owner, true);
+      case 'POST /payments/prices':
+        return this.prices(owner, form);
       case 'POST /delete':
         return this.delete(owner, form);
     }
@@ -411,11 +421,12 @@ export class Console {
       (url.searchParams.get('key') === 'new' &&
         markup`<p><strong>Done. Your old owner key no longer works.</strong></p>`);
     const hours = markup`<form method="post" action="/settings"><label>Your name, as guests see it <input name="displayName" value="${record.displayName}" required maxlength="80"></label><label>Time zone <select name="zone" required>${zoneOptions}</select></label><fieldset><legend>Days</legend><div class="chips">${chips('days', DAYS, settings.days, (d) => DAY_NAMES[d])}</div></fieldset><div class="row"><label>From <input type="time" name="start" value="${settings.start}" required></label><label>To <input type="time" name="end" value="${settings.end}" required></label></div><fieldset><legend>Meeting lengths</legend><div class="chips">${chips('lengths', [15, 30, 45, 60], settings.lengths, (m) => m + ' min')}</div></fieldset><button>Save my hours</button></form>`;
+    const payments = this.payouts && (await this.paymentsOf(id, record));
     const assistant = markup`<p>Your own AI assistant can manage your bookings with your owner key. Keep it secret, like a password.</p><details><summary>Show my owner key</summary><code class="key" id="owner-key">${record.ownerToken}</code><button type="button" class="quiet" data-copy="owner-key" hidden>Copy</button><form method="post" action="/key"><button class="quiet">Make a new key</button></form><p class="fine">A new key stops the old one from working.</p></details><p><a href="https://askforatime.com/guides/connect-assistants/">How to connect an assistant</a></p>`;
-    const leave = markup`<details><summary>Delete my account</summary><form method="post" action="/delete"><label>Type <code>${record.name}</code> to delete your link, your bookings and Tim’s access to your calendars <input name="confirm" autocomplete="off" required></label><button class="quiet">Delete everything</button></form></details><form method="post" action="/signout"><button class="quiet">Sign out</button></form>`;
+    const leave = markup`<details><summary>Delete my account</summary><form method="post" action="/delete"><label>Type <code>${record.name}</code> to delete your link, your bookings and Tim’s access to your calendars <input name="confirm" autocomplete="off" required></label>${record.payments && markup`<p class="fine">Meetings guests already paid for stay on your calendar. Refund them in Stripe first if you won’t be there. Your Stripe account stays yours.</p>`}<button class="quiet">Delete everything</button></form></details><form method="post" action="/signout"><button class="quiet">Sign out</button></form>`;
     return this.page(
       'Your link',
-      markup`${notice}<p class="when"><a href="${link}">${link.replace('https://', '')}</a></p>${plan}${started && markup`<form method="post" action="/pause"><input type="hidden" name="paused" value="${record.paused ? '0' : '1'}"><button class="quiet">${record.paused ? 'Start taking bookings again' : 'Pause my link'}</button></form>`}<hr><h2>Your hours</h2>${hours}<hr>${calendarsSection(await this.owner(id).calendars())}<hr><h2>Your assistant</h2>${assistant}<hr>${leave}<script src="/console.js" defer></script>`,
+      markup`${notice}<p class="when"><a href="${link}">${link.replace('https://', '')}</a></p>${plan}${started && markup`<form method="post" action="/pause"><input type="hidden" name="paused" value="${record.paused ? '0' : '1'}"><button class="quiet">${record.paused ? 'Start taking bookings again' : 'Pause my link'}</button></form>`}<hr><h2>Your hours</h2>${hours}<hr>${payments && markup`${paymentsSection(payments, record.prices, settings.lengths)}<hr>`}${calendarsSection(await this.owner(id).calendars())}<hr><h2>Your assistant</h2>${assistant}<hr>${leave}<script src="/console.js" defer></script>`,
       200,
       {
         mood: started && !record.paused ? 'booked' : 'asking',
@@ -473,9 +484,74 @@ export class Console {
     await this.owner(id).update({ settings, displayName });
     return this.go('/');
   }
+  /**
+   * The owner's Stripe account and whether it can take payments, asked of Stripe each time
+   * because that can change there. While Stripe can't say, the last answer stands.
+   */
+  async paymentsOf(id, { payments }) {
+    if (!payments) return {};
+    const ready = await this.payouts.ready(payments.account).catch(() => payments.ready);
+    if (ready !== payments.ready) await this.owner(id).update({ payments: { ...payments, ready } });
+    return { ...payments, ready };
+  }
+  /** On to Stripe's page. Only the owner's own click makes an account (`create`), never a link. */
+  async connectStripe(id, create = false) {
+    if (!this.payouts) return this.go('/');
+    const record = await this.owner(id).describe();
+    if (!record) return this.go('/', this.sessions.clear());
+    if (!record.payments && !create) return this.go('/#payments');
+    try {
+      let { account } = record.payments ?? {};
+      if (!account) {
+        account = await this.payouts.create(record);
+        await this.owner(id).update({ payments: { account, ready: false } });
+      }
+      return this.go(await this.payouts.page(account));
+    } catch (error) {
+      console.error('Stripe not connected:', error?.diagnostic ?? error?.name);
+      return this.page(
+        'Stripe didn’t answer',
+        markup`<p>Nothing changed. Please try again in a minute.</p><p><a href="/#payments">Back</a></p>`,
+        503,
+        { mood: 'gone', say: 'I couldn’t reach Stripe.' },
+      );
+    }
+  }
+  async prices(id, form) {
+    const record = await this.owner(id).describe();
+    // Nothing can have a price before there is somewhere for the money to go.
+    if (!record?.payments?.ready) return this.go('/#payments');
+    const prices = checkPrices({
+      currency: form.get('currency'),
+      notice: form.get('notice'),
+      amounts: Object.fromEntries(
+        record.settings.lengths.map((length) => [length, form.get('price-' + length)]),
+      ),
+    });
+    if (prices.problem)
+      return this.page(
+        'That price didn’t work',
+        markup`<p>${prices.problem}</p><p><a href="/#payments">Back</a></p>`,
+        400,
+        { mood: 'gone' },
+      );
+    await this.owner(id).update({ prices });
+    return this.go('/#payments');
+  }
   async delete(id, form) {
     const record = await this.owner(id).describe();
     if (form.get('confirm') !== record.name) return this.go('/');
+    try {
+      await this.owner(id).settlePayments();
+    } catch (error) {
+      console.error('Payments not settled:', error?.diagnostic ?? error?.name);
+      return this.page(
+        'Not deleted yet',
+        markup`<p>A guest’s payment is still open, and Stripe didn’t answer. Nothing was deleted. I’ve paused your link, so nobody else can book. Please try again in a few minutes.</p><p><a href="/">Back</a></p>`,
+        503,
+        { mood: 'gone', say: 'I couldn’t finish that.' },
+      );
+    }
     if (record.billing.subscription && record.billing.status !== 'canceled')
       await this.billing.cancel(record.billing.subscription);
     const keep = [];
