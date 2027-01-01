@@ -9,6 +9,7 @@ import { Connections } from './connections.js';
 import { MAX_DEVICES, digest, newDevice, parseDeviceKey, sameText } from './devices.js';
 import { GOOGLE_SCOPES, GoogleSignIn } from './google.js';
 import { Lookout } from './lookout.js';
+import { priceOf } from './payouts.js';
 
 export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 /** Billing states in which a link takes bookings. A failed renewal keeps it open while Stripe retries. */
@@ -41,8 +42,8 @@ export async function ownerKey(serviceKey, owner) {
   return b64(bits);
 }
 
-/** The scheduling policy, in POLICY_JSON's shape, for an owner's settings. */
-export function policyOf(settings) {
+/** The scheduling policy, in POLICY_JSON's shape, for an owner's settings and prices. */
+export function policyOf(settings, prices) {
   const hours = [[settings.start, settings.end]];
   return {
     owner_zone: settings.zone,
@@ -57,7 +58,13 @@ export function policyOf(settings) {
     event_types: Object.fromEntries(
       settings.lengths.map((m) => [
         m + 'min',
-        { minutes: m, step_minutes: m, daily_limit: m > 30 ? 4 : 6, title: m + '-minute call' },
+        {
+          minutes: m,
+          step_minutes: m,
+          daily_limit: m > 30 ? 4 : 6,
+          title: m + '-minute call',
+          ...priceOf(prices, m),
+        },
       ]),
     ),
     bookings: { web: 'direct', agents: 'confirm', hold_minutes: 120, max_holds: 6 },
@@ -91,7 +98,8 @@ export function checkSettings(input) {
  * a self-hosted copy runs, given the settings a self-hoster would put in wrangler.jsonc.
  *
  * @param env the hosted Worker's settings: HOSTED_DOMAIN, HOSTED_KEY, GOOGLE_CLIENT_ID,
- *   GOOGLE_CLIENT_SECRET, RESEND_API_KEY, MAIL_FROM, PRIVACY_URL, JOIN_URL, APP_HOST, SUPPORT_EMAIL.
+ *   GOOGLE_CLIENT_SECRET, RESEND_API_KEY, MAIL_FROM, PRIVACY_URL, JOIN_URL, APP_HOST, SUPPORT_EMAIL,
+ *   and STRIPE_CONNECT_KEY where owners can charge.
  * @param options passed to BookingApp (tests give a provider and a clock).
  */
 export class HostedOwner {
@@ -315,7 +323,12 @@ export class HostedOwner {
       MEETING_TITLE: 'Meeting with ' + record.displayName,
       PRIVACY_URL: env.PRIVACY_URL,
       JOIN_URL: env.JOIN_URL,
-      POLICY_JSON: JSON.stringify(policyOf(record.settings)),
+      POLICY_JSON: JSON.stringify(policyOf(record.settings, record.prices)),
+      // Kept while nothing has a price too, for the refunds of meetings that had one.
+      ...(record.payments && {
+        STRIPE_SECRET_KEY: env.STRIPE_CONNECT_KEY,
+        STRIPE_ACCOUNT: record.payments.account,
+      }),
       OWNER_CONFIG_JSON: JSON.stringify(config),
       OAUTH_CLIENTS_JSON: JSON.stringify({
         google: client,
@@ -354,6 +367,9 @@ export class HostedOwner {
   /**
    * Runs one guest operation asked for at the shared assistant address (SharedMcp). Called across
    * objects, where an error loses its class, so a refusal comes back as a value.
+   *
+   * Meetings with a price are left out: the address is listed in assistant directories, and
+   * ChatGPT's allows selling physical goods only. The link's own `/mcp` has them.
    */
   async ask(name, input) {
     try {
@@ -362,9 +378,20 @@ export class HostedOwner {
         actor = new Actor('mcp'),
         operation = registry.outsideWeb(actor).find((o) => o.name === name);
       refuseUnless(operation, 404, 'Unknown operation.');
+      const paid = (slug) => engine.types.bySlug(slug)?.price,
+        refuse = () => {
+          throw new Refusal(
+            403,
+            'This meeting can’t be booked from here. The person can book it on the calendar’s own booking page.',
+          );
+        };
+      if (typeof input?.event_type === 'string' && paid(input.event_type)) refuse();
       // Assistants share their company's addresses, so the link is what is counted.
       await engine.throttle('shared address', 'mcp', ASKS_PER_LINK);
-      return { result: await runner.run(operation, input, actor) };
+      const result = await runner.run(operation, input, actor);
+      if (result.price) refuse();
+      if (result.event_types) result.event_types = result.event_types.filter((type) => !type.price);
+      return { result };
     } catch (error) {
       if (error instanceof Refusal)
         return { refusal: { status: error.status, message: error.message } };
@@ -375,6 +402,15 @@ export class HostedOwner {
     if (!this.record) return;
     await (await this.app()).alarm();
     await this.lookout.check();
+  }
+  /**
+   * Closes the link and settles its open payments, before `erase`. Meetings already paid for stay
+   * on the calendar, and their money is with the owner.
+   */
+  async settlePayments() {
+    if (!this.record?.payments) return;
+    this.update({ paused: true });
+    await (await this.app()).engine.payments.windUp();
   }
   /**
    * Revokes the Google grants, then deletes everything this object holds: the record, the

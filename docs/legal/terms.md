@@ -51,6 +51,18 @@ link.
   you pay. If we change the price, we tell you at least 30 days before your next renewal, and you
   can cancel before it applies.
 
+## Charging your guests
+
+You can ask guests to pay for a meeting by connecting a Stripe account. If you do:
+
+- You are the seller, not us. The money goes straight to your Stripe account, under your own
+  agreement with Stripe, and we take no share of it.
+- Stripe's fees, taxes, refunds and disputes are yours to handle. So is giving the meeting you were paid for.
+- Tim refunds a guest in full when you cancel, when they cancel within the notice you set, and when
+  the time turns out to be taken. You allow us to make those refunds from your Stripe account.
+
+If you paid for a meeting as a guest, your contract is with the person you booked.
+
 ## Using it fairly
 
 Don't use Ask for a time to:

@@ -43,10 +43,14 @@ train AI models, and you can delete everything at any time.
   one-way fingerprint of its key.
 - **Billing status:** whether your plan is active and the Stripe customer and subscription IDs
   that tell us so. We never see or store your card.
+- **Your Stripe account for charging guests**, if you connect one: its ID, whether it can take
+  payments and the prices you set. What you tell Stripe about yourself stays with Stripe.
 
 **If you book with someone (a guest):** your name, email address, time zone, the time you chose
 and anything you write in the booking note. If an assistant booked for you, we also keep the name
-it gave and whether you confirmed.
+it gave and whether you confirmed. If the meeting has a price, we keep the amount, whether it was
+paid or refunded and Stripe's IDs for the payment. You pay on Stripe's page, to the person you are
+booking, and we never see your card.
 
 **If you join the early list:** your email address.
 
@@ -125,6 +129,7 @@ only for that job:
 | Apple      | iCloud calendars, only if you connect them                      | Your Apple email address and the password you made |
 | Microsoft  | Outlook calendar, only if you connect one                       | Your availability                                  |
 | Stripe     | Payments, through Link as merchant of record                    | Your email address, billing details and card       |
+| Stripe     | Payments to an owner who charges for a meeting                  | A guest's email address, the meeting time and card |
 | Resend     | Sends booking emails and the early-list email                   | The email address and the booking details in it    |
 
 Data may be processed in the United States and other countries where these companies operate. We

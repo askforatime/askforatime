@@ -77,6 +77,7 @@ Stripe customers to owner ids, so a name is claimed in one place.
 | `src/hosted/google.js`         | Sign in with Google, which is also calendar consent (PKCE, state cookie)                                                              |
 | `src/hosted/microsoft.js`      | Connecting a Microsoft account's calendars (PKCE, state cookie). Never a way to sign in                                               |
 | `src/hosted/stripe.js`         | Checkout ($0.99 now, then $1.99 a month or $19.99 a year), the billing portal and webhook checks                                      |
+| `src/hosted/payouts.js`        | `Payouts`: connecting an owner's own Stripe account; their prices, and "Getting paid" on the account page                             |
 | `src/hosted/session.js`        | The signed, host-only session cookie                                                                                                  |
 | `src/hosted/devices.js`        | The phone apps' device keys and the one-time sign-in codes that make them (PKCE-bound, 5 minutes)                                     |
 | `src/hosted/app-api.js`        | `/app/`: the JSON the phone apps call for the owner's account, hours, pause and sign-out                                              |
@@ -277,7 +278,17 @@ its amount and its currency. `engine.advance()` always tries an owed refund, eve
 or the mail fails.
 
 `src/core/providers/stripe.js` is the owner's own Stripe account, through `STRIPE_SECRET_KEY`.
-`src/hosted/stripe.js` is a different thing: our own subscriptions. Hosted links can't charge yet.
+`src/hosted/stripe.js` is a different thing: our own subscriptions.
+
+A hosted owner charges through an account of their own too. `src/hosted/payouts.js` makes it with
+Stripe Connect (Accounts v2), sends the owner to Stripe's page to fill it in, and keeps its id and
+whether it is ready in their record as `payments`, beside the `prices` they set. The same adapter then
+calls Stripe with our platform key and a `Stripe-Account` header (`STRIPE_ACCOUNT`), so each payment
+is a direct charge: the owner is the seller, and no fee is added for us. The platform is a second
+Stripe account of ours (`STRIPE_CONNECT_KEY`), because one that uses Managed Payments can't be a
+Connect platform. Without that key the account page doesn't offer any of this. Meetings with a price
+are left out at `mcp.askforatime.com` (`HostedOwner.ask`). Deleting an account closes open payment
+pages and finishes refunds first, and stops if Stripe can't be reached.
 
 Every mail is one letter drawn twice, as HTML and as plain text, whichever way it is sent (Gmail or
 Resend). Its pictures come from the owner's own origin, before the throttle and the private trial,
