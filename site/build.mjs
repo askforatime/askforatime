@@ -297,7 +297,7 @@ function llms(all) {
     '- Without MCP, use the link itself: its REST API is described at /api/v1/openapi.json, and /llms.txt on the link says how to book.',
     '- A time an assistant asks for is held, not booked, until the guest confirms from an email, unless the owner gave the guest a pass. Tell your person so.',
     '',
-    'It is open source (MIT) and free to run yourself on Cloudflare. Hosted at askforatime.com it costs $1.99 a month or $19.99 a year after a $0.99 trial, plus tax (opening soon). Booking is free for guests. Made by Novak Web Solutions, LLC.',
+    'It is open source (MIT) and free to run yourself, on your own server with Docker or on Cloudflare. Hosted at askforatime.com it costs $1.99 a month or $19.99 a year after a $0.99 trial, plus tax (opening soon). Booking is free for guests. Made by Novak Web Solutions, LLC.',
     '',
     '## Guides',
     ...all.map(

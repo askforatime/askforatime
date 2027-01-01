@@ -5,7 +5,7 @@ import { feedAddress } from '../core/providers/feed.js';
 import { OAuthGrants } from '../core/providers/grants.js';
 import { OutlookCalendars } from '../core/providers/outlook.js';
 import { lower } from '../core/providers/remote.js';
-import { GOOGLE_BUSY_SCOPES, GOOGLE_SCOPES } from './google.js';
+import { GOOGLE_BUSY_SCOPES } from './google.js';
 import { MICROSOFT_SCOPES, tokenAddress } from './microsoft.js';
 
 const WEEK = 7 * 86400000;
@@ -281,7 +281,7 @@ export class Connections {
             refresh,
             ...(c.kind === Kind.Google
               ? {
-                  client: env.GOOGLE_CLIENT_ID,
+                  client: this.owner.googleClientId,
                   authority: GOOGLE_TOKEN,
                   scopes: GOOGLE_BUSY_SCOPES,
                 }
@@ -314,10 +314,10 @@ export class Connections {
         ...this.grants(list, secrets),
         ['google:' + record.email]: {
           subject: record.subject,
-          client: this.owner.env.GOOGLE_CLIENT_ID,
+          client: this.owner.googleClientId,
           authority: GOOGLE_TOKEN,
           refresh: mainRefresh,
-          scopes: GOOGLE_SCOPES,
+          scopes: this.owner.scopes,
         },
       },
     };
