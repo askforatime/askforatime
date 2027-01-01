@@ -118,7 +118,7 @@ Edit it to suit you. Each event type becomes a page: `intro` is served at `/intr
 | `buffer_before_minutes`, `buffer_after_minutes` | Free time kept around each meeting                                                                | `10`                                                |
 | `daily_limit`                                   | The most meetings of a type in one day                                                            | `4`                                                 |
 | `step_minutes`                                  | How far apart the offered start times are                                                         | `30`                                                |
-| `reminder_minutes`                              | When the reminder email goes out                                                                  | `1440`                                              |
+| `reminder_minutes`                              | When the reminder email goes out. Short-notice bookings get it an hour before                     | `1440`                                              |
 | `event_types`                                   | Your meetings, by page name: `minutes`, `title`, an optional `description`, and any setting above | `"intro": { "minutes": 30, "title": "Intro call" }` |
 | `bookings.web`                                  | `direct` books at once. `confirm` asks people to confirm by email first                           | `"direct"`                                          |
 | `bookings.agents`                               | The same for AI assistants, plus `off` to turn them away                                          | `"confirm"`                                         |
