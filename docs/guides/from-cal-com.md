@@ -16,14 +16,14 @@ and released the open part as Cal.diy, under the MIT license. Cal.com's hosted s
 
 ## How they compare
 
-|                         | Cal.com                         | Cal.diy                                                                   | Ask for a time                                    |
-| ----------------------- | ------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------- |
-| Source code             | Closed                          | Open, MIT                                                                 | Open, MIT                                         |
-| Who runs it             | Cal.com                         | You                                                                       | You, or us soon                                   |
-| What it runs on         | Their service                   | [Node.js and PostgreSQL](https://github.com/calcom/cal.diy#prerequisites) | One Cloudflare Worker, with its storage built in  |
-| Price for one person    | [Free](https://cal.com/pricing) | Free, plus your server                                                    | Free on your own account, or $19.99 a year hosted |
-| Teams                   | Paid plans                      | [Removed](https://github.com/calcom/cal.diy#whats-different-from-calcom)  | Not yet                                           |
-| Payments and other apps | [Yes](https://cal.com/pricing)  | Some, each with its own setup                                             | No, only Google Meet                              |
+|                         | Cal.com                         | Cal.diy                                                                   | Ask for a time                                                                         |
+| ----------------------- | ------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Source code             | Closed                          | Open, MIT                                                                 | Open, MIT                                                                              |
+| Who runs it             | Cal.com                         | You                                                                       | You, or us soon                                                                        |
+| What it runs on         | Their service                   | [Node.js and PostgreSQL](https://github.com/calcom/cal.diy#prerequisites) | One Cloudflare Worker, with its storage built in                                       |
+| Price for one person    | [Free](https://cal.com/pricing) | Free, plus your server                                                    | Free on your own account, or $19.99 a year hosted                                      |
+| Teams                   | Paid plans                      | [Removed](https://github.com/calcom/cal.diy#whats-different-from-calcom)  | Not yet                                                                                |
+| Payments and other apps | [Yes](https://cal.com/pricing)  | Some, each with its own setup                                             | [Stripe payments](self-host.md#charge-for-a-meeting) on your own copy, and Google Meet |
 
 Ask for a time also takes requests from your guests' AI assistants. The time is held, and nothing
 reaches your calendar until a person confirms.

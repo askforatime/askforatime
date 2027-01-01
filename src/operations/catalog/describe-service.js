@@ -1,5 +1,6 @@
 import { Operation } from '../operation.js';
 import { Branding } from '../../core/branding.js';
+import { refundTerms } from '../../core/price.js';
 import { Shape } from '../shape.js';
 
 /** One kind of meeting, as `service.describe` and `event-types.list` answer with it. */
@@ -10,7 +11,11 @@ export const EVENT_TYPE = Shape.object(
     minutes: Shape.number(),
     booking_page: Shape.link('The same meeting on the web, for a person.'),
   },
-  { description: Shape.text() },
+  {
+    description: Shape.text(),
+    price: Shape.text('What the guest pays, such as $150. Missing when the meeting is free.'),
+    refunds: Shape.text('When a guest who paid gets the money back.'),
+  },
 );
 
 /** `service.describe`: what this calendar offers and how to book it, in one read. */
@@ -58,6 +63,11 @@ export class DescribeService extends Operation {
         types.rules.agents === 'confirm'
           ? 'The guest receives an email and confirms through the manage link. Until then nothing is on the calendar. A pass from the owner skips this step.'
           : 'The booking is placed on the calendar at once and the guest receives an invitation.',
+        ...(types.all().some((t) => t.price)
+          ? [
+              'A meeting with a price is always held until the guest pays for it, on the web, through the manage link they are emailed.',
+            ]
+          : []),
         'Keep the returned booking token: bookings.get, bookings.reschedule and bookings.cancel take it.',
       ],
       ...(brand.privacyUrl && { privacy_url: brand.privacyUrl }),
@@ -69,6 +79,7 @@ export class DescribeService extends Operation {
       title: type.title,
       ...(type.description && { description: type.description }),
       minutes: type.minutes,
+      ...(type.price && { price: type.price.text, refunds: refundTerms(type.refundNotice) }),
       booking_page: origin + '/' + type.slug,
     };
   }

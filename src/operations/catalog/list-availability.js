@@ -58,6 +58,7 @@ export class ListAvailability extends Operation {
       {
         from: date('The first day listed, in the owner’s zone. Missing for an invite.'),
         to: date('The last day listed.'),
+        price: text('What the guest pays, such as $150. Missing when the meeting is free.'),
         guest_email: text('Who the invite is for, when it names someone.'),
       },
     );
@@ -75,15 +76,18 @@ export class ListAvailability extends Operation {
       ? this.engine.types.forRow(booking)
       : this.engine.types.bySlug(event_type ?? '');
     if (!type) throw new Refusal(404, 'Unknown event type.');
-    return this.engine.slots(type, { week, zone: time_zone, row: booking });
+    const listed = await this.engine.slots(type, { week, zone: time_zone, row: booking });
+    return { ...listed, moving: !!booking };
   }
-  async present({ type, slots, zone, week, lastWeek, expires, offer, guest, invite }) {
+  async present({ type, slots, zone, week, lastWeek, expires, offer, guest, invite, moving }) {
     // An invite's times can fall anywhere, so it has no week to name.
     const first = !invite && dayKey(this.engine.now(), this.engine.zone) + week * 7;
     return {
       ...(guest && { guest_email: guest }),
       event_type: type.slug,
       minutes: type.minutes,
+      // Moving a booking costs nothing more.
+      ...(type.price && !moving && { price: type.price.text }),
       time_zone: zone,
       week,
       last_week: lastWeek,

@@ -71,7 +71,12 @@ export class HumanSurface {
     }
     if (request.method === 'GET') {
       if (row && (row.state !== 'confirmed' || !url.searchParams.has('reschedule')))
-        return pages.management(row, url.pathname, row.guest_zone || this.engine.zone, type.slug);
+        return pages.management(
+          await this.engine.current(row),
+          url.pathname,
+          row.guest_zone || this.engine.zone,
+          type.slug,
+        );
       return this.picker(url, type, row);
     }
     refuseUnless(
@@ -85,6 +90,7 @@ export class HumanSurface {
     const bound = { booking: row };
     if (action === 'cancel') await this.run('bookings.cancel', {}, bound);
     else if (action === 'confirm') await this.run('bookings.confirm', {}, bound);
+    else if (action === 'pay') return this.pay(row, '/manage/' + token);
     else {
       refuseUnless(
         action === 'move' && row.state === 'confirmed',
@@ -109,8 +115,15 @@ export class HumanSurface {
     }
     return pages.redirect('/manage/' + token);
   }
+  /** On to Stripe's page, or back to the booking when there is nothing left to pay. */
+  async pay(booking, manage) {
+    const { payment_page } = await this.run('bookings.pay', {}, { booking });
+    return this.pages.redirect(payment_page ?? manage);
+  }
   index() {
-    const list = this.engine.types.all().map((t) => markup`<p>${link('/' + t.slug, t.title)}</p>`);
+    const list = this.engine.types
+      .all()
+      .map((t) => markup`<p>${link('/' + t.slug, t.title)}${t.price && ' · ' + t.price.text}</p>`);
     return this.pages.page('Book a meeting', list, 200, {
       say: "Hi, I'm Tim. Which meeting with " + this.pages.brand.owner + '?',
       preview: this.pages.bookingPreview('/'),
@@ -131,6 +144,7 @@ export class HumanSurface {
     const { engine } = this;
     return this.pages.listPage({
       minutes: type.minutes,
+      ...(!row && { price: type.price, refundNotice: type.refundNotice }),
       slots: list.slots.map((slot) => Date.parse(slot.start)),
       zone: list.time_zone,
       path: url.pathname,
@@ -150,6 +164,8 @@ export class HumanSurface {
         type = this.engine.types.bySlug(list.event_type);
       return this.pages.listPage({
         minutes: type.minutes,
+        price: type.price,
+        refundNotice: type.refundNotice,
         slots: list.slots.map((slot) => Date.parse(slot.start)),
         zone: list.time_zone,
         path: url.pathname,
@@ -181,6 +197,14 @@ export class HumanSurface {
       additional_emails: extras,
       note: form.get('discussion') ?? '',
     });
-    return this.pages.redirect('/manage/' + booking.booking);
+    const manage = '/manage/' + booking.booking;
+    if (booking.payment?.status !== 'due') return this.pages.redirect(manage);
+    try {
+      return await this.pay(await this.engine.managed(booking.booking), manage);
+    } catch (error) {
+      // The time is held, and its page has a button to try again.
+      console.error('Payment page not opened:', error?.diagnostic ?? error?.name);
+      return this.pages.redirect(manage);
+    }
   }
 }

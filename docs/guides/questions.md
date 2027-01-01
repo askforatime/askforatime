@@ -83,7 +83,8 @@ times and keeps nothing else. The [privacy policy](../legal/privacy.md) has the 
 
 ## What doesn't it do?
 
-- It doesn't take payments for a meeting.
+- It doesn't take payments for a meeting on a hosted link yet. On your own copy it does: see
+  [Charge for a meeting](self-host.md#charge-for-a-meeting).
 - It doesn't share meetings out among a team. Team plans are on the way.
 - It doesn't load inside another website. You link to it instead.
 - It doesn't put bookings on an Outlook or Apple calendar. It only checks those.

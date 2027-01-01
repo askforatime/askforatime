@@ -58,11 +58,12 @@ export class OperationRunner {
   observe(observer) {
     this.observers.push(observer);
   }
+  /** Tells the observers about a write. Its `result` may still be on its way. */
   notify(event) {
     for (const observer of this.observers)
       this.defer(
-        Promise.resolve()
-          .then(() => observer(event))
+        Promise.resolve(event.result)
+          .then((result) => observer({ ...event, result }))
           // Never the caller's problem, but never silent: the operation and the error's name
           // and message only, so no guest details reach the logs.
           .catch((error) =>

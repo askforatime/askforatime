@@ -1,6 +1,7 @@
 import { Audience, Operation } from '../operation.js';
 import { Field } from '../field.js';
 import { BOOKING, BookingPresenter } from './booking-presenter.js';
+import { BOOKING_ROWS } from '../../core/payments.js';
 import { Shape } from '../shape.js';
 
 /** `bookings.list`: the owner's upcoming bookings. */
@@ -33,7 +34,7 @@ export class ListBookings extends Operation {
   }
   async handle({ from = this.engine.now() }) {
     return this.engine.rows(
-      'SELECT * FROM bookings WHERE start>=? ORDER BY start,id LIMIT 100',
+      BOOKING_ROWS + ' WHERE bookings.start>=? ORDER BY bookings.start,bookings.id LIMIT 100',
       from,
     );
   }

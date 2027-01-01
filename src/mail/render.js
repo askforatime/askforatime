@@ -63,7 +63,7 @@ const styles = (look, origin) =>
 export function letterHtml(letter, { brand, origin }) {
   const look = brand.branded ? TIM : PLAIN,
     { when, action, manage, kind } = letter,
-    gone = kind === 'cancelled';
+    gone = ['cancelled', 'refunded'].includes(kind);
   const text = (size, line, more = '') =>
     raw(
       'font-family:' + look.body + ';font-size:' + size + 'px;line-height:' + line + 'px;' + more,

@@ -90,6 +90,7 @@ and erases the owner's object and directory rows. `test/hosted.test.js` covers t
 | `src/core/engine.js`      | `BookingEngine`: the ledger, offers, holds, the calendar state machine, mail, reminders. No HTTP                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `src/core/providers.js`   | The engine's view of the outside world, composed from `src/core/providers/`: `remote.js` (the one HTTP client and its safe error codes), `grants.js` (OAuth tokens), `availability.js` (busy times from Google, Outlook, Apple and subscribed calendars; `outlook.js`, `apple.js` and `feed.js` read the last three), `google-calendar.js` (the organizer calendar) and `mail.js` (messages and invitations; their words and look come from `src/mail/`). The only code that leaves the Worker                                                                                                                                                                                                                              |
 | `src/core/states.js`      | The booking states, which ones have calendar work outstanding, and how they move. `engine.advance()` runs one step per state                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `src/core/payments.js`    | `Payments`: what a paid booking costs, its Stripe page and its refund, in a `payments` table of its own. `price.js` reads and words a price                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `src/core/event-types.js` | `EventTypes`: event types and booking rules read from `POLICY_JSON`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `src/operations/`         | `Operation`, `Field`, `Shape` (answers as JSON Schema), `Actor`, `OperationRunner`, `OperationRegistry`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `src/operations/catalog/` | One class per operation, and `BookingPresenter`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -178,14 +179,14 @@ site cannot send without a preflight the service never answers.
 
 ## Differences from the TimeTrack design
 
-| TimeTrack                                           | Here                                                | Why                                                                                                                    |
-| --------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| A signed-in user with permissions                   | A capability: the booking token, or the owner token | Guests have no account. Asking for one would be the UI this service avoids                                             |
-| `Field::record` asks a policy                       | `Field.booking()` verifies the token's signature    | Holding the link is the whole authority                                                                                |
-| Web-only operations hide form details               | One web-only operation, `bookings.confirm`          | It is the proof that a person reads the guest's mailbox                                                                |
-| Audit log row per write, in the write's transaction | Not built                                           | Bookings carry `channel` and `agent`. A log belongs in the runner when it is added                                     |
-| A2A tasks stored 30 days                            | Not stored                                          | Every result is readable again through `bookings.get`                                                                  |
-| Laravel validation and transactions                 | The engine's own checks inside the Durable Object   | A Durable Object runs one turn at a time, so a check and its write with nothing awaited between them cannot interleave |
+| TimeTrack                                           | Here                                                           | Why                                                                                                                    |
+| --------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| A signed-in user with permissions                   | A capability: the booking token, or the owner token            | Guests have no account. Asking for one would be the UI this service avoids                                             |
+| `Field::record` asks a policy                       | `Field.booking()` verifies the token's signature               | Holding the link is the whole authority                                                                                |
+| Web-only operations hide form details               | Two web-only operations, `bookings.confirm` and `bookings.pay` | The first is the proof that a person reads the guest's mailbox. The second keeps paying out of chats                   |
+| Audit log row per write, in the write's transaction | Not built                                                      | Bookings carry `channel` and `agent`. A log belongs in the runner when it is added                                     |
+| A2A tasks stored 30 days                            | Not stored                                                     | Every result is readable again through `bookings.get`                                                                  |
+| Laravel validation and transactions                 | The engine's own checks inside the Durable Object              | A Durable Object runs one turn at a time, so a check and its write with nothing awaited between them cannot interleave |
 
 ## Surfaces plug in through one catalog
 
@@ -219,6 +220,30 @@ confirmed -> cancelling -> cancelled
 then `sendPendingMail()`. A step that throws is retried by the alarm with backoff. Mail and
 reminders have their own small state per booking revision, so a mail is sent at most once.
 
+### A paid booking
+
+An event type with a `price` is always held, and paying is what moves it from `held` to `reserved`.
+The money has states of its own in the `payments` table, one row per paid booking, with the price and
+refund terms it was made at:
+
+```
+due -> open (the guest went to Stripe's page) -> paid
+open -> due (the page closed unpaid), or refunding (paid, but the hold was gone)
+paid -> refunding (cancelled in time, or the time was taken) -> refunded
+```
+
+There is no webhook. `payments.settle()` asks Stripe when the guest comes back, when anyone reads
+the booking, every two minutes from the alarm while a page is open, and before the hold is let go.
+While Stripe can't be reached, a time that may have been paid for stays held. The page and the hold
+end together, and opening it twice makes one page (the idempotency key is the booking and the page's
+end). The calendars are read before the guest is sent to pay and again after, and a time lost in
+between is refunded with a `refunded` mail. Each answer from Stripe is checked against the booking,
+its amount and its currency. `engine.advance()` always tries an owed refund, even when the calendar
+or the mail fails.
+
+`src/core/providers/stripe.js` is the owner's own Stripe account, through `STRIPE_SECRET_KEY`.
+`src/hosted/stripe.js` is a different thing: our own subscriptions. Hosted links can't charge yet.
+
 Every mail is one letter drawn twice, as HTML and as plain text, whichever way it is sent (Gmail or
 Resend). Its pictures come from the owner's own origin, before the throttle and the private trial,
 and the hosted Worker answers them for any link, so mail about a paused or deleted link still looks
@@ -234,7 +259,7 @@ forgotten, so its next failure is a new one. A paused link sends nothing.
 `src/core/providers.js` is the only code that leaves the Worker. It composes
 `src/core/providers/`: `remote.js` (the one HTTP client: deadline, no redirects, and a
 `RemoteError` whose diagnostic holds only allowlisted codes), `grants.js`, `availability.js`,
-`outlook.js`, `apple.js`, `feed.js`, `google-calendar.js`, `mail.js` and `resend.js` (the hosted service's mail). Every event read back from Google is checked against the
+`outlook.js`, `apple.js`, `feed.js`, `google-calendar.js`, `mail.js`, `stripe.js` (payments for meetings) and `resend.js` (the hosted service's mail). Every event read back from Google is checked against the
 booking before it is trusted. Tests replace the whole provider with the in-memory one in
 `test/support.js`, which has the same shape.
 

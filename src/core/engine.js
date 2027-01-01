@@ -5,6 +5,7 @@ import { recipients } from './guests.js';
 import { PrivateTrial } from './private-trial.js';
 import { EventTypes } from './event-types.js';
 import { Refusal, refuseUnless } from './refusal.js';
+import { BOOKING_ROWS, PAGE_OPEN, PAYMENT_WORK, Payment, Payments } from './payments.js';
 import { CALENDAR_WORK, RELEASED, State, sqlList } from './states.js';
 
 const writeRejected = (error) => error.status >= 400 && error.status < 500 && error.status !== 408;
@@ -15,6 +16,9 @@ const DAY = 86400000;
 
 /** How many weeks past an empty first one to look when no week was asked for. */
 const LOOK_AHEAD = 3;
+
+/** How long a paid meeting waits for someone on the web, who goes straight to Stripe's page. */
+const PAY_MINUTES = 35;
 
 /**
  * The booking ledger of one owner: offers, holds, the calendar state machine, mail and
@@ -33,6 +37,7 @@ export class BookingEngine {
     this.types = new EventTypes(JSON.parse(env.POLICY_JSON));
     this.policies = this.types.policies;
     this.zone = this.types.zone;
+    this.payments = new Payments(this);
     this.migrate();
     this.provider = provider ?? new Providers(env, this.sql, this.keys, { onCalendarsRead });
   }
@@ -48,6 +53,7 @@ export class BookingEngine {
       'CREATE TABLE IF NOT EXISTS mail(id TEXT NOT NULL,revision INTEGER NOT NULL,kind TEXT NOT NULL,state TEXT NOT NULL,receipt TEXT,PRIMARY KEY(id,revision))',
     ])
       this.sql.exec(ddl);
+    Payments.migrate(this.sql);
     const columns = new Set(this.rows('PRAGMA table_info(bookings)').map((c) => c.name));
     for (const [column, definition] of [
       ['additional', "TEXT NOT NULL DEFAULT '[]'"],
@@ -67,7 +73,7 @@ export class BookingEngine {
     return this.sql.exec(query, ...args).toArray();
   }
   row(id) {
-    return this.rows('SELECT * FROM bookings WHERE id=?', id)[0];
+    return this.rows(BOOKING_ROWS + ' WHERE bookings.id=?', id)[0];
   }
   async signature(purpose, text) {
     return sign((await this.keys).signing, purpose, text);
@@ -293,7 +299,8 @@ export class BookingEngine {
 
   /**
    * Takes the offered time. A direct booking goes to the calendar at once. A held one keeps
-   * the time and mails the guest, and reaches the calendar only when the guest confirms.
+   * the time and mails the guest, and reaches the calendar only when the guest confirms. A
+   * meeting with a price is always held, because paying for it is how the guest confirms.
    */
   async book(
     type,
@@ -317,7 +324,10 @@ export class BookingEngine {
     );
     for (const address of emails) await this.throttle('guest', address, 8);
     await this.wake();
-    const id = read.id;
+    const id = read.id,
+      // Someone on the web pays there and then. Anyone else needs the link by mail.
+      mails = hold || (!!type.price && channel !== 'web');
+    hold ||= !!type.price;
     // A repeat of the same request is not a new hold, so only a new one is counted.
     if (hold && !this.row(id)) {
       await this.throttle('hold', guest, 3);
@@ -339,6 +349,8 @@ export class BookingEngine {
     else {
       refuseUnless(this.available(read.start, type.key), 409, 'Time is no longer available');
       if (hold) this.refuseExcessHolds(guest);
+      const { hold_minutes } = this.types.rules,
+        minutes = mails ? hold_minutes : Math.min(hold_minutes, PAY_MINUTES);
       this.storage.transactionSync(() => {
         this.sql.exec(
           'INSERT INTO bookings(id,guest,minutes,start,state,additional,discussion,guest_zone,event_type,channel,agent,expires) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -353,9 +365,10 @@ export class BookingEngine {
           type.stored,
           channel,
           agent,
-          hold ? Math.min(read.start, this.now() + this.types.rules.hold_minutes * MIN) : null,
+          hold ? Math.min(read.start, this.now() + minutes * MIN) : null,
         );
-        if (hold)
+        if (type.price) this.payments.owe(id, type);
+        if (mails)
           this.sql.exec(
             "INSERT INTO mail(id,revision,kind,state) VALUES(?,0,'confirm','pending')",
             id,
@@ -386,31 +399,68 @@ export class BookingEngine {
   async confirm(row) {
     await this.wake();
     row = this.row(row.id);
+    this.refuseLapsed(row);
     if (row.state === State.Held) {
-      refuseUnless(row.expires > this.now(), 409, 'This hold has lapsed. Choose a time again.');
-      this.storage.transactionSync(() => {
-        this.setState(row.id, State.Reserved, { expires: null, retry: 0, attempts: 0 });
-        this.sql.exec(
-          "UPDATE mail SET state='expired' WHERE id=? AND revision=0 AND state='pending'",
-          row.id,
-        );
-      });
-    } else
-      refuseUnless(row.state !== State.Expired, 409, 'This hold has lapsed. Choose a time again.');
+      refuseUnless(!row.payment, 409, 'This meeting is confirmed by paying for it.');
+      this.storage.transactionSync(() => this.reserve(row.id));
+    }
     return this.run(row.id);
   }
-  async cancel(row) {
+  refuseLapsed(row) {
+    refuseUnless(
+      row.state === State.Held ? row.expires > this.now() : row.state !== State.Expired,
+      409,
+      'This hold has lapsed. Choose a time again.',
+    );
+  }
+  /** A hold its guest agreed to: ready for the calendar. */
+  reserve(id) {
+    this.setState(id, State.Reserved, { expires: null, retry: 0, attempts: 0 });
+    this.sql.exec(
+      "UPDATE mail SET state='expired' WHERE id=? AND revision=0 AND state='pending'",
+      id,
+    );
+  }
+  /**
+   * The guest wants to pay for a held booking. Returns the address of Stripe's page, or nothing
+   * when there is nothing left to pay. The calendars are read first, so nobody is asked to pay
+   * for a time that has gone.
+   */
+  async pay(row) {
+    await this.wake();
+    row = this.row(row.id);
+    this.refuseLapsed(row);
+    if (row.state !== State.Held || !row.payment) return undefined;
+    if (row.payment === Payment.Due && !(await this.clear(row, row.start))) {
+      const now = this.row(row.id);
+      if (now.state === State.Held && now.payment === Payment.Due)
+        this.setState(row.id, State.Conflict, { expires: null });
+      return undefined;
+    }
+    return this.payments.page(row.id);
+  }
+  /** The booking as it stands now. While its guest is on Stripe's page, that means asking Stripe. */
+  async current(row) {
+    if (row.payment === Payment.Open) await this.run(row.id);
+    return this.row(row.id);
+  }
+  /** `byOwner`: the owner called it off, so a paid guest gets their money back whenever it is. */
+  async cancel(row, { byOwner = false } = {}) {
     await this.wake();
     row = this.row(row.id);
     if (row.state === State.Held) {
-      this.setState(row.id, State.Cancelled, { expires: null });
+      this.setState(row.id, State.Cancelled, { expires: null, retry: 0, attempts: 0 });
       this.sql.exec("UPDATE mail SET state='expired' WHERE id=? AND state='pending'", row.id);
-      return;
+      // Stripe's page may still be open, and has to be closed.
+      return row.payment ? this.run(row.id) : undefined;
     }
     if ([State.Cancelled, State.Cancelling, State.Expired].includes(row.state))
       return this.run(row.id);
     refuseUnless(row.state === State.Confirmed, 409, 'Booking change in progress');
-    this.setState(row.id, State.Cancelling, { retry: 0, attempts: 0 });
+    this.storage.transactionSync(() => {
+      this.setState(row.id, State.Cancelling, { retry: 0, attempts: 0 });
+      this.payments.cancelled(row, { byOwner });
+    });
     return this.run(row.id);
   }
   async move(row, { offer, start }) {
@@ -426,11 +476,14 @@ export class BookingEngine {
       'Booking has changed',
     );
     refuseUnless(this.available(read.start, type.key, row.id), 409, 'Time is no longer available');
-    this.setState(row.id, State.Moving, {
-      target: read.start,
-      target_zone: read.zone,
-      retry: 0,
-      attempts: 0,
+    this.storage.transactionSync(() => {
+      this.setState(row.id, State.Moving, {
+        target: read.start,
+        target_zone: read.zone,
+        retry: 0,
+        attempts: 0,
+      });
+      this.payments.moved(current);
     });
     return this.run(row.id);
   }
@@ -472,10 +525,19 @@ export class BookingEngine {
     return !(await this.provider.busy(...span)).some((i) => overlaps(span, i));
   }
   /**
-   * Takes the booking one step on: the calendar work its state calls for, then any mail due.
-   * Throws to be retried later; `run` schedules the retry.
+   * Takes the booking one step on: a payment that may have arrived, the calendar work its state
+   * calls for, any mail due, then any refund. Throws to be retried later; `run` schedules the
+   * retry. A calendar or a mailbox that fails never keeps a guest's refund waiting.
    */
   async advance(id) {
+    await this.payments.settle(id);
+    try {
+      return await this.work(id);
+    } finally {
+      await this.payments.refund(id);
+    }
+  }
+  async work(id) {
     const row = this.row(id);
     if (!this.trial.permits(recipients(row))) throw Error('Recipient outside private trial');
     const manage = await this.manageUrl(id);
@@ -490,9 +552,9 @@ export class BookingEngine {
     }[row.state];
     if (step) {
       const outcome = await step.call(this, row, manage);
-      if (outcome.stop) return outcome.result;
+      if (outcome.stop && !this.payments.releaseLost(id)) return outcome.result;
       event = outcome.event;
-    }
+    } else this.payments.releaseLost(id);
     await this.sendPendingMail(id, event, manage);
   }
   /** reserved, creating: create the organizer event, wait for its meeting, then invite the guests. */
@@ -536,6 +598,7 @@ export class BookingEngine {
     const meet = this.provider.check(row, event, row.start, { guest: true, manage });
     if (!meet) throw Error('Meeting not ready');
     this.finish(row, 'confirmed', row.start, meet);
+    if (row.payment === Payment.Paid) this.onPaid?.(this.row(id));
     return { event };
   }
   /** moving, move_issued: move the event to `target`, or give up the move if that time is taken. */
@@ -589,8 +652,8 @@ export class BookingEngine {
       row.revision,
     )[0];
     if (!pending) return;
-    const eventless = ['cancelled', 'confirm'].includes(pending.kind);
-    if (row.start <= this.now() && pending.kind !== 'cancelled') {
+    const eventless = ['cancelled', 'confirm', 'refunded'].includes(pending.kind);
+    if (row.start <= this.now() && !['cancelled', 'refunded'].includes(pending.kind)) {
       this.sql.exec("UPDATE mail SET state='expired' WHERE id=? AND revision=?", id, row.revision);
       return;
     }
@@ -615,6 +678,15 @@ export class BookingEngine {
       );
       throw error;
     }
+  }
+  /** Queues a mail under a new revision, for news that no calendar step brings. */
+  queueMail(id, kind) {
+    this.sql.exec('UPDATE bookings SET revision=revision+1 WHERE id=?', id);
+    this.sql.exec(
+      "INSERT INTO mail(id,revision,kind,state) SELECT id,revision,?,'pending' FROM bookings WHERE id=?",
+      kind,
+      id,
+    );
   }
   async remind(id) {
     const reminder = this.rows(
@@ -701,9 +773,9 @@ export class BookingEngine {
     });
   }
   async alarm() {
-    // A hold nobody confirmed gives its time back.
+    // A hold nobody confirmed gives its time back. One with Stripe's page open waits for `settle`.
     this.sql.exec(
-      'UPDATE bookings SET state=? WHERE state=? AND expires<=?',
+      'UPDATE bookings SET state=? WHERE state=? AND expires<=? AND NOT ' + PAGE_OPEN,
       State.Expired,
       State.Held,
       this.now(),
@@ -711,6 +783,8 @@ export class BookingEngine {
     const work =
       '(state IN ' +
       statesPending +
+      ' OR ' +
+      PAYMENT_WORK +
       " OR EXISTS(SELECT 1 FROM mail m WHERE m.id=bookings.id AND m.revision=bookings.revision AND m.state='pending'))";
     const due = this.rows(
       'SELECT id FROM bookings WHERE ' + work + ' AND retry<=? ORDER BY retry LIMIT 4',
@@ -731,8 +805,10 @@ export class BookingEngine {
       "SELECT MIN(MAX(r.due,b.retry)) AS due FROM reminders r JOIN bookings b ON b.id=r.id AND b.revision=r.revision WHERE b.state=? AND r.state='pending'",
       State.Confirmed,
     )[0].due;
-    const lapse = this.rows('SELECT MIN(expires) AS due FROM bookings WHERE state=?', State.Held)[0]
-      .due;
+    const lapse = this.rows(
+      'SELECT MIN(expires) AS due FROM bookings WHERE state=? AND NOT ' + PAGE_OPEN,
+      State.Held,
+    )[0].due;
     const alarms = [next, notice, lapse].filter((t) => t != null);
     if (alarms.length) await this.wake(Math.max(1000, Math.min(...alarms) - this.now()));
   }

@@ -6,6 +6,7 @@ import { GetBooking } from './get-booking.js';
 import { RescheduleBooking } from './reschedule-booking.js';
 import { CancelBooking } from './cancel-booking.js';
 import { ConfirmBooking } from './confirm-booking.js';
+import { PayForBooking } from './pay-for-booking.js';
 import { ListBookings } from './list-bookings.js';
 import { IssuePass } from './issue-pass.js';
 import { CreateInvite } from './create-invite.js';
@@ -20,6 +21,7 @@ export const OPERATIONS = [
   RescheduleBooking,
   CancelBooking,
   ConfirmBooking,
+  PayForBooking,
   ListBookings,
   IssuePass,
   CreateInvite,
