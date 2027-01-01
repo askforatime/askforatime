@@ -73,7 +73,8 @@ Open `/setup` on your link and enter the setup code. There are three steps:
 
 1. **Make a Google app.** Google lets a program reach a calendar only through an app, and this one is
    yours alone. It's the longest step. Tim links to each page in Google's console and shows
-   the one address to paste there.
+   the one address to paste there. Don't skip **Publish app**: until Google says the app is **In
+   production**, it blocks every sign-in.
 2. **Sign in with Google.** Use the account your meetings go to. Google warns that it hasn't verified
    the app, which is expected, because you just made it. Tick every box.
 3. **Check your hours.** Your link is open. Choose your days, times and meeting lengths.
@@ -181,16 +182,18 @@ Settings under `defaults` apply to every event type unless the event type sets i
 
 ## When something goes wrong
 
-| You see                                           | Do this                                                                                                                      |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| _Setup code needed_                               | Add the `SETUP_CODE` secret to your Worker, at least 12 characters                                                           |
-| `redirect_uri_mismatch` at Google                 | Your Google app doesn't list the address the setup page shows, or you added it a minute ago. Google can take a few to notice |
-| _Google's Calendar API is off_                    | Use the link beside it, wait a minute, then press **Check again**                                                            |
-| No times on any day                               | Open `/setup`. A calendar Tim can't read is named there, with the way to fix it                                              |
-| Access stops after seven days                     | The Google app was left in **Testing**. Press **Publish app**, then sign in again at `/setup`                                |
-| _Another copy is already running_                 | Two servers share one data folder. Stop one                                                                                  |
-| The browser can't reach your server over `https`  | The domain must point at the server, and ports 80 and 443 must be open. `docker compose logs https` says what failed         |
-| Google sign-in doesn't work and you're locked out | Set a new `SETUP_CODE`, and open `/setup` with it                                                                            |
+| You see                                           | Do this                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| _Setup code needed_                               | Add the `SETUP_CODE` secret to your Worker, at least 12 characters                                                                                                                                                                                                                             |
+| `redirect_uri_mismatch` at Google                 | Your Google app doesn't list the address the setup page shows, or you added it a minute ago. Google can take a few to notice                                                                                                                                                                   |
+| _Access blocked_ or `access_denied` at Google     | The Google app is still in **Testing**. Under **Audience** in Google's console, press **Publish app**, then sign in again                                                                                                                                                                      |
+| **Publish app** is greyed out                     | Something is missing under **Branding** in Google's console, often a privacy policy address. Or use Google's [Personal mode](https://console.cloud.google.com/auth/overview/personal) in a new project: there is nothing to publish, but only the Google account that made the app can sign in |
+| _Google's Calendar API is off_                    | Use the link beside it, wait a minute, then press **Check again**                                                                                                                                                                                                                              |
+| No times on any day                               | Open `/setup`. A calendar Tim can't read is named there, with the way to fix it                                                                                                                                                                                                                |
+| Access stops after seven days                     | The Google app was left in **Testing**. Press **Publish app**, then sign in again at `/setup`                                                                                                                                                                                                  |
+| _Another copy is already running_                 | Two servers share one data folder. Stop one                                                                                                                                                                                                                                                    |
+| The browser can't reach your server over `https`  | The domain must point at the server, and ports 80 and 443 must be open. `docker compose logs https` says what failed                                                                                                                                                                           |
+| Google sign-in doesn't work and you're locked out | Set a new `SETUP_CODE`, and open `/setup` with it                                                                                                                                                                                                                                              |
 
 Still stuck? The [architecture notes](https://github.com/askforatime/askforatime/blob/main/ARCHITECTURE.md) explain how the pieces fit.
 

@@ -10,6 +10,7 @@ export const Check = { Ok: 'ok', ApiOff: 'api-off', Failed: 'failed' };
 
 const GOOGLE = 'https://console.cloud.google.com';
 const ENABLE = GOOGLE + '/flows/enableapi?apiid=calendar-json.googleapis.com,gmail.googleapis.com';
+const AUDIENCE = GOOGLE + '/auth/audience';
 const GUIDE = 'https://askforatime.com/guides/self-host/';
 /** The hosted pages that a self-hosted link has too. Everything else there is about the service. */
 const SHARED =
@@ -107,7 +108,7 @@ export class SetupConsole extends Console {
       );
     return this.page(
       record ? 'Your Google app' : step(1),
-      markup`${note}<p>Google lets me see your calendar only through an app. This one is yours alone, so nobody else, not even my makers, can reach your calendar.</p><ol class="steps"><li>${out(GOOGLE + '/projectcreate', 'Make a project')}. Any name works.</li><li>${out(ENABLE, 'Turn on the Calendar and Gmail APIs')} for it.</li><li>${out(GOOGLE + '/auth/overview', 'Name your app')}. Choose <strong>External</strong>, or <strong>Internal</strong> on Google Workspace.</li><li>External only: ${out(GOOGLE + '/auth/audience', 'press Publish app')}, or Google signs me out every 7 days. You don’t need Google to verify it.</li><li>${out(GOOGLE + '/auth/clients/create', 'Create a client')} of type <strong>Web application</strong>. Under Authorized redirect URIs, add:${copy}</li><li>Press <strong>Create</strong>, then <strong>Download JSON</strong>. Google shows the secret only this once.</li></ol>${fields}<script src="${this.at('/console.js')}" defer></script>`,
+      markup`${note}<p>Google lets me see your calendar only through an app. This one is yours alone, so nobody else, not even my makers, can reach your calendar.</p><ol class="steps"><li>${out(GOOGLE + '/projectcreate', 'Make a project')}. Any name works. Keep it chosen at the top of every Google page below.</li><li>${out(ENABLE, 'Turn on the Calendar and Gmail APIs')} for it.</li><li>${out(GOOGLE + '/auth/overview', 'Name your app')}. Under Audience, choose <strong>External</strong>.</li><li>${out(AUDIENCE, 'Open Audience')}, press <strong>Publish app</strong> and confirm. It must say <strong>In production</strong>, or Google blocks your sign-in. You don’t need Google to verify it.</li><li>${out(GOOGLE + '/auth/clients/create', 'Create a client')} of type <strong>Web application</strong>. Under Authorized redirect URIs, add:${copy}</li><li>Press <strong>Create</strong>, then <strong>Download JSON</strong>. Google shows the secret only this once.</li></ol>${fields}<script src="${this.at('/console.js')}" defer></script>`,
       message ? 400 : 200,
       {
         mood: 'asking',
@@ -153,9 +154,13 @@ export class SetupConsole extends Console {
   connectPage() {
     return this.page(
       step(2),
-      markup`<p>Sign in with the Google account your meetings go to. Guests get their emails from its address.</p><p>Google will say it hasn’t verified your app. That’s expected, because you just made it: choose <strong>Advanced</strong>, then <strong>Go to</strong> your app’s name, and tick every box.</p><form method="post" action="${this.at('/connect')}"><input type="hidden" name="zone"><button>Continue with Google</button></form><p class="fine">If Google says <code>redirect_uri_mismatch</code>, a new app can take a few minutes to start working. <a href="${this.at('/app')}">Check your Google app</a>.</p><script src="${this.at('/console.js')}" defer></script>`,
+      markup`<p>Sign in with the Google account your meetings go to. Guests get their emails from its address.</p><p>Google will say it hasn’t verified your app. That’s expected, because you just made it: choose <strong>Advanced</strong>, then <strong>Go to</strong> your app’s name, and tick every box.</p><form method="post" action="${this.at('/connect')}"><input type="hidden" name="zone"><button>Continue with Google</button></form><h2>Did Google block you?</h2><ul class="steps"><li><strong>“Access blocked”</strong> or <code>access_denied</code>: your app is still in testing. ${out(AUDIENCE, 'Open Audience')} with your app’s project chosen at the top, press <strong>Publish app</strong> and confirm. Once it says <strong>In production</strong>, come back and continue.</li><li><code>org_internal</code>: your app is only for your company’s accounts. On the same page, change it to <strong>External</strong>, then press <strong>Publish app</strong>.</li><li><code>admin_policy_enforced</code>: your company’s Google administrator has to allow the app, or use another account.</li><li><code>redirect_uri_mismatch</code>: a new app can take a few minutes to start working. If it keeps saying so, <a href="${this.at('/app')}">check your Google app</a>.</li></ul><script src="${this.at('/console.js')}" defer></script>`,
       200,
-      { mood: 'found', say: 'Now, your calendar.' },
+      {
+        mood: 'found',
+        say: 'Now, your calendar.',
+        css: 'form+h2{margin-top:2rem}.steps{padding-left:1.4rem}.steps li{margin:.7rem 0}',
+      },
     );
   }
   async callback(request, url) {

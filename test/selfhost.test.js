@@ -74,6 +74,7 @@ test('an owner goes from nothing to an open link in the browser', async (t) => {
 
   const one = await call('/setup');
   assert.match(one.text, /Step 1 of 3/);
+  assert.match(one.text, /Publish app[^]*In production/);
   assert.match(one.text, />https:\/\/book\.example\.test\/setup\/auth\/google</);
   await call('/setup/app', {
     body: googleFile({
@@ -84,7 +85,10 @@ test('an owner goes from nothing to an open link in the browser', async (t) => {
       },
     }),
   });
-  assert.match((await call('/setup')).text, /Step 2 of 3/);
+  const two = await call('/setup');
+  assert.match(two.text, /Step 2 of 3/);
+  // Google shows its refusals on its own page and never sends the owner back, so step 2 covers them.
+  assert.match(two.text, /Access blocked[^]*auth\/audience[^]*Publish app/);
 
   google.secret = SECRET;
   const { asked, back } = await signIn('/setup/connect', { body: { zone: 'Europe/Madrid' } });
