@@ -1,5 +1,6 @@
 import { keys, sign, url64, verify, bytes } from './crypto.js';
 import { dayKey, grid, interval, MIN, overlaps } from './schedule.js';
+import { reminderDue } from './reminders.js';
 import { Providers } from './providers.js';
 import { recipients } from './guests.js';
 import { PrivateTrial } from './private-trial.js';
@@ -678,12 +679,13 @@ export class BookingEngine {
     this.storage.transactionSync(() => {
       this.sql.exec('DELETE FROM reminders WHERE id=?', row.id);
       const advanceMinutes = this.types.forRow(row).policy.reminder_minutes;
-      if (kind !== 'cancelled' && advanceMinutes > 0)
+      const due = kind !== 'cancelled' && reminderDue(start, advanceMinutes, this.now());
+      if (due)
         this.sql.exec(
           "INSERT INTO reminders(id,revision,due,state) VALUES(?,?,?,'pending')",
           row.id,
           row.revision + 1,
-          start - advanceMinutes * MIN,
+          due,
         );
       this.sql.exec(
         "UPDATE bookings SET state=?,start=?,target=NULL,guest_zone=COALESCE(NULLIF(target_zone,''),guest_zone),target_zone='',meet=?,revision=revision+1,retry=0,attempts=0 WHERE id=?",

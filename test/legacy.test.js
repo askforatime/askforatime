@@ -6,6 +6,7 @@ import { BookingApp } from '../src/app.js';
 import { Providers } from '../src/core/providers.js';
 import { keys } from '../src/core/crypto.js';
 import { MIN, grid, dayKey } from '../src/core/schedule.js';
+import { reminderDue } from '../src/core/reminders.js';
 import { RemoteError } from '../src/core/providers/remote.js';
 
 const origin = 'https://book.example.test',
@@ -585,6 +586,34 @@ test('discussion, additional attendees and guest time zone persist through resch
   await app.alarm();
   assert.equal(sent.filter((m) => m.kind === 'reminder').length, 1);
   assert.equal(app.rows('SELECT state FROM reminders')[0].state, 'sent');
+});
+test('a booking at short notice is reminded an hour before, or not at all, and never along with its confirmation', async () => {
+  const start = monday + 3 * 1440 * MIN,
+    booked = (hoursAhead, advance = 1440) => {
+      const due = reminderDue(start, advance, start - hoursAhead * 60 * MIN);
+      return due && (start - due) / MIN;
+    };
+  assert.deepEqual(
+    [72, 25, 24.5, 13, 2, 1.5, 0.5].map((h) => booked(h)),
+    [1440, 1440, 60, 60, 60, null, null],
+  );
+  assert.equal(booked(13, 30), 30);
+  assert.equal(booked(13, null), null);
+
+  // The first time offered is three hours away.
+  const { app, sent, advance } = fixture(3, {
+    30: { ...policy, reminder_minutes: 1440 },
+  });
+  const offer = await offers(app, '/30min'),
+    slot = offer.slots[0];
+  assert.equal(slot - monday, 3 * 60 * MIN);
+  await post(app, '/30min', { action: 'book', email: guest, start: slot, offer: offer.offer });
+  await app.alarm();
+  const kinds = () => sent.map((m) => m.kind);
+  assert.deepEqual(kinds(), ['confirmed']);
+  advance(2 * 60 * MIN);
+  await app.alarm();
+  assert.deepEqual(kinds(), ['confirmed', 'reminder']);
 });
 test('cancel retires an unsent reminder and preserves contact details in the guest-selected zone', async () => {
   const { app, sent, advance } = fixture(3, livePolicy);

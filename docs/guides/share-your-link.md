@@ -87,4 +87,5 @@ your owner key. See [Connect your assistant](connect-assistants.md#your-owner-ke
 Every guest gets an email from Tim with the invitation, a Google Meet link and a **manage link**, and
 Google Calendar sends its own invitation too. The
 manage link is their whole account: it lets them, or their assistant, see, move or cancel the
-meeting, with no sign-up. Tim sends a reminder before the meeting.
+meeting, with no sign-up. Tim sends a reminder the day before, or an hour
+before when the meeting was booked at short notice.
