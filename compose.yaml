@@ -1,0 +1,40 @@
+# Ask for a time on a server of your own. Put your link's domain in .env, then start it:
+#
+#   echo DOMAIN=book.example.com > .env
+#   docker compose up -d
+#   docker compose logs tim        # shows the address of the setup page
+#
+# Already have a web server or a tunnel doing HTTPS? Start Tim alone with `docker compose up -d tim`
+# and point it at 127.0.0.1:8787, keeping the Host header.
+name: askforatime
+services:
+  tim:
+    build: .
+    image: askforatime
+    restart: unless-stopped
+    environment:
+      PUBLIC_ORIGIN: https://${DOMAIN:?Put DOMAIN=your link, such as book.example.com, in .env}
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - 127.0.0.1:${LOCAL_PORT:-8787}:8787
+    volumes:
+      - tim:/data
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN} --to tim:8787
+    ports:
+      - 80:80
+      - 443:443
+      - 443:443/udp
+    volumes:
+      - https:/data
+    depends_on:
+      - tim
+volumes:
+  # Your bookings, settings and sign-ins. Back this one up.
+  tim:
+  # The HTTPS certificate.
+  https:

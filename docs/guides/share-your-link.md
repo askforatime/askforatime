@@ -66,7 +66,7 @@ the link trustworthy.
 | An assistant with a pass | Booked at once, like a person                                                 |
 
 If you run Tim yourself, change these in your policy under `bookings`. See
-[Choose your hours and meetings](self-host.md#5-choose-your-hours-and-meetings). Hosted links use these defaults.
+[More control over hours and meetings](self-host.md#more-control-over-hours-and-meetings). Hosted links use these defaults.
 
 ## Give a trusted guest a pass
 
@@ -87,4 +87,5 @@ your owner key. See [Connect your assistant](connect-assistants.md#your-owner-ke
 Every guest gets an email from Tim with the invitation, a Google Meet link and a **manage link**, and
 Google Calendar sends its own invitation too. The
 manage link is their whole account: it lets them, or their assistant, see, move or cancel the
-meeting, with no sign-up. Tim sends a reminder before the meeting.
+meeting, with no sign-up. Tim sends a reminder the day before, or an hour
+before when the meeting was booked at short notice.

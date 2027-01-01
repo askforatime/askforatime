@@ -66,15 +66,15 @@ meetings he booked, and he sends your guests their invitation and reminder. Dele
 
 ## Hosted or self-hosted?
 
-|                          | Let us host it                    | Run it yourself                            |
-| ------------------------ | --------------------------------- | ------------------------------------------ |
-| Price                    | $0.99, then $1.99/mo or $19.99/yr | Free                                       |
-| Calendars checked        | Google, Microsoft, Apple, links   | The same, set up in a file                 |
-| Setup                    | About two minutes in the browser  | About 45 minutes, with a terminal          |
-| Your link                | `you.askforatime.com`             | Any domain you own, such as `book.you.com` |
-| Your data                | Kept by us, deleted when you ask  | Kept in your own Cloudflare account        |
-| Updates                  | Automatic                         | `git pull` and deploy                      |
-| Works with AI assistants | Yes                               | Yes                                        |
+|                          | Let us host it                    | Run it yourself                                    |
+| ------------------------ | --------------------------------- | -------------------------------------------------- |
+| Price                    | $0.99, then $1.99/mo or $19.99/yr | Free                                               |
+| Calendars checked        | Google, Microsoft, Apple, links   | The same; Microsoft needs an app of your own       |
+| Setup                    | About two minutes in the browser  | In the browser, after a few commands or one button |
+| Your link                | `you.askforatime.com`             | Any domain you own, such as `book.you.com`         |
+| Your data                | Kept by us, deleted when you ask  | Kept on your server or Cloudflare account          |
+| Updates                  | Automatic                         | A command or two                                   |
+| Works with AI assistants | Yes                               | Yes                                                |
 
 ## For teams
 

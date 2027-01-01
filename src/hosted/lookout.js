@@ -1,6 +1,5 @@
 import { Branding } from '../core/branding.js';
 import { MIN } from '../core/schedule.js';
-import { deliver } from '../core/providers/resend.js';
 import { digest } from './devices.js';
 import { unreadableNotice } from '../mail/notice.js';
 import { letterHtml, letterText } from '../mail/render.js';
@@ -88,19 +87,16 @@ export class Lookout {
   async send(calendars) {
     const { record, env } = this.owner,
       brand = new Branding({ OWNER_NAME: record.displayName, PRIVACY_URL: env.PRIVACY_URL }),
-      origin = 'https://' + env.APP_HOST;
+      origin = this.owner.consoleOrigin;
     const letter = unreadableNotice({
       calendars,
-      page: origin + '/calendars',
+      page: this.owner.calendarsAddress,
       zone: record.settings.zone,
       owner: record.displayName,
     });
     // The same failures make the same key, so a retry after a lost answer is not sent twice.
     const failures = await digest(JSON.stringify(calendars.map((c) => [c.source, c.since])));
-    return deliver(env.RESEND_API_KEY, 'calendars.' + record.id + '.' + failures, {
-      from: 'Ask for a time <' + env.MAIL_FROM + '>',
-      to: [record.email],
-      ...(env.SUPPORT_EMAIL && { reply_to: env.SUPPORT_EMAIL }),
+    return this.owner.tellOwner('calendars.' + record.id + '.' + failures, {
       subject: letter.subject,
       html: letterHtml(letter, { brand, origin }),
       text: letterText(letter, { brand }),

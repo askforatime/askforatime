@@ -14,7 +14,7 @@ import {
   headline,
   summaryOf,
 } from './calendars-page.js';
-import { GOOGLE_BUSY_SCOPES, GoogleSignIn } from './google.js';
+import { GOOGLE_BUSY_SCOPES, GOOGLE_SCOPES, GoogleSignIn } from './google.js';
 import { cookies } from './session.js';
 import { normalName } from './names.js';
 import { DAYS, checkSettings, zoneOf } from './owner.js';
@@ -74,6 +74,7 @@ const date = (seconds) =>
  * @param parts.places how many owners there may be; new people are sent to the early list once
  *   they are taken. Nothing set means no limit.
  * @param parts.owner (id) => the HostedOwner (or a stub of its object) for an owner id.
+ * @param parts.base the path the pages live under, where they share a host with a booking link.
  */
 export class Console {
   constructor({
@@ -87,7 +88,10 @@ export class Console {
     billing,
     sessions,
     codes,
+    base = '',
   }) {
+    /** The address of one of these pages, from its path under `base`. */
+    this.at = (path) => (/^\/($|\?)/.test(path) && base ? base + path.slice(1) : base + path);
     this.origin = origin;
     this.linkDomain = linkDomain;
     this.places = places ? Number(places) : Infinity;
@@ -98,6 +102,8 @@ export class Console {
     this.billing = billing;
     this.sessions = sessions;
     this.codes = codes;
+    /** What the account bookings go to must grant. */
+    this.scopes = GOOGLE_SCOPES;
     this.pages = new Pages(new Branding({ OWNER_NAME: 'Ask for a time' }));
     this.api = new AppApi({ directory, owner, codes, link: (name) => this.link(name) });
   }
@@ -117,16 +123,19 @@ export class Console {
     );
     return response;
   }
+  /** Leads to one of these pages, by its path, or to another site. */
   go(href, cookie) {
-    const response = this.pages.redirect(href);
+    const response = this.pages.redirect(href.startsWith('/') ? this.at(href) : href);
     for (const c of [cookie].flat().filter(Boolean)) response.headers.append('Set-Cookie', c);
     return response;
   }
   link(name) {
     return 'https://' + name + '.' + this.linkDomain;
   }
-  async fetch(request) {
-    const url = new URL(request.url);
+  fetch(request) {
+    return this.answer(request, new URL(request.url));
+  }
+  async answer(request, url) {
     const route = request.method + ' ' + url.pathname;
     if (route === 'POST /stripe/webhook') return this.webhook(request);
     if (route === 'GET /console.js')
@@ -241,9 +250,9 @@ export class Console {
   }
   /** `more` connects a further Google account to the signed-in owner instead of signing in. */
   async signIn(name, zone = '', app = '', more = false) {
-    const { url, state, verifier } = await this.google.start(
-      more ? { scopes: GOOGLE_BUSY_SCOPES } : {},
-    );
+    const { url, state, verifier } = await this.google.start({
+      scopes: more ? GOOGLE_BUSY_SCOPES : this.scopes,
+    });
     return this.go(
       url,
       OAUTH_COOKIE +
@@ -260,14 +269,18 @@ export class Console {
     if (!state || url.searchParams.get('state') !== state || !url.searchParams.get('code'))
       return this.go('/', clear);
     if (more) return this.connectGoogle(request, url.searchParams.get('code'), verifier, clear);
-    const who = await this.google.finish(url.searchParams.get('code'), verifier);
+    const who = await this.google.finish(url.searchParams.get('code'), verifier, this.scopes);
     if (who.missing)
       return this.page(
         'Calendar permission needed',
-        markup`<p>Tim needs to see when you’re busy and add the meetings he books. Please tick both calendar boxes on Google’s page.</p><p><a href="/">Try again</a></p>`,
+        markup`<p>Tim needs to see when you’re busy and add the meetings he books. Please tick every box on Google’s page.</p><p><a href="${this.at('/')}">Try again</a></p>`,
         400,
         { mood: 'gone', say: 'I couldn’t reach your calendar.' },
       );
+    return this.arrive(request, who, { wanted, zone, app }, clear);
+  }
+  /** Google has said who this is: opens their account, or makes one under the name they wanted. */
+  async arrive(request, who, { wanted, zone, app }, clear) {
     let id = await this.directory.ownerOfSubject(who.subject);
     if (app) return this.appCallback(id, who, app, clear);
     if (!id) {
@@ -377,20 +390,9 @@ export class Console {
     const code = await this.codes.issue(id, device, challenge);
     return this.go(APP_RETURN + '?code=' + encodeURIComponent(code), clear);
   }
-  async home(id, url) {
-    const record = await this.owner(id).describe();
-    if (!record) return this.go('/', this.sessions.clear());
-    const { billing, settings } = record,
-      link = this.link(record.name);
-    const started = ['trialing', 'active', 'past_due'].includes(billing.status);
-    // Until Stripe's webhook lands, a paid checkout shows as waiting, so nobody pays twice.
-    const waiting =
-      !started && (await this.checkoutState(billing).catch(() => null)) === 'complete';
-    const plan = waiting
-      ? markup`<p data-wait><strong>Stripe is confirming your plan.</strong> This page checks again by itself every few seconds.</p>`
-      : started
-        ? markup`<p>Plan: <strong>${PLAN[billing.status]}</strong>${billing.renews && markup`, renews ${date(billing.renews)}`}${billing.ends && markup`, ends ${date(billing.ends)}`}.</p><form method="post" action="/billing"><button class="quiet">Manage billing or cancel</button></form>`
-        : markup`<p>Your link starts taking bookings once your plan starts. It’s ${PRICES.trial} for the trial, then ${this.billing.periods.map((p) => PRICES[p]).join(' or ')}. You can cancel any time.</p><form method="post" action="/checkout">${this.billing.periods.map((p) => markup`<button name="period" value="${p}"${p === 'year' ? '' : markup` class="quiet"`}>Start for ${PRICES.trial}, then ${PRICES[p]}</button>`)}</form>`;
+  /** The owner's name, zone, days, hours and meeting lengths. */
+  hoursForm(record) {
+    const { settings } = record;
     const chips = (field, values, chosen, label) =>
       values.map(
         (v) =>
@@ -401,6 +403,26 @@ export class Console {
       (z) =>
         markup`<option value="${z}"${z === settings.zone ? markup` selected` : ''}>${z.replaceAll('_', ' ')}</option>`,
     );
+    return markup`<form method="post" action="${this.at('/settings')}"><label>Your name, as guests see it <input name="displayName" value="${record.displayName}" required maxlength="80"></label><label>Time zone <select name="zone" required>${zoneOptions}</select></label><fieldset><legend>Days</legend><div class="chips">${chips('days', DAYS, settings.days, (d) => DAY_NAMES[d])}</div></fieldset><div class="row"><label>From <input type="time" name="start" value="${settings.start}" required></label><label>To <input type="time" name="end" value="${settings.end}" required></label></div><fieldset><legend>Meeting lengths</legend><div class="chips">${chips('lengths', [15, 30, 45, 60], settings.lengths, (m) => m + ' min')}</div></fieldset><button>Save my hours</button></form>`;
+  }
+  /** The owner key, for the owner's own assistant. */
+  assistantHelp(record) {
+    return markup`<p>Your own AI assistant can manage your bookings with your owner key. Keep it secret, like a password.</p><details><summary>Show my owner key</summary><code class="key" id="owner-key">${record.ownerToken}</code><button type="button" class="quiet" data-copy="owner-key" hidden>Copy</button><form method="post" action="${this.at('/key')}"><button class="quiet">Make a new key</button></form><p class="fine">A new key stops the old one from working.</p></details><p><a href="https://askforatime.com/guides/connect-assistants/">How to connect an assistant</a></p>`;
+  }
+  async home(id, url) {
+    const record = await this.owner(id).describe();
+    if (!record) return this.go('/', this.sessions.clear());
+    const { billing } = record,
+      link = this.link(record.name);
+    const started = ['trialing', 'active', 'past_due'].includes(billing.status);
+    // Until Stripe's webhook lands, a paid checkout shows as waiting, so nobody pays twice.
+    const waiting =
+      !started && (await this.checkoutState(billing).catch(() => null)) === 'complete';
+    const plan = waiting
+      ? markup`<p data-wait><strong>Stripe is confirming your plan.</strong> This page checks again by itself every few seconds.</p>`
+      : started
+        ? markup`<p>Plan: <strong>${PLAN[billing.status]}</strong>${billing.renews && markup`, renews ${date(billing.renews)}`}${billing.ends && markup`, ends ${date(billing.ends)}`}.</p><form method="post" action="/billing"><button class="quiet">Manage billing or cancel</button></form>`
+        : markup`<p>Your link starts taking bookings once your plan starts. It’s ${PRICES.trial} for the trial, then ${this.billing.periods.map((p) => PRICES[p]).join(' or ')}. You can cancel any time.</p><form method="post" action="/checkout">${this.billing.periods.map((p) => markup`<button name="period" value="${p}"${p === 'year' ? '' : markup` class="quiet"`}>Start for ${PRICES.trial}, then ${PRICES[p]}</button>`)}</form>`;
     const notice =
       (url.searchParams.has('welcome') &&
         !waiting &&
@@ -410,12 +432,10 @@ export class Console {
           : markup`<p><strong>Thanks! Your link opens as soon as Stripe confirms, usually within a minute.</strong></p>`)) ||
       (url.searchParams.get('key') === 'new' &&
         markup`<p><strong>Done. Your old owner key no longer works.</strong></p>`);
-    const hours = markup`<form method="post" action="/settings"><label>Your name, as guests see it <input name="displayName" value="${record.displayName}" required maxlength="80"></label><label>Time zone <select name="zone" required>${zoneOptions}</select></label><fieldset><legend>Days</legend><div class="chips">${chips('days', DAYS, settings.days, (d) => DAY_NAMES[d])}</div></fieldset><div class="row"><label>From <input type="time" name="start" value="${settings.start}" required></label><label>To <input type="time" name="end" value="${settings.end}" required></label></div><fieldset><legend>Meeting lengths</legend><div class="chips">${chips('lengths', [15, 30, 45, 60], settings.lengths, (m) => m + ' min')}</div></fieldset><button>Save my hours</button></form>`;
-    const assistant = markup`<p>Your own AI assistant can manage your bookings with your owner key. Keep it secret, like a password.</p><details><summary>Show my owner key</summary><code class="key" id="owner-key">${record.ownerToken}</code><button type="button" class="quiet" data-copy="owner-key" hidden>Copy</button><form method="post" action="/key"><button class="quiet">Make a new key</button></form><p class="fine">A new key stops the old one from working.</p></details><p><a href="https://askforatime.com/guides/connect-assistants/">How to connect an assistant</a></p>`;
     const leave = markup`<details><summary>Delete my account</summary><form method="post" action="/delete"><label>Type <code>${record.name}</code> to delete your link, your bookings and Tim’s access to your calendars <input name="confirm" autocomplete="off" required></label><button class="quiet">Delete everything</button></form></details><form method="post" action="/signout"><button class="quiet">Sign out</button></form>`;
     return this.page(
       'Your link',
-      markup`${notice}<p class="when"><a href="${link}">${link.replace('https://', '')}</a></p>${plan}${started && markup`<form method="post" action="/pause"><input type="hidden" name="paused" value="${record.paused ? '0' : '1'}"><button class="quiet">${record.paused ? 'Start taking bookings again' : 'Pause my link'}</button></form>`}<hr><h2>Your hours</h2>${hours}<hr>${calendarsSection(await this.owner(id).calendars())}<hr><h2>Your assistant</h2>${assistant}<hr>${leave}<script src="/console.js" defer></script>`,
+      markup`${notice}<p class="when"><a href="${link}">${link.replace('https://', '')}</a></p>${plan}${started && markup`<form method="post" action="/pause"><input type="hidden" name="paused" value="${record.paused ? '0' : '1'}"><button class="quiet">${record.paused ? 'Start taking bookings again' : 'Pause my link'}</button></form>`}<hr><h2>Your hours</h2>${this.hoursForm(record)}<hr>${calendarsSection(await this.owner(id).calendars(), this.at)}<hr><h2>Your assistant</h2>${this.assistantHelp(record)}<hr>${leave}<script src="/console.js" defer></script>`,
       200,
       {
         mood: started && !record.paused ? 'booked' : 'asking',

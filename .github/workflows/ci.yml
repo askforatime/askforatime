@@ -27,3 +27,4 @@ jobs:
       - run: npm test
       - run: npm run test:consent
       - run: npm run check
+      - run: DOMAIN=book.example.com docker compose build

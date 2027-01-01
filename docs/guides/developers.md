@@ -140,7 +140,7 @@ things change that, both chosen by the owner of the link:
 - A **pass** lets one trusted guest's agent book directly. The owner makes it with `passes.issue`, and
   the agent sends it as `pass`.
 - On a self-hosted link, `bookings.agents` can be `direct` for everyone, or `off` to turn agents
-  away. See [Choose your hours and meetings](self-host.md#5-choose-your-hours-and-meetings). Hosted
+  away. See [More control over hours and meetings](self-host.md#more-control-over-hours-and-meetings). Hosted
   links always hold.
 
 ## Act for the owner

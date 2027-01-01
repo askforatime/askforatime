@@ -88,8 +88,8 @@ export function home() {
     signupForm() +
     '<p><a class="link" href="/guides/hosted/">How it will work</a></p></div>' +
     '<div class="card plan"><h3>Run it yourself</h3><p class="price">Free</p>' +
-    '<p>The whole thing is an open template. Deploy it to your own Cloudflare account, on your own domain, and keep your data to yourself.</p>' +
-    '<ul class="ticks"><li>Your own domain</li><li>Your data stays in your account</li><li>Works with AI assistants</li><li>About 45 minutes to set up</li></ul>' +
+    '<p>The whole thing is an open template. Put it on your own server or Cloudflare account, and Tim walks you through the rest in the browser.</p>' +
+    '<ul class="ticks"><li>Your own domain</li><li>Your data stays with you</li><li>Works with AI assistants</li><li>Docker or Cloudflare</li></ul>' +
     '<p class="actions"><a class="btn quiet" href="/guides/self-host/">Read the setup guide</a></p></div>' +
     '</div>' +
     '<p class="teams"><strong>For teams:</strong> Tim in Slack books teammates and outside guests at one flat price per workspace, not per seat. Coming soon.</p>' +
